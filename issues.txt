@@ -129,3 +129,9 @@
       chat-glitch-probe's WebKit run fails at its first `#handle` click
       ("<html> intercepts pointer events"), before any Create code runs.
       Re-run both on a quiet machine.
+- [ ] TEST-TIMEOUT (owner: Jony, 2026-11-28): the studio's landing run of
+      `npm test` (main + CREATE-CARD) hit its 10-min limit after the firefly
+      gather tests had all passed. `git merge main` was already up to date,
+      and the same checkout passes twice in a row locally (418 tests, 416 pass,
+      2 skipped, 0 fail, ~10-12 s). Probably the busy shared Mac again. If it
+      happens again, rerun with `--test-timeout` to find the file that hangs.
