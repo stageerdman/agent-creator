@@ -120,3 +120,12 @@
       Jony merged main in, kept main's code plus M4 grow, kept(store, a),
       cursor at end; R2 doc fixed; R3 one line everywhere, "Sketcher
       couldn’t answer. Press Enter to try again."
+- [x] CREATE-CARD checks (Eraser → Jony, 2026-11-28): E1/E2 done, both browser
+      checks now use `#sketcher-log .card button`. Chrome: section 9 and the
+      probe's section 2 pass (plain and reduced motion).
+- [ ] BROWSER-CHECK ENV (owner: Jony, 2026-11-28): on the shared test Mac,
+      something outside the checks keeps closing Chrome/WebKit, so
+      left-side-check restarts and never reaches the WebKit pass. Also,
+      chat-glitch-probe's WebKit run fails at its first `#handle` click
+      ("<html> intercepts pointer events"), before any Create code runs.
+      Re-run both on a quiet machine.
