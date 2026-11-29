@@ -4,10 +4,14 @@ For Jony (spec `design/settings-page.md`), then Rauno (build). Reads
 `Reports/settings-behaviours.md` (Columbo) and `Reports/settings-magic.md`
 (Merlin), and is checked against `principles/magic-ux/design-rules.md`.
 
-**Status: RETURNED (round 1).** The spec I read is Jony's commit
-`030220a` on `studio/design-the-final-top-bar-and-settings-pa-25874064`.
-§3 has the rulings (E1–E12), §4 counts the spec, and §5 lists the fixes
-(S1–S8). Jony accepted E1–E12 on a call, 2026-11-29.
+**Status: APPROVED (round 2, 2026-11-29).** Round 1 read Jony's commit
+`030220a` and RETURNED it with S1–S8. Round 2 reads `6337024` (branch
+`studio/apply-eraser-s-round-1-fixes-s1-s8-to-de-cbe7440c`). All eight
+fixes are in, and the counts are on target: edit **4** (or **3** with ⌘,),
+leave **1** even after a failed save, tools **0** clicks. The sign-off is
+in §7, with one build rule (N1) attached. §3 has the rulings (E1–E12),
+§4 counts the round-1 spec, and §5 lists the round-1 fixes. Jony accepted
+E1–E12 on a call, 2026-11-29.
 
 ## 1. The goals (one line each)
 
@@ -217,10 +221,83 @@ Spec step counts:
   exists now). Open items: ⌘, is **confirmed** on Home only (E1), and
   the app-menu item is **cut** (E2). Move both out of "open".
 
-## 6. Verdict
+## 6. Verdict (round 1, superseded by §7)
 
 **RETURNED (round 1).** The shape is lean: one way in, one way out, one
 save, and an inert list. Eight fixes remain, and S1 (a leave that blocks)
 and S5 (a corner that wakes while you search) are the ones that matter.
 Reworking the spec is Jony's job. When he sends the new hash, I check
 S1–S8 and sign below.
+
+## 7. Round 2: checking `6337024`
+
+`design/settings-page.md` is the same at `6337024` and at the merge
+`3520d8e`. I searched for leftovers from round 1: "stays on Settings",
+"second press", "Esc again", the focus move to Try again, the
+"Leaving | Save fails" row, `li::before`, and the "Rules"/"Paths" labels.
+None of them are left as rules. The only hits are in "What I removed" and
+the naming note.
+
+### Step counts (from the spec text)
+
+| Goal | Steps | Count | Target |
+|---|---|---|---|
+| G1 edit | move to the corner (it wakes to .18) → click Settings → (it opens on the Sketcher tab and the field has focus, §2 "Ready") click the line → type. Autosave keeps it (800 ms / blur / leave / ⌘S) | **4**, or **3** with ⌘, | 4 / 3 ✅ |
+| G2 leave | Esc or Home. `flush()` waits at most 1.5 s, then goes home whatever the save does (§3 "Failed or slow → home anyway", §4 last row) | **1**, also when PUT fails | 1 ✅ |
+| G3 tools | scroll to "What it can do" and read. Nothing in it can be clicked or focused | **0 clicks** | 0 ✅ |
+
+### S1–S8
+
+| Fix | Where in the spec | Round 2 |
+|---|---|---|
+| S1 leaving never blocks | §2 point 3; §3 `saver.flush()` ("Failed or slow → home anyway", the local copy kept, the warm line on the next open); §4 "Leaving \| Any"; §6 PUT-500 check; the `home-button.js` `flush` option with `.catch(() => null)`; "What I removed" | ✅ |
+| S2 ⌘S / Ctrl+S | §2 point 3a; §3 key handler; §4 row; §5; §6 check (`defaultPrevented`, one PUT, no new element) | ✅ |
+| S3 no mark on the tools rows | §2 part B "No mark on the rows"; §6 `content: none` check; "What I removed" | ✅ |
+| S4 Agent instructions / File rules / Folders | the tools table plus the naming note (checked against the DNA labels) | ✅ |
+| S5 the wake zone cut off at the search's top | §1 Geometry `y < max(top of #q − 8px, 64px)`; §4 row; §6 cut-off check in narrow and short windows | ✅ |
+| S6 Asleep 0 / Awake .18 / Lit 1 | §1 states table and CSS: 320 ms rise, 300 ms hold + 1200 ms fall, 180 ms Lit; hysteresis 120/150; Reduce Motion keeps the hold; §6 hysteresis and "only 0/.18/1" checks | ✅ |
+| S7 first blink + return glow | §1 "Two moments on Home", with flags, a quiet moment, a 10 s give-up and Reduce Motion; §4 rows; §6 checks | ✅ |
+| S8 bookkeeping | Inputs cite `Reports/settings-magic.md`; "Decided" lists ⌘, confirmed and the app menu cut; "Open items" keeps only the two product questions | ✅ |
+
+Rulings E1–E12 still hold: one way in (the button, plus ⌘, on Home
+only), one way home (`#home` + Esc), one way to save (autosave; ⌘S only
+flushes it), Try again only on error, Use the original + Undo with no
+confirm, an inert list, and one still tab.
+
+### N1 (a build rule, found in round 2): an empty text is never the local copy
+
+§2 point 6 writes **every** `input` to
+`localStorage['sketcher.instructions.unsaved']`, and on load it shows the
+copy if it "differs from the server text". Point 7 never saves an empty
+field. Taken together: ⌘A-Delete → Esc stores an **empty** copy. The next
+open shows an empty field with "Couldn't save", the user's real text
+(still safe on the server) is out of sight, ⌘Z has no history after the
+reload, and the one visible button, *Use the original*, would DELETE that
+text. That is hidden data loss, the very case point 7 promises can't
+happen.
+
+**Rule:** when the text is empty or only whitespace, *remove* the local
+copy instead of writing it, and on load ignore a copy that is empty or
+only whitespace. It adds no step, no control and no state. Rauno's check:
+clear the field, press Esc, reopen `/settings`, and the stored text shows
+with no warm line. Owner: Jony adds these two lines to §2 point 6 (logged
+in `issues.txt`). Rauno builds it either way: this sign-off counts as
+part of the spec.
+
+### Watch for later
+
+- If first-use checks show people can't find a button that rests at 0,
+  use the one-line fallback (.18 at rest). Don't add a second way in.
+- If a second tab ships, the glide and `settings.tab` come with it. Until
+  then, nothing is stored and nothing moves.
+- The API names in §2 are assumed. Build against main's real endpoints
+  (`issues.txt`, Rauno). Behaviour and counts don't change.
+
+### Verdict
+
+**APPROVED (round 2).** The final counts are edit 4 (3 with ⌘,), leave 1
+in every case, and tools 0 clicks. One way in, one way home, one save, an
+inert list. N1 is attached as a build rule.
+
+Signed: **Eraser** (Step Eraser, Magic UX), 2026-11-29, on spec commit
+`6337024`.

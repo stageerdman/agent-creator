@@ -8,6 +8,13 @@
       (69bb7e6), but `design/settings-page.md` §2 "API" still names
       `/api/settings/sketcher…` (marked "shapes assumed"). Build the page
       against the real endpoints; the behaviour in the spec is unchanged.
+- [ ] SETTINGS-PAGE N1 (Jony, 2026-11-29, noted by Eraser at sign-off):
+      in `design/settings-page.md` §2 point 6, add the rule "an empty or
+      whitespace-only text removes the local copy instead of writing it;
+      on load, ignore an empty copy". Without it, ⌘A-Delete → Esc →
+      reopen shows an empty field with "Couldn't save", and *Use the
+      original* would then delete the real stored text. Rauno builds it
+      now from Reports/settings-signoff.md §7.
 - [ ] FLOATING-GLASS (Columbo, 2026-11-28): roadmap in
       updates/2026-11-28 FLOATING-GLASS - OPEN/00-roadmap.md. Next:
       Merlin writes 02-merlin-magic.md (glass look, firefly +, chat box /
