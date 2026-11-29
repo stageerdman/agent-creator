@@ -59,12 +59,27 @@ async function ownServer() {
   const port = await new Promise((r, no) => { const s = net.createServer().once('error', no).listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
   home = path.join(__dirname, '..', '.tmp-test', `left-side-check-${process.pid}-${Date.now()}`);
   fs.mkdirSync(home, { recursive: true });
-  server = spawn(process.execPath, [path.join(__dirname, 'mock-engine-server.mjs')], { env: { ...process.env, PORT: String(port), AGENT_CREATOR_HOME: home }, stdio: ['ignore', 'pipe', 'inherit'] });
-  server.stdout.resume();
   base = `http://localhost:${port}`;
-  const up = await until(async () => (await fetch(base + '/')).ok, 15000);
-  if (up < 0) { console.log(`FAIL start: the mock-engine server did not answer on ${base} within 15 s`); await finish(1); }
+  ownPort = port;
+  await spawnServer();
   console.log(`.. started checks/mock-engine-server.mjs on ${base} (home ${path.relative(process.cwd(), home)})`);
+}
+// The machine can kill our server too (seen: "[killed]" mid-run, then ERR_CONNECTION_REFUSED on the retry),
+// so a retry brings it back on the same port and home first.
+let ownPort = null;
+async function spawnServer() {
+  const { spawn } = require('child_process');
+  server = spawn(process.execPath, [path.join(__dirname, 'mock-engine-server.mjs')], { env: { ...process.env, PORT: String(ownPort), AGENT_CREATOR_HOME: home }, stdio: ['ignore', 'pipe', 'inherit'] });
+  server.stdout.resume();
+  const up = await until(async () => (await fetch(base + '/')).ok, 15000);
+  if (up < 0) { console.log(`FAIL ${stepName}: the mock-engine server did not answer on ${base} within 15 s`); await finish(1); }
+}
+async function serverAlive() {
+  if (!ownPort) return;
+  if (server && server.exitCode === null && server.signalCode === null && await until(async () => (await fetch(base + '/')).ok, 3000) >= 0) return;
+  console.log('.. the mock-engine server was gone: starting it again on the same port and home');
+  if (server && server.exitCode === null) server.kill('SIGKILL');
+  await spawnServer();
 }
 const linfo = page => within(page.evaluate(() => window.leftSide.info()), 20000, `leftSide.info() (${stepName})`);
 const dropFiles = (page, n, x, y) => page.evaluate(({ n, x, y }) => {
@@ -113,10 +128,11 @@ const focused = page => page.evaluate(() => document.activeElement && document.a
     catch (e) {
       await sleep(300);
       // A browser quit from outside, or one that stopped answering (a timed-out call), is a lost browser: start over.
-      if (/has been closed|timed out after|Timeout \d+ms exceeded/.test(String(e && e.message))) lost = true;
+      if (/has been closed|timed out after|Timeout \d+ms exceeded|ERR_CONNECTION_REFUSED/.test(String(e && e.message))) lost = true;
       if (!lost || attempt >= 4) { console.log(`FAIL ${stepName}: ${e && e.message || e}`); return finish(1); }
       console.log(`!! the browser was lost at ${stepName} (attempt ${attempt}: ${String(e.message).split('\n')[0]}); starting over`);
       await Promise.race([Promise.all([...browsers].map(closeBrowser)), sleep(8000)]);
+      await serverAlive();
     }
   }
 })().catch(e => { console.log(`FAIL ${stepName}: ${e && e.message || e}`); finish(1); });
