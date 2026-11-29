@@ -18,6 +18,18 @@ if [ ! -w "$DEST_DIR" ]; then
 fi
 DEST="$DEST_DIR/Agent Creator.app"
 
+# A running old copy would keep serving the old page: `open` only brings it
+# forward. Quit it (its server goes with it) and wait until it is gone.
+EXECUTABLE="Agent Creator.app/Contents/MacOS/Agent Creator"
+if pgrep -f "$EXECUTABLE" >/dev/null; then
+  osascript -e 'quit app id "app.agent-creator"' >/dev/null 2>&1 || true
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    pgrep -f "$EXECUTABLE" >/dev/null || break
+    sleep 0.5
+  done
+  pkill -f "$EXECUTABLE" || true
+fi
+
 # Copy straight to the final name: Spotlight types a folder by the name it
 # first sees, so a copy renamed from "X.app.new" stays a plain folder.
 rm -rf "$DEST"
