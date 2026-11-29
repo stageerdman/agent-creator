@@ -1,10 +1,11 @@
 # Settings page and the firefly top bar: spec
 
 Jony, 2026-11-29. Rauno builds from this file alone.
-Inputs: `Reports/settings-behaviours.md` (Columbo, D1–D8), Merlin's direction
-(sent to Jony on a call, 2026-11-29; `Reports/settings-magic.md` was not
-written yet), `design/agent-page.md`, `principles/magic-ux/*`, the roadmap in
-`updates/2026-11-29 SETTINGS-PAGE - OPEN/update-plan.md`.
+Inputs: `Reports/settings-behaviours.md` (Columbo, D1–D8),
+`Reports/settings-magic.md` (Merlin: the states, the wake zone, the two Home
+moments), `Reports/settings-signoff.md` (Eraser, E1–E12 and round-1 fixes
+S1–S8, all applied here), `design/agent-page.md`, `principles/magic-ux/*`,
+the roadmap in `updates/2026-11-29 SETTINGS-PAGE - OPEN/update-plan.md`.
 
 Files to build: `src/server/public/agent-home.html` (the top bar),
 `src/server/public/settings.html` + `settings.js` (the page), tests in
@@ -28,14 +29,17 @@ for the Sketcher's own prompt. A line goes into `design/user-model.md`.
 |---|---|
 | A **Save button** (Merlin) | Autosave already keeps the text (Notes, the agent's Sketch fields). Two ways to save make people doubt both (D1). We keep one way, autosave, and one quiet word, **Saved**. |
 | **"Leave without saving?"** sheet (Merlin) | Leaving always saves first (D2). A confirm here slows the most common step and goes against "nothing blocks without a visible reason". |
-| **.18 at rest** for the Settings button (Merlin, the Home button's look) | The brief says invisible, and Home is for picking an agent. At rest it is **0**: no pixels. The glow wakes before the pointer reaches it, which is what makes it findable (D3). |
+| **.18 at rest** for the Settings button (the Home button's look) | The brief says invisible, and Home is for picking an agent. At rest it is **0**: no pixels. It wakes to .18 before the pointer reaches it, which is what makes it findable (D3). |
+| **A brightness that tracks the distance** (my round-1 `0.6 × (1 − d/96)`) | A light that follows the hand reads as a control and repaints on every move (Merlin cut #4, Eraser S6). Two levels, Awake .18 and Lit 1, say the same thing calmly. |
 | A **visible bar** (fill, line, blur) | Only the button is real. The "bar" is an empty, click-through strip. |
 | **The gliding tab dot** (Merlin) | There is one tab, so nothing glides. The dot stays still. If a second tab ever ships, it glides 160 ms ease-out (reduced motion: it jumps). |
 | **The 600 ms flash on save** (Merlin) | One sign that it's kept is enough. A flash after every pause in typing would be noise (D1). |
 | **"Saved. Sketcher uses this from its next answer."** | Not true. A chat that resumes keeps its first instructions (D4). The true line sits above the field all the time instead. |
 | **A visible page title "Settings"** | The tab list and the window title already say where you are. The h1 is for screen readers only. |
 | **"Not saved yet"** line | Autosave runs about a second after typing stops, so the line would flicker while you type. Not showing anything while typing is the calm state. |
-| **A Settings item in the Mac app menu** | It would be a second way in, plus native shell work. Left out (open item for Eraser). |
+| **A Settings item in the Mac app menu** | **Cut** (Eraser E2). It would be a second visible way in, plus native shell work; ⌘, already covers the habit. Revisit only if users really can't find Settings. |
+| **Dots on the tools rows** (my round 1) | Lime means "lit, live" in this app. Seven lit dots on a fact sheet look like seven switches that are on (behaviour 14, Merlin 3e, Eraser S3). The rows have no mark at all; the hairline between rows is enough. |
+| **Blocking the leave when a save fails** (my round 1) | It turned "go home" into three steps (Esc → read → Esc). The local copy already holds every word, so leaving never needs to wait for the server (Eraser S1). |
 | **The heading "Tools"** | The Instructions say "You have no tools" (rule 6), right next to the list. The list is called **What it can do**. That is the plain, true name for the same thing (D6). |
 | **Hover, cursor, toggles and links on tools** | It is a fact sheet. Nothing about it should invite a click (behaviour 14). |
 | **Back link, breadcrumb, close ×** | The way home is the existing `#home` + Esc (brief §3). |
@@ -43,7 +47,9 @@ for the Sketcher's own prompt. A line goes into `design/user-model.md`.
 **Kept, and why:**
 
 - **Use the original.** Without it, a user who deletes the `<draft>` format rules breaks every new Sketcher chat and can't get back (D7, watch-out). It shows only when the text differs from the built-in, and it gets **Undo**, not "are you sure?".
-- **⌘,** on Home. It presses the same Settings button, exactly like ⌘N presses Plus. It is the Mac habit, and it is the way in for someone who never moves the mouse to the corner (D3). Eraser decides whether it stays.
+- **⌘,** on Home only (**confirmed**, Eraser E1). It presses the same Settings button, exactly like ⌘N presses Plus. It is the Mac habit, and it is the way in for someone who never moves the mouse to the corner (D3). It does nothing on Settings or agent design, and it isn't shown in any tooltip.
+- **⌘S / Ctrl+S on Settings** (Eraser E4, S2). Not a second way to save: it only absorbs the reflex, because in a browser it would open "Save page as…". It flushes the same autosave, with no hint and no new state.
+- **The first blink and the return glow** (Merlin 2a, 2b). They add no step and no way in, and they show where the door is to people who never move the mouse up there (§1).
 
 ---
 
@@ -76,48 +82,74 @@ for the Sketcher's own prompt. A line goes into `design/user-model.md`.
 | `#settings` | `position: absolute; top: 12px; right: 12px; width: 40px; height: 40px; border-radius: 10px;` flex-centred, `color: var(--fly)`, `pointer-events: auto`. This mirrors `#home` (12 px from the top left). |
 | Icon | 20 × 20 px, stroke 1.5. |
 | **Click area** | The 40 × 40 box only. The glow reaches further than you can click (watch-out: "an invisible button that catches clicks"). |
-| **Glow reach** | 96 px out from the button's edges, measured as the distance from the pointer to the nearest point of the 40 × 40 box. |
+| **Wake zone** | A circle of **120 px** around the button's centre: it wakes inside 120 px and sleeps only past **150 px** (30 px hysteresis, so the edge never flickers). It counts **only while `pointer y < max(top of #q − 8px, 64px)`** (Eraser S5): using search, Plus or the rows never wakes it, even in a narrow window where Plus moves under the corner. The 64 px floor keeps the button and its margin inside the zone in very short windows. |
 
 It never covers the search, Plus or rows: the list starts at `--top + 60px` ≥ 92 px, below the button's 52 px. The Mac window has a native title bar, so the top of the page isn't the drag area.
 
 ### Opacity and glow
 
-| State | Opacity | Glow (`filter`) | Ring |
-|---|---|---|---|
-| Rest (pointer > 96 px away, no focus) | **0** | none | none |
-| Near (pointer d px from the edge, 0 < d ≤ 96) | `0.6 × (1 − d/96)`, so 0 at 96 px and .6 at the edge | none | none |
-| Hover (pointer on the box) | **1** | `drop-shadow(0 0 6px rgba(216,242,106,.55))` | none |
-| `:focus-visible` | **1** | same glow | `box-shadow: 0 0 0 1px rgba(216,242,106,.45)` |
-| Pressed (`:active`) | 1 | same glow | none |
+Three states, two levels. No continuous tracking (Eraser S6, Merlin §1).
 
-These match `#home` (`new-agent.html:245-250`), so the two corners speak one language.
+| State | When | Opacity | Glow (`filter`) | Ring | Into this state |
+|---|---|---|---|---|---|
+| **Asleep** | at rest: outside the zone (past 150 px, or below the cut-off), no focus | **0** | none | none | `1200ms cubic-bezier(.4,0,1,1)` after a **300 ms** hold |
+| **Awake** | pointer inside the wake zone | **.18** (Home's rest level) | none | none | `320ms cubic-bezier(0,0,.2,1)` (rise) |
+| **Lit** | `:hover` or `:focus-visible` | **1** | `drop-shadow(0 0 6px rgba(216,242,106,.55))` | on focus only: `box-shadow: 0 0 0 1px rgba(216,242,106,.45)` | `180ms ease` (opacity and filter) |
 
-### Timing (Merlin)
+Lit and pressed (`:active`) look the same. These match `#home` (`new-agent.html:245-250`): .18 is Home's own rest level, so the two corners speak one language.
 
-- **Rise:** `opacity 180ms ease-out`. **Fall:** `opacity 280ms ease-in`. It lights fast and dims slowly, like a firefly. The glow `filter` uses the same timing.
-- How: JS sets `--near` (0…0.6) on `#settings` from `pointermove` (listen on `document`, passive, at most once per animation frame). CSS uses `opacity: var(--near)`. When the new value is below the old one, JS adds class `dimming` (the 280 ms ease-in transition). Otherwise it removes it (the 180 ms ease-out transition). `:hover` and `:focus-visible` override with `opacity: 1`.
-- `pointerleave` on `document` (the mouse leaves the window) sets `--near: 0`, so it dims in 280 ms.
-- It stays lit for as long as it has focus. Mouse focus shows no ring (`:focus-visible` only).
-- At page load `--near` is 0 even when the pointer is already in the corner. It wakes on the first `pointermove`. Nothing glows by itself.
+### Timing (Merlin, `Reports/settings-magic.md` §1)
+
+```css
+#settings            { opacity: 0;   transition: opacity 1200ms cubic-bezier(.4,0,1,1) 300ms; }
+#settings.awake      { opacity: .18; transition: opacity 320ms cubic-bezier(0,0,.2,1); }
+#settings:hover,
+#settings:focus-visible { opacity: 1; filter: drop-shadow(0 0 6px rgba(216,242,106,.55));
+                          transition: opacity 180ms ease, filter 180ms ease; }
+#settings:focus-visible { box-shadow: 0 0 0 1px rgba(216,242,106,.45); }
+```
+
+- The transition on each state is the way *into* it, so the 320 ms rise, the 300 ms hold + 1200 ms fall, and the 180 ms Lit come for free.
+- How: one passive `pointermove` listener on `document`, read at most once per animation frame. It does one distance check (to the button's centre) and the y cut-off, then toggles class `awake`. All fading is CSS. No canvas, no loop at rest, no custom property per move.
+- `pointerleave` on `document` or window `blur`: the same as leaving the zone (hold, then fall).
+- It stays Lit for as long as it has focus, wherever the pointer is. On blur it falls to Awake if the pointer is in the zone, otherwise it holds and falls to Asleep. Mouse focus shows no ring (`:focus-visible` only).
+- At page load it is Asleep even when the pointer is already in the corner. It wakes on the first `pointermove`. Nothing glows by itself, apart from the two moments below.
+
+### Two moments on Home (Merlin 2a, 2b)
+
+Both use a class on `#settings`, never a loop. Neither adds a step, a way in or a choice.
+
+**The first blink (once ever).**
+- The first time Home is ever shown (`localStorage['settings.blinked']` unset), **4 s after load** the button swells 0 → .18 → 0 once in the wander shine's curve, **sin², 2400 ms** (one `@keyframes` on class `blink`). The flag is set when it plays, so it never plays again.
+- **Skipped forever** if Settings has ever been opened (`/settings` sets the same flag on load).
+- **Waits for a quiet moment:** not while search has a key typed in the last second, and not while the pointer is in the wake zone or the button has focus. It waits for the next quiet second, and skips (flag set) if none comes within 10 s.
+- Reduce Motion: a static .18 for 2400 ms, then 0 at once.
+
+**The return glow (back from Settings).**
+- Settings sets `sessionStorage['settings.return'] = '1'` just before it goes home (Home click or Esc). On Home load, if the flag is there, it is removed and `#settings` starts with class `awake` (.18) and drops it on the first frame, so it falls with the normal 300 ms hold and 1200 ms fall. No referrer parsing.
+- It is skipped if the pointer is already in the zone (it is Awake anyway).
+- Reduce Motion: .18 for 1500 ms (hold + fall time), then 0 at once.
+- ⌘, gets no glow on the way *out* (a glow before leaving would only add delay); the return glow teaches where the door is instead.
 
 ### Why 0 at rest, and how it is still found (Eraser fix 2)
 
 Eraser asked for a faint .18 at rest so first-time users can find it. The brief and the goal ask for a bar that is **invisible until the mouse comes near**, so rest stays at **0**. It is never hidden from anyone who reaches for it:
 
-- **Mouse:** it starts lighting 96 px before the pointer arrives, so anyone moving toward the top right corner (where Mac apps keep this) sees it before they get there.
+- **Mouse:** it wakes to .18 about 100 px before the pointer arrives (the 120 px zone around its centre), so anyone moving toward the top right corner (where Mac apps keep this) sees it before they get there.
+- **People who never go up there:** the first blink shows it once, and the return glow shows where the door was.
 - **Keyboard:** Tab reaches it third (search → Plus → Settings) and `:focus-visible` lights it fully, with the ring. It never needs a hover.
 - **Habit:** ⌘, opens it with no mouse at all.
 - **Screen readers:** it is always in the accessibility tree as "Settings, link".
 
-If a first-use check (log as assumption in the user model) shows people can't find it, the fallback is Eraser's: .18 at rest, same as `#home`. That is a one-line change (`--near` floor of .18).
+If a first-use check (log as assumption in the user model) shows people can't find it, the fallback is Eraser's: .18 at rest, same as `#home`. That is a one-line change (the base `opacity: .18`).
 
 ### Reduce Motion
 
-`@media (prefers-reduced-motion: reduce)`: there is no ramp and no fade (`transition: none`). Within the 96 px reach it shows at **.6** at once. On hover or focus it shows at **1** with the glow. Outside the reach it is 0. It still shows, it just doesn't move (D3, behaviour 8).
+`@media (prefers-reduced-motion: reduce)`: `transition: none` and no keyframes, but the states still happen: **Asleep 0 / Awake .18 / Lit 1** with the static glow. **The 300 ms hold stays** (it is a delay, not motion, and it stops flicker): leaving the zone keeps .18 for 300 ms, then 0 at once (`#settings { transition: opacity 0s linear 300ms }`; `.awake`, `:hover`, `:focus-visible` get `transition: none`). The two Home moments show as a static .18 (see above). It still shows, it just doesn't move (D3, behaviour 8).
 
 ### Keys on Home
 
-- **⌘,** (`metaKey || ctrlKey`, `key === ','`, no Shift or Alt, ignore `e.repeat`) runs `settings.click()`. It goes through the same link as everything else and works even while search has focus. This is the same pattern as ⌘N (`agent-home.html:212`).
+- **⌘,** (`metaKey || ctrlKey`, `key === ','`, no Shift or Alt, ignore `e.repeat`) calls `preventDefault()` and runs `settings.click()`. It goes straight to `/settings` with no glow first. It goes through the same link as everything else and works even while search has focus. This is the same pattern as ⌘N (`agent-home.html:212`). Confirmed by Eraser (E1); `aria-keyshortcuts` carries it, no tooltip shows it.
 - Search still gets focus on load. The new code doesn't take focus.
 
 ### No top bar anywhere else
@@ -150,8 +182,9 @@ Same `<head>` as the other pages: `app-background.css` first, the same `--fly / 
  │                          What it can do                              │
  │                          Changes it can make to a draft. It can't    │
  │                          open your files or go online.               │
- │                          ·  Name        Gives the agent its name.    │
- │                          ·  Persona     Writes who the agent is …    │
+ │                          Name        Gives the agent its name.       │
+ │                          ─────────────────────────────────────────── │
+ │                          Persona     Writes who the agent is …       │
  │                          …                                           │
  └──────────────────────────────────────────────────────────────────────┘
 ```
@@ -211,10 +244,11 @@ Type sizes, three in total: **15/600** (labels, tab), **14/1.6** (field text), *
 
 1. **While typing:** each `input` event (re)starts an **800 ms** timer. When it fires, the page saves. It does not save on every key.
 2. **When focus leaves the field** (`blur`): it saves at once if anything changed.
-3. **When leaving** (Home click or Esc): `flush()` saves at once (see §3).
+3. **When leaving** (Home click or Esc): `flush()` saves at once (see §3). Leaving never waits on a failure.
+3a. **⌘S / Ctrl+S** (`metaKey || ctrlKey`, `key === 's'`, no Shift or Alt): `preventDefault()` and the same `saver.flush()`, without leaving. No hint, no toast, no extra state: the status line behaves exactly as for autosave (Eraser E4, S2).
 4. **When the page is closed or reloaded** (`pagehide`): `fetch(..., { keepalive: true })` sends the last text. A local copy also covers this (point 6).
 5. **One request at a time.** If the text changes while a save is in flight, exactly one more save follows, with the newest text. A save whose text matches the last saved text is skipped.
-6. **Local safety copy.** Every `input` writes the text to `localStorage['sketcher.instructions.unsaved']`. A successful save removes it. On load, if the copy exists and differs from the server text, the field shows the copy and saves it at once. A reload, a crash or a second press to leave never loses typing.
+6. **Local safety copy.** Every `input` writes the text to `localStorage['sketcher.instructions.unsaved']`. A successful save removes it. On load, if the copy exists and differs from the server text, the field shows the copy, the status line shows "Couldn't save. Your text is still here." with **Try again**, and it saves at once; when that save succeeds the line turns to "Saved". A reload, a crash or a failed save on the way home never loses typing.
 7. **Empty never saves.** If the field is empty or only whitespace, nothing is sent, and the stored text stays as it is (watch-out). The status line says so at once: "Empty instructions aren't saved. The Sketcher keeps the last ones." No blocking warning (Eraser fix 7). Eraser suggested saving empty as "use the original" instead; I kept "keeps the last ones" because an accidental ⌘A-Delete then loses nothing, and *Use the original* is already one click away.
 8. Hand edits win. Nothing ever rewrites the field while it has focus.
 
@@ -257,7 +291,7 @@ Type sizes, three in total: **15/600** (labels, tab), **14/1.6** (field text), *
 ```
 
 - Section `margin-top: 40px`. `h2` is 15/600 `--text`, `margin:0`. Help as above, `margin: 4px 0 12px`.
-- `ul.tools`: `list-style:none; margin:0; padding:0`. Each `li`: `display:grid; grid-template-columns: 120px 1fr; column-gap:16px; padding: 8px 0 8px 14px; position:relative; border-top: 1px solid var(--line)` (no border on the first). A still 4 px dot `::before` at `left:0; top:1.05em; background: var(--fly); opacity:.6`, with no animation. `.name` is 15/600 `--text`. `.line` is 13/1.45 `--quiet` and wraps, never truncated.
+- `ul.tools`: `list-style:none; margin:0; padding:0`. Each `li`: `display:grid; grid-template-columns: 120px 1fr; column-gap:16px; padding: 8px 0; border-top: 1px solid var(--line)` (no border on the first). **No mark on the rows**: no `::before`, no dot, no bullet (Eraser S3). `.name` is 15/600 `--text`. `.line` is 13/1.45 `--quiet` and wraps, never truncated.
 - **Inert:** `cursor: default`, no `:hover` style, no `tabindex`, no input, button, link, `role` or `contenteditable`. Text can be selected. It shows at once with the panel, with no stagger.
 - Built from the API's `tools`, which the server makes from the same key list the `<draft>` parser accepts, in this order and with these words:
 
@@ -265,11 +299,13 @@ Type sizes, three in total: **15/600** (labels, tab), **14/1.6** (field text), *
 |---|---|---|
 | `name` | Name | Gives the agent its name. |
 | `persona` | Persona | Writes who the agent is: its voice and character. |
-| `instructions` | Instructions | Writes what the agent does: its job, rules and limits. |
+| `instructions` | Agent instructions | Writes what the agent does: its job, rules and limits. |
 | `files` | Files | Sends each file to Knowledge, to Instructions, to both or to neither. |
-| `rules` | Rules | Sorts many files at once by type, folder or a random sample. |
-| `paths` | Paths | Reads in a folder from your Mac when you give its full path. |
+| `rules` | File rules | Sorts many files at once by type, folder or a random sample. |
+| `paths` | Folders | Reads in a folder from your Mac when you give its full path. |
 | `ready` | Ready | Says the agent is ready, which offers you Create. |
+
+Names (Eraser S4): **Agent instructions**, not "Instructions", because it sits right under the Sketcher's own Instructions field (D8). I checked "Rules" and "Paths" against the agent page: neither is a label on screen there (the DNA shows Name, Persona, Instructions, Knowledge), so they take Merlin's plain words, **File rules** and **Folders**.
 
 A key the server sends with no words yet shows its key as the name and no line. That way the list can't hide a real ability.
 
@@ -301,22 +337,25 @@ const way = mountHome({
   go: href => location.assign(href),
 });
 addEventListener('keydown', e => {
-  if (e.key === 'Escape' && !e.isComposing && !e.defaultPrevented) { e.preventDefault(); way.home(); }
+  if (e.defaultPrevented || e.isComposing) return;
+  if (e.key === 'Escape') { e.preventDefault(); way.home(); }
+  else if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 's') { e.preventDefault(); saver.flush(); }
 });
 ```
 
 **The one change to `home-button.js`:** `mountHome` gets an optional `flush = () => null`. `home()` becomes
-`leaving || (leaving = Promise.resolve().then(flush).catch(() => 'failed').then(r => r === 'failed' ? (leaving = null) : leaveDesign({...}).then(() => go(...))))`.
-Agent design passes nothing, so it behaves exactly as today. Add a test for both.
+`leaving || (leaving = Promise.resolve().then(flush).catch(() => null).then(() => leaveDesign({...})).then(() => go(...)))`.
+A failed flush never stops the way home. Agent design passes nothing, so it behaves exactly as today. Add a test for both.
 
-`saver.flush()`:
+`saver.flush()` (Eraser S1, Merlin 3c: **leaving never blocks**):
 - Nothing unsaved (or the field is empty) → it resolves at once, and home shows at once.
-- Unsaved → it PUTs now and waits at most `LEAVE_WAIT` (1.5 s).
-  - OK → home.
-  - **Failed or slow → it stays on Settings.** The page shows the "Couldn't save…" state, moves focus to its **Try again**, and the home attempt resets. The user learns about it before they leave (D2).
-  - **A second Home or Esc press after a failure goes home anyway.** The text is safe in the local copy, and the next visit saves it (§2, point 6). The user has been told first, inline (Eraser fix 4): the warm line reads "Couldn't save. Your text is still here." and the text never leaves the field.
+- Unsaved → it makes **one last save** with `fetch(..., { keepalive: true })` and waits at most `LEAVE_WAIT` (1.5 s).
+  - OK → the local copy is removed → home.
+  - **Failed or slow → home anyway.** The local copy (§2, point 6) is kept, because it holds every word. The keepalive request may still land after the page is gone; if it does, the next load finds the copy equal to the server text and drops it.
+- Before `go('/')`, Settings sets `sessionStorage['settings.return']` (the return glow, §1).
+- **Next time Settings opens** with a local copy that differs from the server text: the field shows the copy, the status line shows the warm "Couldn't save. Your text is still here." with **Try again**, and it tries to save at once (§2, point 6). No text is lost and the user is told where it matters: on the page that owns the text.
 
-**Esc while typing in Instructions (Eraser fix 5; do not change):** Esc is never "blur only" and never needs pressing twice in the normal case. It does the same as everywhere on this page: it **saves, then goes home**. It never clears or undoes text. Agent design taught that Esc means home, and a text field that swallows Esc would make people press it again and again (D5). There are two exceptions. While an input method is composing (`isComposing`), Esc belongs to the IME. And while the failure state is showing, the first Esc after the failure is the "second press" above.
+**Esc while typing in Instructions (do not change):** Esc is never "blur only" and never needs pressing twice. It does the same as everywhere on this page: it **saves, then goes home**, whatever the save does. It never clears or undoes text. Agent design taught that Esc means home, and a text field that swallows Esc would make people press it again and again (D5). The one exception: while an input method is composing (`isComposing`), Esc belongs to the IME.
 
 ---
 
@@ -324,11 +363,14 @@ Agent design passes nothing, so it behaves exactly as today. Add a test for both
 
 | Where | State | Result |
 |---|---|---|
-| Home | Rest | Settings has 0 opacity, no pixels |
-| Home | Pointer approaching | rises to at most .6, 180 ms ease-out |
-| Home | Hover / focus | 1 + glow (+ ring on focus) |
-| Home | Pointer leaves | falls to 0, 280 ms ease-in |
-| Home | Reduce Motion | 0 / .6 / 1 steps, no transitions |
+| Home | Asleep (rest) | Settings has 0 opacity, no pixels |
+| Home | Awake (inside 120 px, above the search cut-off) | .18, 320 ms rise |
+| Home | Pointer over search, Plus or rows | stays Asleep, whatever the distance |
+| Home | Lit (hover / focus) | 1 + glow (+ ring on focus), 180 ms |
+| Home | Pointer leaves (past 150 px, below the cut-off, or out of the window) | 300 ms hold, then 1200 ms fall to 0 |
+| Home | First ever visit | one sin² blink to .18 over 2400 ms, 4 s in, at a quiet moment; never again |
+| Home | Back from Settings | starts at .18, then the normal hold and fall |
+| Home | Reduce Motion | 0 / .18 / 1 steps with the 300 ms hold, no transitions |
 | Settings | Loading | the frame, tab, `#home`; field readonly; list hidden |
 | Settings | Load failed | one line + Try again; no field, no list |
 | Settings | Ready | text, focus in the field at the start |
@@ -344,9 +386,9 @@ Agent design passes nothing, so it behaves exactly as today. Add a test for both
 | Settings | Long Instructions | scrolls inside the field |
 | Settings | Many tools | the panel scrolls |
 | Settings | No tools | the section is hidden |
-| Settings | Reload with unsaved local text | the local text shows and saves at once |
-| Leaving | Saved / nothing to save | home at once |
-| Leaving | Save fails | stay, error, focus Try again; second press goes home |
+| Settings | ⌘S / Ctrl+S | the same save at once; no hint |
+| Settings | Opened with unsaved local text (reload, or a failed save on the way home) | the local text, "Couldn't save. Your text is still here." + Try again, and a save at once |
+| Leaving | Any (saved, nothing to save, slow or failed save) | home within 1.5 s; local copy kept if not saved |
 
 ---
 
@@ -354,12 +396,12 @@ Agent design passes nothing, so it behaves exactly as today. Add a test for both
 
 - **Tab order, Home:** search (focused on load) → Plus → Settings → rows. ⌘, presses Settings.
 - **Tab order, Settings:** Home → Sketcher tab → Instructions → *Use the original* / *Try again* / *Undo* (when shown). Focus starts in Instructions once it has loaded.
-- **Esc** goes home from anywhere on Settings, saving first (§3). **⌘Z / ⇧⌘Z** are the textarea's own undo. Nothing overrides them.
+- **Esc** goes home from anywhere on Settings, saving first and never blocked (§3). **⌘S / Ctrl+S** saves at once, with no hint. **⌘,** does nothing on Settings. **⌘Z / ⇧⌘Z** are the textarea's own undo. Nothing overrides them.
 - **Roles:** `role=tablist` (vertical) / `tab` / `tabpanel`, roving tabindex. `#status` is `role=status aria-live=polite`, and the failed line inside it carries `role=alert`. The textarea has a `<label>` and `aria-describedby="help status"`. `#settings` and `#home` have `aria-label`, and their SVGs are `aria-hidden`.
 - **Hidden ≠ unreachable:** at 0 opacity `#settings` stays in the tab order and in the accessibility tree. Focus lights it. (Don't use `visibility:hidden` or `display:none`.)
 - **Tap targets:** 40 × 40 for `#home` and `#settings`, a 36 px tab height. Quiet text buttons get `padding: 4px 0` and a row height of at least 24 px.
 - **Contrast on `#0B1410`:** `--text #E6EEE8` ≈ 15:1, `--quiet #8C9A90` ≈ 6:1, warm error `#E9B98A` ≈ 10:1, lime focus rings ≥ 3:1. Field text on `--panel #101A15` ≈ 14:1.
-- **Reduce Motion:** every transition on these two pages is `none`. Nothing else moves.
+- **Reduce Motion:** every transition and keyframe on these two pages is `none`; the states and the 300 ms hold stay (§1). Nothing else moves.
 - **Increase contrast** (`prefers-contrast: more`): the field's inset line goes to `rgba(230,238,232,.3)`, and `--quiet` goes to `#A9B6AC`.
 - **Screen reader walk:** "Settings sections, tab list. Sketcher, tab, selected. Instructions, edit text: How the Sketcher helps you make an agent…". "Saved" is announced politely after each save, and a failure is announced at once.
 
@@ -367,17 +409,28 @@ Agent design passes nothing, so it behaves exactly as today. Add a test for both
 
 ## 6. Checks for Rauno (on top of the roadmap's)
 
-- Home pixel check: crop 40 × 40 at the top right at rest. It must be identical to the background (no lit pixels). With the pointer 50 px away, lit pixels appear, and with it 150 px away there are none again after 300 ms.
-- A click 30 px left of the button (inside the glow, outside the box) does **not** navigate.
-- Settings: type, then press Esc within 100 ms. After the reload of `/settings`, the text is there. With PUT mocked to 500, Esc stays on the page, the warm line shows, the text is unchanged, and a second Esc lands on `/` with the local copy present.
+- Home pixel check (headless Chrome and WebKit): crop 40 × 40 at the top right at rest. It must be identical to the background (no lit pixels). With the pointer 50 px from the centre (above the cut-off), faint pixels appear (≈ .18). With it moved to 160 px away, they are still there at 200 ms (the hold) and gone after 1600 ms. Hover: bright pixels. Repeat with Reduce Motion: the same three levels, no in-between frames.
+- Hysteresis: at 135 px (between 120 and 150) it does not wake from Asleep, and does not sleep from Awake.
+- Cut-off: with the pointer on the search box, on Plus and on the first row, it stays Asleep, also in an 560 px-wide window and a 600 px-tall one.
+- Opacity only ever takes the values 0, .18 and 1 at rest (sample `getComputedStyle` while moving the pointer slowly through the zone: no other resting value).
+- First blink: with empty `localStorage`, it plays once 4 s after load; a reload doesn't play it again; with `settings.blinked` set by a visit to `/settings`, it never plays. It doesn't play while the pointer is in the zone.
+- Return glow: going home from Settings (Home and Esc), the button is at .18 on Home's first frame and at 0 after 1600 ms. Loading Home directly: 0 on the first frame.
+- A click 30 px left of the button (inside the wake zone, outside the box) does **not** navigate.
+- ⌘, on Home opens `/settings`; on Settings and on agent design it does nothing.
+- Settings: type, then press Esc within 100 ms. After the reload of `/settings`, the text is there. **With PUT mocked to 500, Esc lands on `/` within 1.5 s and the local copy is present. Reopening `/settings` shows the local text with "Couldn't save. Your text is still here."** and sends a PUT at once.
+- ⌘S (and Ctrl+S) on Settings: `defaultPrevented` is true, one PUT is sent at once, the page stays, and no new element appears.
+- `ul.tools li` has no `::before` content (computed `content` is `none`).
 - Clear the field and wait 1 s: no PUT is sent. GET still returns the old text.
 - `ul.tools` contains no `a, button, input, textarea, select, [tabindex], [contenteditable], [role]`, and its computed `cursor` is `default`.
 - A 200,000-character text: the panel's `scrollHeight` doesn't grow with it, and the field scrolls.
 
+## Decided (no longer open)
+
+- **⌘, on Home only: confirmed** (Eraser E1). Nothing on Settings or agent design.
+- **Mac app menu item "Settings…": cut** (Eraser E2).
+- Eraser's sign-off round 1 (`Reports/settings-signoff.md` §5): S1–S8 all applied in this file. S1 leaving never blocks (§3, §4, §6); S2 ⌘S (§2, §3); S3 no mark on tools rows; S4 Agent instructions, File rules, Folders; S5 the wake-zone cut-off; S6 Asleep 0 / Awake .18 / Lit 1 with Merlin's timing; S7 the first blink and the return glow; S8 these inputs and this list.
+
 ## Open items (for Eraser and Columbo, not blocking the build)
 
-- ⌘, on Home: kept. Eraser confirmed (standard Mac shortcut, no clutter, the button stays the visible way in).
-- Eraser's review (2026-11-29): approved once fixes 1–8 are in. 1, 3, 5, 6, 8 applied as asked; 4 was already in and is now stated; 2 and 7 are stated in the spec with the reason I kept 0-at-rest and "empty keeps the last ones" (see §1 and §2 point 7).
-- A Mac app menu item "Settings…": not built.
 - Whether the `<draft>` format part should be editable at all. For now it is, and *Use the original* is the safety net.
 - Whether a draft's Sketcher should pick up new Instructions when its chat starts fresh: a product choice (D4).
