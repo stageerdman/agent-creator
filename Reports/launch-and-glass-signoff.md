@@ -1,7 +1,15 @@
 # LAUNCH-GLASS sign-off (Eraser)
 
-**Verdict: NOT SIGNED. Blocked on a permission, not on the work.**
-Checked 2026-11-29 on main at `c065f9a`. Every check I can run passes. The two real-window checks (5 and 6) need screen pixels. macOS refuses to capture the screen for the studio's shell (`screencapture` reports "could not create image from display"), which means it has no Screen Recording permission. I won't approve a look I haven't seen.
+**Verdict: RETURNED. Glass FAILS and the send firefly FAILS in the real app.**
+Checked 2026-11-29 on main at `c065f9a`, the build Start installed. The user tried this build:
+- **Glass:** the Sketcher chat is solid green. Nothing shows through it.
+- **Firefly:** the send firefly doesn't fly straight to where the new message appears.
+
+The browser checks pass, but the real window doesn't match them. So passing browser checks are not enough to prove either fix. Rauno fixes both next, and I sign off his work after.
+
+**Lead for the glass (please verify, don't trust it):** "Solid green" is `#18211C`, the solid fallback. In the app that colour should only show when Reduce Transparency or Increase Contrast is on, and both are off on this Mac (`reduceTransparency` = 0, `increaseContrast` unset). In the installed app's WebKit, then, either the `@supports` glass block at `new-agent.html:153-156` isn't applying, or the fallback is winning another way. Check the computed `#sketcher` style inside the real app, not in Playwright.
+
+**My own limit:** the studio's shell has no Screen Recording permission. `screencapture` says "could not create image from display", so I can't see real-window pixels myself. The next real-window sign-off needs that permission or a person's eyes.
 
 ## What main has
 - `71a3450`: Columbo's left-side-check fix (no hang, and it retries when the browser is lost)
@@ -17,9 +25,11 @@ Checked 2026-11-29 on main at `c065f9a`. Every check I can run passes. The two r
 | 3 | Native window colour = first paint `#0B1410` | PASS (`main.rs:91` `Color(11,20,16)` = `--field`; Rust test `window_paints_the_one_shared_background`) |
 | 4 | `npm test` | PASS: 419 tests, 417 pass, 0 fail, 2 skipped. `checks/left-side-check.cjs`: ALL PASS, no hang. |
 | 5 | Start build + 3 cold launches, background never changes | Build PASS: Start built and installed `/Applications/Agent Creator.app` from `c065f9a`, and the app's own server (port 3517) serves a `/new` page byte-identical to `c065f9a`. 3 full quit-and-reopen cycles ran cleanly. **Visual: NOT SEEN**, because screen capture is blocked. |
-| 6 | Glass over a busy /new, readable text, solid under Reduce Transparency, no black chat background, no shine behind Create | Code and browser checks PASS (left-side-check covers AA contrast, the solid fallback, no black background and no Create glow). **Real window: NOT SEEN**, same reason. |
+| 6 | Glass over a busy /new, readable text, solid under Reduce Transparency, no black chat background, no shine behind Create | **FAIL in the real app.** The user saw a solid green panel with nothing showing through. Browser checks pass, so they don't catch this. |
+| 7 | Send firefly lands in the new message | **FAIL in the real app.** The user saw it not fly straight to where the new message appears. |
 
 ## To finish
-Someone gives the studio's shell Screen Recording permission (System Settings → Privacy & Security → Screen Recording), or someone with eyes on the Mac does checks 5 and 6. Then I re-run the cold launches (`.scratch/coldlaunch.cjs` captures frames from the first paint) and sign. If the glass doesn't read as glass in the real window, the only thing to tune is the gradient alphas (.11/.06/.05) in the `#sketcher` `@supports` rule.
-
-Step count of what's left: 1 permission grant, then 1 re-run. Nothing in the flow needs redesign.
+1. Rauno fixes the glass and the firefly in the real installed app.
+2. Start rebuilds from main.
+3. Real-window check, by me with Screen Recording permission or by a person: 3 cold launches (`.scratch/coldlaunch.cjs` captures frames from the first paint), glass over a busy /new, Reduce Transparency solid, firefly path.
+4. I sign.
