@@ -90,15 +90,17 @@ test("every screen uses the one shared background token, and nothing else sets i
   }
 });
 
-// The one glass in the app is the floating Sketcher chat: low fill, strong blur.
+// The one glass in the app is the floating Sketcher chat: a near-clear fill and a light blur. The likeness
+// behind is 2px dots: a 24px blur wiped them out and the pane read as solid green in the Mac app.
 test("only the Sketcher chat uses backdrop-filter, and it is clearly see-through", async () => {
   const pages = await Promise.all(SCREENS.map(async (p) => (await fetch(`${base}${p}`)).text()));
   const blurs = pages.join("\n").split("\n").filter(l => /backdrop-filter: (?!none)/.test(l) && !/^\s*@supports/.test(l));
   assert.ok(blurs.length > 0 && blurs.every(l => /^\s*#sketcher \{/.test(l)), "backdrop-filter only on #sketcher");
-  const m = pages[2].match(/#sketcher \{ background: rgba\(12,14,10,\.(\d+)\); backdrop-filter: blur\((\d+)px\)/);
+  const m = pages[2].match(/#sketcher \{ background: rgba\(232,239,224,\.(\d+)\); backdrop-filter: blur\((\d+)px\)/);
   assert.ok(m, "the chat's glass rule");
-  assert.ok(Number(`.${m[1]}`) <= 0.2, `chat fill ${m[1]} is low`);
-  assert.ok(Number(m[2]) >= 24, `blur ${m[2]}px is strong enough to soften a lit dot`);
+  assert.ok(Number(`.${m[1]}`) <= 0.05, `chat fill .${m[1]} is near clear`);
+  assert.ok(Number(m[2]) >= 2 && Number(m[2]) <= 8, `blur ${m[2]}px softens a lit dot into a glow you can still place`);
+  assert.match(pages[2], /#sketcher \{[^}]*-webkit-backdrop-filter: blur\(/, "WebKit (the Mac app) gets the blur too");
   assert.match(pages[2], /backdrop-filter: blur\(\d+px\)[^;]*brightness\(/, "the glass lifts what is behind it, so it reads over a near-black page");
   assert.match(pages[2], /background-image: linear-gradient\(180deg, rgba\(232,239,224,/, "a pale frost: the pane is lighter than the page");
 });

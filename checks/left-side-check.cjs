@@ -413,7 +413,7 @@ async function glassCheckOnce(kind, w, h, id) {
   const hi = at(0), lo = at(n - 1), soft = [...Array(n).keys()].filter(i => { const v = at(i); return v < hi - (hi - lo) * 0.1 && v > lo + (hi - lo) * 0.1; }).length;
   // Playwright's headless WebKit draws backdrop-filter's see-through but not its blur (no GPU compositing);
   // Safari and the Mac app's WKWebView do blur. So the pixel blur is checked in Chrome; WebKit by its style above.
-  if (kind === 'chromium') ok(hi - lo > 60 && soft >= 10, `11. ${tag}: and blurred: the sheet's hard edge turns soft over ${soft}px`, JSON.stringify({ hi, lo, soft }));
+  if (kind === 'chromium') ok(hi - lo > 60 && soft >= 4, `11. ${tag}: and blurred: the sheet's hard edge turns soft over ${soft}px`, JSON.stringify({ hi, lo, soft }));
   else console.log(`INFO 11. ${tag}: headless WebKit does not paint the blur (soft over ${soft}px); its computed backdrop-filter is checked above`);
   // Contrast: full lime under the whole panel; hide the words, read the brightest pixel behind each message.
   await page.evaluate(() => { document.querySelector('#lime-sheet').style.width = '100vw';

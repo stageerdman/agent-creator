@@ -161,6 +161,12 @@ export const sendArcAt = (from, to, u, bow = SEND_BOW) => {
 /* Where the send dot lands: the centre of the new 'you' bubble's rect (viewport px, the same space as
    `from`). Not the field, not the mark: the message itself. null when there is no bubble to land in. */
 export const landingPoint = r => r && r.width > 0 && r.height > 0 ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+/* The flight's pace at t (0–1 of its time): eases in and out, so it leaves the box gently and settles onto the bubble. */
+export const flightEase = t => { const u = clamp(t, 0, 1); return u < .5 ? 4 * u * u * u : 1 - (2 - 2 * u) ** 3 / 2; };
+/* Where the dot is at `elapsed` ms: on the arc from the box to the bubble's centre as it is now (`to` is
+   measured every frame, so a scroll or a line added mid-flight never leaves the dot off its path). */
+export const flightAt = (from, to, elapsed, plan) => sendArcAt(from, to, flightEase(elapsed / plan.dur), plan.bow);
+export const POP_MS = 180;      // the dot's flash as it lands, while the bubble grows out of it
 /* The landing counts as seen only inside the log's visible rect. */
 export const inside = (p, R) => !!p && !!R && p.x >= R.left && p.x <= R.right && p.y >= R.top && p.y <= R.bottom;
 /* How long the wait dot stays at full after the latest event before it eases back (Reduce Motion: a plain step). */

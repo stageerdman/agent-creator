@@ -30,7 +30,7 @@ async function run(kind, solid) {
       return { bg: c.backgroundColor, img: c.backgroundImage, filter: c.backdropFilter || c.webkitBackdropFilter, html: getComputedStyle(document.documentElement).backgroundColor }; });
     await page.screenshot({ path: path.join(out, `${tag}.png`) });
     if (solid) ok(s.filter === 'none' && s.img === 'none' && /rgb\(24, 33, 28\)/.test(s.bg), `${tag}: solid, no blur`, JSON.stringify(s));
-    else ok(/blur\(24px\)/.test(s.filter) && /gradient/.test(s.img), `${tag}: blurred frost`, JSON.stringify(s));
+    else ok(/blur\(4px\)/.test(s.filter) && /gradient/.test(s.img), `${tag}: blurred frost`, JSON.stringify(s));
   } finally { await browser.close(); }
 }
 

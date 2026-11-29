@@ -142,17 +142,17 @@
   /* The floating chat: the one glass in the app (Reports/launch-and-glass.md). A 12px gap on the left, top and
      bottom, round corners all round and a soft shadow make it a window over the likeness. Closed, it sits its
      own width plus the gap off-screen, so its right edge is at 0 and the arrow rides that edge on every frame.
-     Real glass over a near-black page reads by light, not by darkness: a pale frost (lighter than the page, so
-     the pane is visibly there), a blur that turns each firefly and card behind into a soft glow you can still
-     place, the colour behind lifted, and a thin light edge with a brighter top rim where light catches it.
-     The frost is one even wash plus a faint top-down sheen; it never pools near the box or the Create card. */
+     Real glass over a near-black page reads by light, not by darkness: a near-clear wash, a light 4px blur that
+     turns each 2px firefly behind into a soft glow you can still place (24px wiped them out: the pane read as
+     solid green), what is behind lifted a little, and a thin light edge with a brighter top rim. The frost is
+     one even wash plus a faint sheen at the top; it never pools near the box or the Create card. */
   #sketcher { position: fixed; left: 12px; top: 12px; bottom: 12px; z-index: 4; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px;
     padding: 20px 20px 20px 24px; border: 1px solid rgba(232,239,224,.2); border-radius: 16px; color: #E8EFE0; font: 400 14px/1.45 var(--font);
     background: #18211C; transform: translateX(calc(-100% - 12px));
     box-shadow: inset 0 1px 0 rgba(255,255,255,.3), inset 0 0 0 1px rgba(255,255,255,.03), 0 16px 48px rgba(0,0,0,.55); }
   @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    #sketcher { background: rgba(12,14,10,.08); backdrop-filter: blur(24px) saturate(1.8) brightness(1.25); -webkit-backdrop-filter: blur(24px) saturate(1.8) brightness(1.25);
-      background-image: linear-gradient(180deg, rgba(232,239,224,.11), rgba(232,239,224,.06) 30%, rgba(232,239,224,.05)); }
+    #sketcher { background: rgba(232,239,224,.02); backdrop-filter: blur(4px) brightness(1.3); -webkit-backdrop-filter: blur(4px) brightness(1.3);
+      background-image: linear-gradient(180deg, rgba(232,239,224,.05), rgba(232,239,224,0) 25%); }
   }
   /* Less transparency (macOS Reduce Transparency, or Increase Contrast): a solid, readable surface, no blur.
      WebKit (the Mac app) has no prefers-reduced-transparency, so the shell reads the Mac setting and marks

@@ -54,7 +54,8 @@ async function run(kind, id) {
   const b = await pw[kind].launch(kind === 'chromium' ? { channel: 'chrome' } : {});
   const res = {};
   try {
-    for (const mode of ['closed', 'glass', 'solid']) {
+    let rect;
+    for (const mode of ['glass', 'closed', 'solid']) {
       const page = await b.newPage({ viewport: { width: 1200, height: 820 } });
       if (mode === 'solid') await page.addInitScript(() => new MutationObserver((_, o) => { const h = document.documentElement;
         if (h) { h.setAttribute('data-reduce-transparency', ''); o.disconnect(); } }).observe(document, { childList: true }));
@@ -62,10 +63,12 @@ async function run(kind, id) {
       await page.waitForSelector('#handle.in', { timeout: 10000 }); await wait(2500);
       if (mode !== 'closed') { await page.click('#handle'); await wait(700); }
       // the clear band: under the log's last line (or its top when empty) down to above the box
-      const r = await page.evaluate(() => {
+      // measured open (glass first); the closed shot reads the same place, so it is the scene with no pane over it
+      const r = mode === 'closed' ? rect : await page.evaluate(() => {
         const p = document.querySelector('#sketcher').getBoundingClientRect(), f = document.querySelector('#sketcher-form').getBoundingClientRect();
         return { left: p.left + 24, right: p.right - 24, top: p.top + 70, bottom: f.top - 16 };
       });
+      if (mode === 'glass') rect = r;
       const png = await page.screenshot({ path: path.join(out, `${kind}-${mode}.png`) });
       res[mode] = spread(png, r);
       await page.close();
@@ -73,7 +76,11 @@ async function run(kind, id) {
   } finally { await b.close(); }
   console.log(kind, JSON.stringify(res));
   if (res.glass && res.solid) {
-    ok(res.glass.sd > res.solid.sd * 2 && res.glass.sd > 4, `${kind}: the scene shows through the glass (light spread ${res.glass.sd} vs solid ${res.solid.sd})`);
+    // the likeness is sparse 2px dots, so even bare it spreads only a few levels: glass must keep at least half
+    // of the bare scene's spread (a 24px blur kept a fifth: the 'solid green' pane) and stay near its tone
+    ok(res.glass.sd > res.solid.sd * 2 && res.glass.sd >= res.closed.sd * .5,
+      `${kind}: the scene shows through the glass (light spread ${res.glass.sd} vs bare ${res.closed.sd}, solid ${res.solid.sd})`);
+    ok(Math.abs(res.glass.mean - res.closed.mean) <= 12, `${kind}: the pane stays near the page's own tone`, `${res.glass.mean} vs ${res.closed.mean}`);
     ok(res.solid.sd < 1.5, `${kind}: solid stays one flat colour`, String(res.solid.sd));
   }
 }
