@@ -1,35 +1,32 @@
-# LAUNCH-GLASS sign-off (Eraser)
+# LAUNCH-GLASS sign-off (Eraser), round 2
 
-**Verdict: RETURNED. Glass FAILS and the send firefly FAILS in the real app.**
-Checked 2026-11-29 on main at `c065f9a`, the build Start installed. The user tried this build:
-- **Glass:** the Sketcher chat is solid green. Nothing shows through it.
-- **Firefly:** the send firefly doesn't fly straight to where the new message appears.
+**Overall verdict: NOT SIGNED. All three visual checks (glass, send firefly, launch flicker) are NOT VERIFIED in the real window. Not verified does not count as a pass.**
 
-The browser checks pass, but the real window doesn't match them. So passing browser checks are not enough to prove either fix. Rauno fixes both next, and I sign off his work after.
+Nothing was seen to fail, but nothing was seen at all. The studio is not allowed to capture the screen. I asked the user to grant Screen Recording permission (2026-11-29), and they chose **"Skip, mark not verified"**. So this sign-off stays open until someone looks at the real window: the user, or me once the permission is granted.
 
-**Lead for the glass (please verify, don't trust it):** "Solid green" is `#18211C`, the solid fallback. In the app that colour should only show when Reduce Transparency or Increase Contrast is on, and both are off on this Mac (`reduceTransparency` = 0, `increaseContrast` unset). In the installed app's WebKit, then, either the `@supports` glass block at `new-agent.html:153-156` isn't applying, or the fallback is winning another way. Check the computed `#sketcher` style inside the real app, not in Playwright.
+## What I checked
+- **Build:** main at `ef83a14` ("FLOATING-GLASS proof…"). It includes Rauno's `1d0d08d` (4px glass) and `3aeb7c1` (live-tracked send firefly). My branch is identical to main.
+- **How I opened it:** `npm run start:app` (Start). It rebuilt the Tauri release app in 2m 02s, bundled it, installed it to `/Applications/Agent Creator.app` and opened it. After that, I quit and reopened it 3 times (`osascript … quit`, then `open "/Applications/Agent Creator.app"`).
+- **The app runs this build:** the `/new` page served by the installed app's own server (port 3517) is byte-identical to `src/server/public/new-agent.html` at `ef83a14` (31,812 bytes). It contains the new glass: `#sketcher { background: rgba(232,239,224,.02); backdrop-filter: blur(4px) brightness(1.3) }` inside the `@supports` block.
+- **`scripts/check-mac-install.mjs`:** Spotlight finds the app, there's no Chrome in the bundle or the launch path, the native window is on screen (1200×860 at 255,91), and the page and the demo agents are served. The window screenshot was refused: "could not create image from window".
 
-**My own limit:** the studio's shell has no Screen Recording permission. `screencapture` says "could not create image from display", so I can't see real-window pixels myself. The next real-window sign-off needs that permission or a person's eyes.
+## The 4 checks
 
-## What main has
-- `71a3450`: Columbo's left-side-check fix (no hang, and it retries when the browser is lost)
-- `1daa273`: Jony's frosted glass, solid under Reduce Transparency, in the Mac app too
-- `c065f9a`: my fix. The message ink in `#sketcher-log` went from .72 to .8. Under the new frost, left-side-check §11 had measured AA contrast at 3.88:1, below the 4.5:1 minimum. It now measures 4.6 to 4.73:1.
+| # | Check | Result | What I saw |
+|---|-------|--------|------------|
+| 1 | Glass: the page and the fireflies show through the Sketcher chat as soft glows, not solid green or black | **NOT VERIFIED** | The right CSS reaches the app (see above), but I couldn't see a single pixel of the real window. Last round the browser checks also passed while the user saw solid green, so the code alone proves nothing. |
+| 2 | Readable: the chat text is easy to read on the glass | **NOT VERIFIED** | Not seen. |
+| 3 | Send firefly flies straight to the new message, pops with a small flash, and the message grows out of that spot | **NOT VERIFIED** | Not seen. A firefly path can only be judged on screen, or from a recording. |
+| 4 | Launch: no background flicker or flash, over 2–3 opens | **NOT VERIFIED** (the opens themselves PASS) | 3 cold opens. The server answered after 586, 306 and 301 ms. The window came up each time, with no crash and no error. Whether the background flickered: not seen (`screencapture`: "could not create image from display" on all 3). |
 
-## Checks
+**Screenshots / recording:** none. Every capture was blocked by macOS (no Screen Recording permission).
 
-| # | Check | Result |
-|---|-------|--------|
-| 1 | No `html`/`body` background outside `app-background.css`. `html.glass`, `GLASS_PAGE`, `.transparent(true)` and `.effects(glass())` are gone. | PASS (search: the only `html { background }` is in `app-background.css:6`) |
-| 2 | `backdrop-filter` only on `#sketcher` | PASS (`new-agent.html:154`; solid `#18211C` at `:161-162`; `app.test.mjs:94` guards it) |
-| 3 | Native window colour = first paint `#0B1410` | PASS (`main.rs:91` `Color(11,20,16)` = `--field`; Rust test `window_paints_the_one_shared_background`) |
-| 4 | `npm test` | PASS: 419 tests, 417 pass, 0 fail, 2 skipped. `checks/left-side-check.cjs`: ALL PASS, no hang. |
-| 5 | Start build + 3 cold launches, background never changes | Build PASS: Start built and installed `/Applications/Agent Creator.app` from `c065f9a`, and the app's own server (port 3517) serves a `/new` page byte-identical to `c065f9a`. 3 full quit-and-reopen cycles ran cleanly. **Visual: NOT SEEN**, because screen capture is blocked. |
-| 6 | Glass over a busy /new, readable text, solid under Reduce Transparency, no black chat background, no shine behind Create | **FAIL in the real app.** The user saw a solid green panel with nothing showing through. Browser checks pass, so they don't catch this. |
-| 7 | Send firefly lands in the new message | **FAIL in the real app.** The user saw it not fly straight to where the new message appears. |
+## Back to Rauno
+Nothing yet. None of the checks was seen to fail, so I have no defect to hand back. The blocker is permission, not code.
 
-## To finish
-1. Rauno fixes the glass and the firefly in the real installed app.
-2. Start rebuilds from main.
-3. Real-window check, by me with Screen Recording permission or by a person: 3 cold launches (`.scratch/coldlaunch.cjs` captures frames from the first paint), glass over a busy /new, Reduce Transparency solid, firefly path.
-4. I sign.
+## To finish this sign-off (one of these)
+1. **The user grants Screen Recording** (System Settings → Privacy & Security → Screen & System Audio Recording → the studio or terminal app, then relaunch it). I then re-run: `node scripts/check-mac-install.mjs Reports/launch-and-glass-shots/home.png`, take 3 cold-launch captures, look at the glass over a busy `/new`, and record a short screen video of a send.
+2. **Or the user looks at the real app and reports it**, check by check (1–4 above). For any "no", say what you did, what you expected, what happened and where on screen, and it goes to Rauno as written.
+
+## Side finding (not one of the 4 checks)
+`scripts/check-mac-install.mjs` reports **FAIL "bundle is small": 236.9 MB**, against its 20 MB limit (the Tauri bundle is 225.9 MiB). Either the app now packs something big (node and its packages?) or the limit is out of date. Someone in the build lane should decide which, Uncle Bob or whoever owns the Mac shell. It isn't part of this sign-off.
