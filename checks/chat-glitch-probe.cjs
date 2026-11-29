@@ -16,6 +16,9 @@ async function run(kind, reduced) {
   const tag = `${kind}${reduced ? ' reduced' : ''}`;
   const browser = await pw[kind].launch(kind === 'chromium' ? { channel: 'chrome' } : {});
   const page = await browser.newPage({ viewport: { width: 1200, height: 820 }, reducedMotion: reduced ? 'reduce' : 'no-preference' });
+  browser.on('disconnected', () => console.log(`(${tag}: the browser process went away)`));
+  page.on('crash', () => console.log(`(${tag}: the page crashed)`));
+  page.on('pageerror', e => { fails++; console.log(`FAIL ${tag}: page error  ${e.message}`); });
   const { id } = await fetch(base + '/api/agents', { method: 'POST' }).then(r => r.json());
   await page.goto(`${base}/new?agent=${id}`);
   await page.waitForSelector('#handle.in');
