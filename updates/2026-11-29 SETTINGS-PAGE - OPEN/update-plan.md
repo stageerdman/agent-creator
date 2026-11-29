@@ -143,5 +143,13 @@ opens the newest app with Settings in it.
 - [ ] Phase 3: Sketcher tab
 - [ ] Phase 4: final walk-through
 
-Design work: Columbo's behaviour report is done
-(`Reports/settings-behaviours.md`). Merlin, Jony and Eraser are next.
+Design work:
+- [x] Columbo's behaviour report (`Reports/settings-behaviours.md`)
+- [x] Merlin's magic report (`Reports/settings-magic.md`)
+- [ ] Jony's spec (`design/settings-page.md`): written, but Eraser
+  returned it (round 1, S1–S8 in `Reports/settings-signoff.md` §5).
+  The spec at `80a1638` still has the dimmer (0–.6), the leave that
+  blocks on a failed save, lime dots on the tools rows, and no first
+  blink or return glow. Jony applies S1–S8.
+- [ ] Eraser's sign-off on the reworked spec. Rauno starts Phase 1
+  only after it.
