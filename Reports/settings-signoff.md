@@ -4,12 +4,10 @@ For Jony (spec `design/settings-page.md`), then Rauno (build). Reads
 `Reports/settings-behaviours.md` (Columbo) and `Reports/settings-magic.md`
 (Merlin), and is checked against `principles/magic-ux/design-rules.md`.
 
-**Status: WAITING FOR THE SPEC.** `design/settings-page.md` isn't in this
-checkout yet, and it isn't on Jony's branch
-(`studio/design-the-final-top-bar-and-settings-pa-25874064`, head 4aeac16)
-either. So this round gives the rulings Jony has to fold in (E1–E12),
-counted from the flows Columbo and Merlin describe. Once the spec lands I
-count it again, step by step, and tick the table in §4.
+**Status: RETURNED (round 1).** The spec I read is Jony's commit
+`030220a` on `studio/design-the-final-top-bar-and-settings-pa-25874064`.
+§3 has the rulings (E1–E12), §4 counts the spec, and §5 lists the fixes
+(S1–S8). Jony accepted E1–E12 on a call, 2026-11-29.
 
 ## 1. The goals (one line each)
 
@@ -141,22 +139,88 @@ window too).
 **Magic I cut:** none beyond Merlin's own cuts (#4, 7, 8, 9, 12, 14–20,
 22, 24, 25). All of them stay cut.
 
-## 4. Checking Jony's spec (filled when it lands)
+## 4. Checking Jony's spec (round 1: `030220a`)
 
-| # | Point | In the spec? |
+Spec step counts:
+- **G1:** move to the corner → click Settings → (the field already has
+  focus, so) click the line you want → type. Saving happens by itself.
+  **4, or 3 with ⌘,.** That's on target, and better than my count,
+  because the autofocus removes a step.
+- **G2:** Esc or Home. **1 when the save succeeds, but 3 when it fails**
+  (Esc → read the error → Esc again). See S1.
+- **G3:** scroll. **0 clicks.**
+
+| # | Point | Round 1 |
 |---|---|---|
-| 1 | Exactly one way into Settings (the button), plus Cmd+, on Home only (E1, E2) | pending |
-| 2 | Exactly one way home (Home + Esc through mountHome/`/leave`, no new control) (E12) | pending |
-| 3 | One way to save (autosave only; Cmd+S absorbs the reflex; Try again only on error) (E3–E5) | pending |
-| 4 | Use the original + Undo, no confirm; an empty field never saves (E6, E7) | pending |
-| 5 | Tools list inert (E10) | pending |
-| 6 | One context block (E8); short tools line (E9) | pending |
-| 7 | One tab stays still; no placeholders (E11) | pending |
-| 8 | Every magic moment matches Merlin's numbers and the kept list | pending |
-| 9 | Step counts: G1 ≤ 4 (3 with Cmd+,), G2 = 1, G3 = 0 clicks | pending |
+| 1 | Exactly one way in: the button, plus ⌘, on Home only (E1, E2) | ✅ `<a id="settings">` is the only link to `/settings`. ⌘, is on Home only. There's no menu item |
+| 2 | Exactly one way home: Home + Esc, no new control (E12) | ✅ the controls are right. ❌ the behaviour isn't: a failed or slow save **blocks** the leave (S1) |
+| 3 | One way to save (E3–E5) | ✅ autosave 800 ms / blur / leave / pagehide. No Save button. Try again shows only on error, and the next input retries. ❌ there's no ⌘S rule (S2) |
+| 4 | Use the original + Undo, no confirm; empty never saves (E6, E7) | ✅ |
+| 5 | Tools list inert (E10) | ✅ no focusable elements, cursor default, no hover. ❌ every row has a lime dot at .6, which reads as an "on" light, and the spec itself calls the tab dot "the one firefly on the page" (S3) |
+| 6 | One context block (E8); short tools line (E9) | ✅ one help line under the label. The tools help says what it can't do, not "you can't edit these". ❌ a row named **Instructions** sits under the field labelled **Instructions** (S4) |
+| 7 | One tab stays still; no placeholders (E11) | ✅ one selected tab, no glide, no fade, nothing unselected ships |
+| 8 | The magic matches Merlin's report | ❌ the spec predates `Reports/settings-magic.md` (S5–S8) |
+| 9 | Step counts | ✅ G1 4/3 and G3 0. ❌ G2 can be 3 (S1) |
 
-## 5. Verdict
+## 5. Fixes for Jony (round 1)
 
-**PENDING. This isn't a sign-off yet.** The spec isn't written. These
-rulings go to Jony now, and I'll tick §4 and sign below once
-`design/settings-page.md` is in and carries them.
+- **S1. Leaving never blocks.** In §3 `saver.flush()`, replace "Failed or
+  slow → it stays on Settings… second press goes home" with your own
+  later call, which is now in Merlin §3c: try one last save (keepalive),
+  keep the local copy, **go home**. The next time Settings opens, it shows
+  the newer local text with the "Couldn't save. Your text is still here."
+  line and tries again. Drop the "first Esc after a failure" exception
+  and the "Leaving | Save fails" row in §4. Update Rauno's check in §6:
+  with PUT at 500, Esc lands on `/`, the local copy is there, and
+  reopening shows it with the warm line. *Why:* G2 goes from 3 steps to 1,
+  and no text is lost, because the local copy already holds it.
+- **S2. Add ⌘S.** On Settings, ⌘S (and Ctrl+S) calls `preventDefault()`
+  and flushes the same save. There's no hint and no new state. *Why:*
+  in a browser it would open "Save page as…". It's a reflex, not a
+  second way to save (E4).
+- **S3. No lime dots on the tools rows.** Remove the `li::before` dot,
+  or make it a `var(--line)` hairline mark at most. *Why:* lime means
+  "lit, live" in this app. On a list that must look like a fact sheet,
+  seven lit dots look like seven switches that are on (behaviour 14,
+  Merlin 3e).
+- **S4. Rename the tools row `instructions` to "Agent instructions".**
+  *Why:* it sits right under the Sketcher's own "Instructions" field,
+  and that's the D8 mix-up. Keep the other names as they are if they
+  match the DNA labels on screen. If they don't, use Merlin's (File
+  rules, Folders).
+- **S5. Cut the wake zone off at the search's top.** The 96 px reach
+  from the box goes down to y ≈ 148 px. The search sits at
+  `max(32px, 12vh)`, so about 96 px in an 800 px window. That means using
+  search, and in narrow windows Plus, wakes the corner: the "nervous bar"
+  of D3. Add Merlin's rule: the zone counts only while
+  `pointer y < max(top of #q − 8px, 64px)`.
+- **S6. Two levels, not a dimmer.** Replace `0.6 × (1 − d/96)` with
+  Merlin's states: Asleep 0 → Awake **.18** inside 120 px (it sleeps
+  only past 150 px) → Lit 1 on hover or focus. The timing is a 320 ms
+  rise, a 300 ms hold, then a 1200 ms fall, and Lit takes 180 ms.
+  *Why:* a light that tracks the hand reads as a control and repaints on
+  every move (Merlin cut #4). The hysteresis and the hold stop flicker at
+  the edge. .18 is Home's own rest level, so the two corners stay one
+  language. Reduce Motion: 0 / .18 / 1 with the hold kept. Update §4,
+  §6 (the pixel check at 50/150 px still works) and the "Timing
+  (Merlin)" heading.
+- **S7. Write in the two Home moments, or list them as removed.** The
+  spec has neither the **first blink** (once ever, 4 s after the first
+  Home, a sin² swell to .18 over 2400 ms, skipped if Settings was
+  ever opened, waits for a quiet moment) nor the **return glow** (back
+  from Settings, it starts at .18 and falls with the normal hold).
+  I keep both. They add no step and no way in, and they teach where the
+  door is to people who never move the mouse up there. If you cut
+  either one, put it in "What I removed" with a reason. Don't drop it
+  silently, because Rauno builds from this file alone.
+- **S8. Bookkeeping.** Inputs: cite `Reports/settings-magic.md` (it
+  exists now). Open items: ⌘, is **confirmed** on Home only (E1), and
+  the app-menu item is **cut** (E2). Move both out of "open".
+
+## 6. Verdict
+
+**RETURNED (round 1).** The shape is lean: one way in, one way out, one
+save, and an inert list. Eight fixes remain, and S1 (a leave that blocks)
+and S5 (a corner that wakes while you search) are the ones that matter.
+Reworking the spec is Jony's job. When he sends the new hash, I check
+S1–S8 and sign below.
