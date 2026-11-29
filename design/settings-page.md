@@ -100,6 +100,17 @@ These match `#home` (`new-agent.html:245-250`), so the two corners speak one lan
 - It stays lit for as long as it has focus. Mouse focus shows no ring (`:focus-visible` only).
 - At page load `--near` is 0 even when the pointer is already in the corner. It wakes on the first `pointermove`. Nothing glows by itself.
 
+### Why 0 at rest, and how it is still found (Eraser fix 2)
+
+Eraser asked for a faint .18 at rest so first-time users can find it. The brief and the goal ask for a bar that is **invisible until the mouse comes near**, so rest stays at **0**. It is never hidden from anyone who reaches for it:
+
+- **Mouse:** it starts lighting 96 px before the pointer arrives, so anyone moving toward the top right corner (where Mac apps keep this) sees it before they get there.
+- **Keyboard:** Tab reaches it third (search → Plus → Settings) and `:focus-visible` lights it fully, with the ring. It never needs a hover.
+- **Habit:** ⌘, opens it with no mouse at all.
+- **Screen readers:** it is always in the accessibility tree as "Settings, link".
+
+If a first-use check (log as assumption in the user model) shows people can't find it, the fallback is Eraser's: .18 at rest, same as `#home`. That is a one-line change (`--near` floor of .18).
+
 ### Reduce Motion
 
 `@media (prefers-reduced-motion: reduce)`: there is no ramp and no fade (`transition: none`). Within the 96 px reach it shows at **.6** at once. On hover or focus it shows at **1** with the glow. Outside the reach it is 0. It still shows, it just doesn't move (D3, behaviour 8).
@@ -173,6 +184,7 @@ Type sizes, three in total: **15/600** (labels, tab), **14/1.6** (field text), *
 - Focus: `:focus-visible { outline: 1px solid rgba(216,242,106,.45); outline-offset: 2px }`.
 - Keys: ↑/↓ (and Home/End) move between tabs with a roving tabindex, and the selection follows focus (automatic activation). With one tab they do nothing, and the handler is still there.
 - Switching swaps the panel at once, with no fade. Nobody waits.
+- **Settings always opens on the Sketcher tab, already selected** (Eraser fix 1). Nobody clicks the only tab. When a second tab ships, the page reopens on the last tab used (`localStorage['settings.tab']`); until then nothing is stored.
 
 ### The Sketcher panel, part A: Instructions
 
@@ -203,7 +215,7 @@ Type sizes, three in total: **15/600** (labels, tab), **14/1.6** (field text), *
 4. **When the page is closed or reloaded** (`pagehide`): `fetch(..., { keepalive: true })` sends the last text. A local copy also covers this (point 6).
 5. **One request at a time.** If the text changes while a save is in flight, exactly one more save follows, with the newest text. A save whose text matches the last saved text is skipped.
 6. **Local safety copy.** Every `input` writes the text to `localStorage['sketcher.instructions.unsaved']`. A successful save removes it. On load, if the copy exists and differs from the server text, the field shows the copy and saves it at once. A reload, a crash or a second press to leave never loses typing.
-7. **Empty never saves.** If the field is empty or only whitespace, nothing is sent, and the stored text stays as it is (watch-out).
+7. **Empty never saves.** If the field is empty or only whitespace, nothing is sent, and the stored text stays as it is (watch-out). The status line says so at once: "Empty instructions aren't saved. The Sketcher keeps the last ones." No blocking warning (Eraser fix 7). Eraser suggested saving empty as "use the original" instead; I kept "keeps the last ones" because an accidental ⌘A-Delete then loses nothing, and *Use the original* is already one click away.
 8. Hand edits win. Nothing ever rewrites the field while it has focus.
 
 #### API (Uncle Bob's part; shapes assumed)
@@ -220,18 +232,20 @@ Type sizes, three in total: **15/600** (labels, tab), **14/1.6** (field text), *
 | **Loading** (until GET answers) | empty | `readonly`, empty, `aria-busy="true"`. No spinner (the local server answers in < 100 ms). If it takes longer than 400 ms, the help line reads "Reading the Sketcher's instructions…" | hidden |
 | **Load failed** | empty | **hidden**. In its place: "Couldn't read the Sketcher's instructions." with a quiet-btn **Try again** that GETs again. You can't edit what didn't load, because a save would overwrite the real text. | hidden |
 | **Ready, untouched** | empty | the text, caret at the start, scrolled to the top, focused | shown if `original` is false |
-| **Typing / saving** | empty. Nothing flickers while you type. | as typed | as before |
+| **Typing** | empty. Nothing flickers while you type. | as typed | as before |
+| **Saving** (a PUT in flight > 300 ms) | "Saving…" in `--quiet`. Not shown at all for saves that answer within 300 ms, which is nearly all of them (Eraser fix 3). | as typed | as before |
 | **Saved** | "Saved", `--quiet`, fades in 180 ms (Reduce Motion: at once). It stays until the next key. | as typed | shown if the text ≠ the built-in (from the PUT reply) |
 | **Save failed** (network, 5xx, timeout 5 s) | "Couldn't save. Your text is still here." + quiet-btn **Try again**. Colour `#E9B98A` (warm, AA on `#0B1410`), no glow, no motion. | exactly as typed, focus stays where it was | as before |
 | **Too long** (413) | "Too long to save. Keep it under 200,000 characters." | as typed | as before |
 | **Empty field** | "Empty instructions aren't saved. The Sketcher keeps the last ones." in `--quiet` | empty | shown |
-| **Back to the original** | "Back to the original." + quiet-btn **Undo** | the built-in text, scrolled to the top | hidden |
-| **Undo pressed** | "Saved" | the text from before, saved again by PUT | shown |
+| **Back to the original** | "Back to the original." + quiet-btn **Undo**, for **10 s** or until the next key in the field, whichever comes first | the built-in text, scrolled to the top | hidden |
+| **Undo pressed** | "Saved" | one click puts back the text from before and saves it at once by PUT (no 800 ms wait) | shown |
 | **Long text** (e.g. 40,000 words pasted) | normal | scrolls inside the field. The page and panel don't stretch. Lines wrap, so there is no sideways scroll. | normal |
 
 - On error the text is warm and the layout stays the same, with no shake and no red border.
 - A failed save tries again by itself on the next `input` or `blur`, so **Try again** is the only extra control, and it shows only in the error state.
-- **Undo** and the "Back to the original." line disappear on the next key in the field.
+- **Undo** and the "Back to the original." line disappear after 10 s or on the next key in the field, whichever comes first. If Undo has focus when it times out, focus moves to the field.
+- The status line is the only sign of saving: **Saving…** (only past 300 ms), **Saved**, or the warm failure line. No toast, no dialog, no flash.
 - *Use the original* is a DELETE. The text before it is held in memory for Undo, so leaving the page drops the Undo. That is fine: Undo is for the moment right after.
 
 ### The Sketcher panel, part B: What it can do
@@ -273,6 +287,8 @@ A key the server sends with no words yet shows its key as the name and no line. 
 
 ## 3. The way home
 
+**In one line: flush the autosave (`PUT /api/settings/sketcher/instructions`), then go home.** There is **no `/leave` call** on Settings (Eraser fix 6): the only `/leave` is `POST /api/agents/:id/leave`, which is per agent, and Settings has no agent. `mountHome` is reused for its click/Esc handling and the save-first flush; with `agentId: () => null` its `leaveDesign` step sends nothing. Rauno must not add a Settings leave endpoint.
+
 The same `#home` as agent design, the same markup (`new-agent.html:266`) and CSS (`:245-253`): 12/12, 40 × 40, .18 at rest, 1 with a glow on hover or focus, 180 ms, no transition with Reduce Motion. There is no new control.
 
 Wiring, in `settings.js`:
@@ -298,9 +314,9 @@ Agent design passes nothing, so it behaves exactly as today. Add a test for both
 - Unsaved → it PUTs now and waits at most `LEAVE_WAIT` (1.5 s).
   - OK → home.
   - **Failed or slow → it stays on Settings.** The page shows the "Couldn't save…" state, moves focus to its **Try again**, and the home attempt resets. The user learns about it before they leave (D2).
-  - **A second Home or Esc press after a failure goes home anyway.** The text is safe in the local copy, and the next visit saves it (§2, point 6).
+  - **A second Home or Esc press after a failure goes home anyway.** The text is safe in the local copy, and the next visit saves it (§2, point 6). The user has been told first, inline (Eraser fix 4): the warm line reads "Couldn't save. Your text is still here." and the text never leaves the field.
 
-**Esc while typing in Instructions:** it does the same as everywhere on this page: it **saves, then goes home**. It never clears or undoes text. Agent design taught that Esc means home, and a text field that swallows Esc would make people press it again and again (D5). There are two exceptions. While an input method is composing (`isComposing`), Esc belongs to the IME. And while the failure state is showing, the first Esc after the failure is the "second press" above.
+**Esc while typing in Instructions (Eraser fix 5; do not change):** Esc is never "blur only" and never needs pressing twice in the normal case. It does the same as everywhere on this page: it **saves, then goes home**. It never clears or undoes text. Agent design taught that Esc means home, and a text field that swallows Esc would make people press it again and again (D5). There are two exceptions. While an input method is composing (`isComposing`), Esc belongs to the IME. And while the failure state is showing, the first Esc after the failure is the "second press" above.
 
 ---
 
@@ -316,7 +332,9 @@ Agent design passes nothing, so it behaves exactly as today. Add a test for both
 | Settings | Loading | the frame, tab, `#home`; field readonly; list hidden |
 | Settings | Load failed | one line + Try again; no field, no list |
 | Settings | Ready | text, focus in the field at the start |
+| Settings | Opened | Sketcher tab already selected |
 | Settings | Typing | no status |
+| Settings | Saving > 300 ms | "Saving…" |
 | Settings | Saved | "Saved" |
 | Settings | Save failed | warm line + Try again; text kept; also kept locally |
 | Settings | Too long | the 200,000-character line |
@@ -358,7 +376,8 @@ Agent design passes nothing, so it behaves exactly as today. Add a test for both
 
 ## Open items (for Eraser and Columbo, not blocking the build)
 
-- ⌘, on Home: kept as a shortcut to the same button (the ⌘N precedent). Eraser to confirm or cut.
+- ⌘, on Home: kept. Eraser confirmed (standard Mac shortcut, no clutter, the button stays the visible way in).
+- Eraser's review (2026-11-29): approved once fixes 1–8 are in. 1, 3, 5, 6, 8 applied as asked; 4 was already in and is now stated; 2 and 7 are stated in the spec with the reason I kept 0-at-rest and "empty keeps the last ones" (see §1 and §2 point 7).
 - A Mac app menu item "Settings…": not built.
 - Whether the `<draft>` format part should be editable at all. For now it is, and *Use the original* is the safety net.
 - Whether a draft's Sketcher should pick up new Instructions when its chat starts fresh: a product choice (D4).
