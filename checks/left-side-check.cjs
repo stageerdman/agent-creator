@@ -6,16 +6,67 @@
 // faked (step 9 talks to the real chat route), started with a scratch home:
 //   AGENT_CREATOR_HOME=<scratch folder> PORT=3505 node checks/mock-engine-server.mjs
 // and pass the same folder as --home (used only to mark files used: there is no endpoint for that yet).
+// With no arguments at all (`node checks/left-side-check.cjs`) it starts that server itself, on a free
+// port with a fresh scratch home under .tmp-test/, and stops it at the end.
+//
+// It never hangs: every browser call has a timeout, every wait has a deadline, and a watchdog ends the run
+// with "FAIL <step>: hung …" if one step makes no progress for STEP_LIMIT_MS (default 120 s).
 const pw = require('playwright-core');
 const path = require('path');
-const base = process.argv[2] || 'http://localhost:3505';
+const fs = require('fs');
+let base = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : null;
 const hi = process.argv.indexOf('--home');
-const home = hi > 0 ? path.resolve(process.argv[hi + 1]) : null;
+let home = hi > 0 ? path.resolve(process.argv[hi + 1]) : null;
 let fails = 0;
 const ok = (cond, label, extra = '') => { if (!cond) fails++; console.log((cond ? 'PASS ' : 'FAIL ') + label + (extra ? '  ' + extra : '')); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const until = async (fn, ms) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { if (await fn()) return Date.now() - t0; } catch {} await sleep(80); } return -1; };
-const linfo = page => page.evaluate(() => window.leftSide.info());
+// A promise that gives up after ms with an error naming what it waited for.
+const within = (p, ms, what) => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(new Error(`timed out after ${ms} ms: ${what}`)), ms); })]).finally(() => clearTimeout(t)); };
+// Each try of fn gets only the time left, so a browser call that never answers can't hold the wait open.
+const until = async (fn, ms) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { if (await within(Promise.resolve().then(fn), Math.max(50, ms - (Date.now() - t0)), 'until')) return Date.now() - t0; } catch {} await sleep(80); } return -1; };
+
+/* ---------- Never hang: the step watchdog, the open browsers, the server we started ---------- */
+const STEP_LIMIT_MS = Number(process.env.STEP_LIMIT_MS) || 120000;
+const LAUNCH = { timeout: 30000 };   // a browser that can't start in 30 s fails the step instead of waiting 3 min
+const browsers = new Set();
+let server = null, stepName = 'start', stepAt = Date.now();
+const step = name => { stepName = name; stepAt = Date.now(); if (process.env.TRACE) console.log('.. step ' + name); };
+const launchBrowser = async (kind, opts = {}) => {
+  const b = await within(pw[kind].launch({ ...LAUNCH, ...opts }), LAUNCH.timeout + 5000, `${kind} launch (${stepName})`);
+  browsers.add(b); b.on('disconnected', () => browsers.delete(b));
+  stepAt = Date.now();   // a fresh browser is progress: a step that relaunches gets its time again
+  return b;
+};
+const newPage = async (b, opts) => { const p = await within(b.newPage(opts), 20000, `new page (${stepName})`); p.setDefaultTimeout(20000); p.setDefaultNavigationTimeout(30000); return p; };
+const closeBrowser = b => b ? Promise.race([b.close().catch(() => {}), sleep(5000)]).then(() => browsers.delete(b)) : Promise.resolve();
+let exiting = false;
+const finish = async code => {
+  if (exiting) return; exiting = true;
+  await Promise.race([Promise.all([...browsers].map(closeBrowser)), sleep(8000)]);
+  if (server) { server.kill('SIGTERM'); await Promise.race([new Promise(r => server.once('exit', r)), sleep(3000)]); if (server.exitCode === null) server.kill('SIGKILL'); }
+  process.exit(code);
+};
+const watchdog = setInterval(() => {
+  const idle = Date.now() - stepAt;
+  if (idle > STEP_LIMIT_MS) { console.log(`FAIL ${stepName}: hung, no progress for ${Math.round(idle / 1000)} s; stopping`); finish(1); }
+}, 1000);
+watchdog.unref();
+process.on('SIGINT', () => finish(130));
+process.on('unhandledRejection', e => { console.log(`FAIL ${stepName}: ${e && e.message || e}`); finish(1); });
+// No server named: start checks/mock-engine-server.mjs on a free port with a fresh scratch home.
+async function ownServer() {
+  const net = require('net'), { spawn } = require('child_process');
+  const port = await new Promise((r, no) => { const s = net.createServer().once('error', no).listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
+  home = path.join(__dirname, '..', '.tmp-test', `left-side-check-${process.pid}-${Date.now()}`);
+  fs.mkdirSync(home, { recursive: true });
+  server = spawn(process.execPath, [path.join(__dirname, 'mock-engine-server.mjs')], { env: { ...process.env, PORT: String(port), AGENT_CREATOR_HOME: home }, stdio: ['ignore', 'pipe', 'inherit'] });
+  server.stdout.resume();
+  base = `http://localhost:${port}`;
+  const up = await until(async () => (await fetch(base + '/')).ok, 15000);
+  if (up < 0) { console.log(`FAIL start: the mock-engine server did not answer on ${base} within 15 s`); await finish(1); }
+  console.log(`.. started checks/mock-engine-server.mjs on ${base} (home ${path.relative(process.cwd(), home)})`);
+}
+const linfo = page => within(page.evaluate(() => window.leftSide.info()), 20000, `leftSide.info() (${stepName})`);
 const dropFiles = (page, n, x, y) => page.evaluate(({ n, x, y }) => {
   const dt = new DataTransfer();
   for (let k = 0; k < n; k++) dt.items.add(new File(['x'.repeat(1 + (k % 50))], `n${k}.md`, { type: 'text/markdown' }));
@@ -37,34 +88,38 @@ const litOver = async (page, ms = 3000, every = 100) => {
   for (const t0 = Date.now(); Date.now() - t0 < ms; n++) { sum += await lit(page); await sleep(every); }
   return Math.round(sum / Math.max(1, n));
 };
-const markPixels =page => page.evaluate(() => { const c = document.querySelector('#mark'); return Array.from(c.getContext('2d').getImageData(0, 0, c.width, c.height).data.filter((_, i) => i % 97 === 0)).join(','); });
+const markPixels = page => within(page.evaluate(() => { const c = document.querySelector('#mark'); return Array.from(c.getContext('2d').getImageData(0, 0, c.width, c.height).data.filter((_, i) => i % 97 === 0)).join(','); }), 20000, `mark pixels (${stepName})`);
 const focused = page => page.evaluate(() => document.activeElement && document.activeElement.id);
 
 (async () => {
-  if (!home) { console.log('FAIL needs --home <scratch home> (the same folder the server uses)'); process.exit(1); }
+  if (!base && !home) await ownServer();
+  if (!base) base = 'http://localhost:3505';
+  if (!home) { console.log('FAIL needs --home <scratch home> (the same folder the server uses)'); return finish(1); }
   const { createAgentStore, createAgents } = await import(path.join(__dirname, '..', 'src', 'creator', 'index.mjs'));
   const store = createAgentStore({ home });
   const agents = createAgents({ store, engine: {} });
   agents.seedChat = (id, chat) => store.saveDraft(id, { chat });   // no endpoint writes a chat without the AI
   if (process.env.ARROW_ONLY) {   // ARROW_ONLY=<agent id>: just step 10, for a quick look at the arrow
     for (const kind of ['chromium', 'webkit']) for (const [w, h] of [[1200, 820], [390, 700]]) await arrowLine(kind, w, h, process.env.ARROW_ONLY);
-    console.log(fails ? `${fails} FAILED` : 'ALL PASS'); process.exit(fails ? 1 : 0);
+    console.log(fails ? `${fails} FAILED` : 'ALL PASS'); return finish(fails ? 1 : 0);
   }
   if (process.env.GLASS_ONLY) {   // GLASS_ONLY=<agent id with a chat>: just step 11
     for (const kind of ['chromium', 'webkit']) for (const [w, h] of [[1200, 820], [390, 700]]) await glassCheck(kind, w, h, process.env.GLASS_ONLY);
-    console.log(fails ? `${fails} FAILED` : 'ALL PASS'); process.exit(fails ? 1 : 0);
+    console.log(fails ? `${fails} FAILED` : 'ALL PASS'); return finish(fails ? 1 : 0);
   }
   for (let attempt = 1; ; attempt++) {
     fails = 0; let lost = false;
     try { await run(agents, () => lost, v => { lost = v; }); return; }
     catch (e) {
       await sleep(300);
-      if (/has been closed/.test(String(e && e.message))) lost = true;
-      if (!lost || attempt >= 4) { console.error(e); process.exit(1); }
-      console.log(`!! Chrome was closed from outside the check (attempt ${attempt}); starting over`);
+      // A browser quit from outside, or one that stopped answering (a timed-out call), is a lost browser: start over.
+      if (/has been closed|timed out after|Timeout \d+ms exceeded/.test(String(e && e.message))) lost = true;
+      if (!lost || attempt >= 4) { console.log(`FAIL ${stepName}: ${e && e.message || e}`); return finish(1); }
+      console.log(`!! the browser was lost at ${stepName} (attempt ${attempt}: ${String(e.message).split('\n')[0]}); starting over`);
+      await Promise.race([Promise.all([...browsers].map(closeBrowser)), sleep(8000)]);
     }
   }
-})();
+})().catch(e => { console.log(`FAIL ${stepName}: ${e && e.message || e}`); finish(1); });
 
 async function run(agents, isLost, setLost) {
   {
@@ -73,14 +128,17 @@ async function run(agents, isLost, setLost) {
   const watch = page => { page.on('pageerror', e => errors.push(e.message)); page.on('response', r => { if (r.status() >= 400 && !r.url().endsWith('/favicon.ico')) errors.push(r.status() + ' ' + r.url()); }); };
   // Chrome here gets quit from outside ~25 s after it starts, so each long part opens a fresh one.
   let browser = null, page = null;
+  // A fresh Chrome: the old one is closed first (and given up on after 5 s, so a stuck close can't hold the
+  // relaunch); the new one must start and open its page within the launch timeouts.
   const launch = async () => {
-    if (browser) { browser.removeAllListeners('disconnected'); await Promise.race([browser.close().catch(() => {}), sleep(3000)]); }
-    browser = await pw.chromium.launch({ channel: 'chrome' });
+    if (browser) { browser.removeAllListeners('disconnected'); await closeBrowser(browser); browser = null; }
+    browser = await launchBrowser('chromium', { channel: 'chrome' });
     if (process.env.TRACE) console.log('.. fresh chrome');
     setLost(false); browser.on('disconnected', () => setLost(true));
-    page = await browser.newPage({ viewport: { width: 1200, height: 820 } });
+    page = await newPage(browser, { viewport: { width: 1200, height: 820 } });
     watch(page);
   };
+  step('1. from Start');
   await launch();
 
   /* ---------- 1. From Start: a drop makes the agent, the handle slides in ---------- */
@@ -95,6 +153,7 @@ async function run(agents, isLost, setLost) {
   ok(!L.panel.open && L.panel.hidden, '1. the panel starts closed');
 
   /* ---------- 2. Click opens, Esc closes and stays on the screen ---------- */
+  step('2. click opens, Esc closes');
   const url = page.url();
   await page.click('#handle'); await page.waitForTimeout(500);
   L = await linfo(page);
@@ -106,6 +165,7 @@ async function run(agents, isLost, setLost) {
   ok((await focused(page)) === 'handle', '2. focus goes back to the handle', await focused(page));
 
   /* ---------- 3. Keyboard, and one arrow that slides out with the panel and closes it ---------- */
+  step('3. keyboard and the one arrow');
   const arrow = () => page.evaluate(() => {
     const h = document.querySelector('#handle'), c = h.querySelector('.chev'), p = document.querySelector('#sketcher').getBoundingClientRect(), r = h.getBoundingClientRect();
     return { top: Math.round(r.top), left: Math.round(r.left), panelRight: Math.round(p.right), flip: getComputedStyle(c).transform, label: h.getAttribute('aria-label') };
@@ -127,7 +187,8 @@ async function run(agents, isLost, setLost) {
   await page.keyboard.press('Escape'); await page.waitForTimeout(500);
 
   /* ---------- 4. Files used: the mess gathers into the likeness ---------- */
-  const a = await (await fetch(`${base}/api/agents/${id}`)).json();
+  step('4. files used: the likeness gathers');
+  const a = await (await within(fetch(`${base}/api/agents/${id}`), 15000, 'GET agent')).json();
   const paths = a.dna.map(f => f.id);
   await agents.assign(id, 'knowledge', a.dna.map(f => ({ path: f.id, name: f.name, size: f.sizeBytes })));
   const steps = [];
@@ -152,6 +213,7 @@ async function run(agents, isLost, setLost) {
   for (const share of [.25, .5, 1]) {
     await agents.markProcessed(id, 'knowledge', paths.slice(0, Math.round(paths.length * share)));
     const want = Math.round(paths.length * share);
+    step(`4. files used: ${share * 100}%`);
     const { now, info } = await measure(want, true);
     steps.push({ share, litPixels: now, placed: info.mark.placed, applied: info.applied, flown: info.flown });
     ok(now > before && info.flown >= want, `4. at ${share * 100}% used the likeness is brighter on screen than before`, JSON.stringify(steps[steps.length - 1]) + ' before=' + before);
@@ -161,9 +223,10 @@ async function run(agents, isLost, setLost) {
   ok(L.shown === L.live && L.live > 0, '4. all used: the whole likeness is shown', JSON.stringify({ shown: L.shown, live: L.live }));
 
   /* ---------- 5. Reduced motion: still mark, panel without sliding ---------- */
+  step('5. reduced motion (fresh Chrome)');
   await launch();
   const rp = page;
-  await rp.emulateMedia({ reducedMotion: 'reduce' });
+  await within(rp.emulateMedia({ reducedMotion: 'reduce' }), 15000, 'emulate reduced motion');
   await rp.goto(`${base}/new?agent=${id}`);
   await until(async () => (await linfo(rp)).handle.shown, 6000);
   // Under Reduce Motion dots still turn on one by one, then the mark rests: wait for the rest, then it must hold for a second.
@@ -174,7 +237,8 @@ async function run(agents, isLost, setLost) {
   await rp.click('#handle');
   const tf = await rp.evaluate(() => { const s = getComputedStyle(document.querySelector('#sketcher')); return { t: s.transform, d: s.transitionDuration }; });
   ok((tf.t === 'none' || tf.t === 'matrix(1, 0, 0, 1, 0, 0)'), '5. reduced motion: the panel is there at once, no slide', JSON.stringify(tf));
-  await rp.emulateMedia({ reducedMotion: null });
+  await within(rp.emulateMedia({ reducedMotion: null }), 15000, 'emulate motion back on');
+  step('6. small screen');
 
   /* ---------- 6. Small screen ---------- */
   const sp = page;
@@ -197,6 +261,7 @@ async function run(agents, isLost, setLost) {
   /* ---------- 8. "move outstanding files to knowledge": each file glows on its own allocate and flies to Knowledge ---------- */
   // The chat route stands in for the AI only: it really moves the files (agents.assign, as the server's
   // routeFiles would), then answers with the server's own events, one allocate per file.
+  step('8. files fly to Knowledge (fresh Chrome)');
   await launch();
   await page.goto(base + '/new'); await page.waitForTimeout(700);
   await dropFiles(page, 6, 300, 300);
@@ -231,6 +296,7 @@ async function run(agents, isLost, setLost) {
   /* ---------- 9. F10: the Create card shows only on the server's ready flag (real chat route, fake CLI), then creates ---------- */
   // Needs the server from checks/mock-engine-server.mjs: the fake creator's <draft> block is what we type.
   // Create lives only in the chat, as a card under the ready message; only the newest card keeps its button.
+  step('9. the Create card');
   const createShown = () => page.evaluate(() => !!document.querySelector('#sketcher-log .card button'));
   ok(!(await page.evaluate(() => document.querySelector('#sketcher-create'))), '9. there is no standalone Create button');
   const turn = async text => { const n = await page.$$eval('#sketcher-log > div', d => d.length); await page.fill('#sketcher-box', text); await page.keyboard.press('Enter');
@@ -254,12 +320,13 @@ async function run(agents, isLost, setLost) {
 
   ok(errors.length === 0, 'no page errors or failed requests', errors.slice(0, 5).join(' | '));
   if (isLost()) throw new Error('browser lost');
-  await browser.close();
+  await closeBrowser(browser);
+  step('7. webkit chat markdown');
   await webkitChat(agents, id);
-  for (const kind of ['chromium', 'webkit']) for (const [w, h] of [[1200, 820], [390, 700]]) await arrowLine(kind, w, h, id);
-  for (const kind of ['chromium', 'webkit']) for (const [w, h] of [[1200, 820], [390, 700]]) await glassCheck(kind, w, h, id);
+  for (const kind of ['chromium', 'webkit']) for (const [w, h] of [[1200, 820], [390, 700]]) { step(`10. arrow line ${kind} ${w}x${h}`); await arrowLine(kind, w, h, id); }
+  for (const kind of ['chromium', 'webkit']) for (const [w, h] of [[1200, 820], [390, 700]]) { step(`11. glass ${kind} ${w}x${h}`); await glassCheck(kind, w, h, id); }
   console.log(fails ? `${fails} FAILED` : 'ALL PASS');
-  process.exit(fails ? 1 : 0);
+  return finish(fails ? 1 : 0);
   }
 }
 
@@ -282,8 +349,8 @@ const glassDir = path.join(__dirname, '..', '.tmp-test', 'floating-glass');
 async function glassCheckOnce(kind, w, h, id) {
   const tag = `${kind === 'chromium' ? 'chrome' : 'webkit'} ${w < 640 ? 'narrow' : 'desktop'}`;
   console.log(`== glass: ${tag} ${w}x${h}`);
-  const browser = await pw[kind].launch(kind === 'chromium' ? { channel: 'chrome' } : {});
-  const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
+  const browser = await launchBrowser(kind, kind === 'chromium' ? { channel: 'chrome' } : {});
+  const page = await newPage(browser, { viewport: { width: w, height: h }, deviceScaleFactor: 1 });
   await page.goto(`${base}/new?agent=${id}`);
   await until(async () => (await linfo(page)).handle.shown, 8000);
   // The Mac app adds html.glass: on /new it must change nothing, html and body stay solid.
@@ -295,7 +362,8 @@ async function glassCheckOnce(kind, w, h, id) {
   });
   const hb = rgba(solid.html);
   ok(hb && hb.a === 1, `11. ${tag}: with html.glass the page behind the field stays solid`, JSON.stringify(solid));
-  ok(/gradient/.test(solid.bodyImage) && !/rgba\([^)]*,\s*0?\.\d+\)/.test(solid.bodyImage), `11. ${tag}: the field keeps its solid gradient`, solid.bodyImage);
+  // The field is one flat colour on html now (src/server/public/app-background.css); body may add no see-through layer.
+  ok((solid.bodyImage === 'none' || /gradient/.test(solid.bodyImage)) && !/rgba\([^)]*,\s*0?\.\d+\)/.test(solid.bodyImage), `11. ${tag}: the field keeps its solid background`, solid.bodyImage);
   ok(solid.filters.length === 0, `11. ${tag}: nothing but the floating chat blurs what is behind it`, JSON.stringify(solid.filters));
   await page.click('#handle'); await page.mouse.move(w - 5, h - 5); await page.waitForTimeout(800);
   const g = await page.evaluate(() => {
@@ -359,7 +427,7 @@ async function glassCheckOnce(kind, w, h, id) {
     if (ratio < worst.ratio) worst = { ratio: +ratio.toFixed(2), cls: m.cls, bg, fg: colors.get(m.cls) };
   }
   ok(vis.length > 1 && worst.ratio >= 4.5, `11. ${tag}: over a fully lit likeness every message keeps AA contrast (4.5:1), the thinking line too`, JSON.stringify({ messages: vis.length, worst }));
-  await browser.close();
+  await closeBrowser(browser);
 }
 
 /* ---------- 7. WebKit (the Mac app's engine): Sketcher's markdown shows formatted, never as raw ** ---------- */
@@ -383,8 +451,8 @@ async function webkitChat(agents, id) {
     { who: 'sketcher', text: RELEASE_COACH },
     { who: 'sketcher', text: LONG_CODE },
   ]);
-  const browser = await pw.webkit.launch();
-  const page = await browser.newPage({ viewport: { width: 1200, height: 820 } });
+  const browser = await launchBrowser('webkit');
+  const page = await newPage(browser, { viewport: { width: 1200, height: 820 } });
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   await page.goto(`${base}/new?agent=${id}`);
   await until(async () => (await linfo(page)).handle.shown, 8000);
@@ -410,13 +478,12 @@ async function webkitChat(agents, id) {
   ok(!!r.pre && r.pre.sw > r.pre.cw && r.logSW <= r.logCW + 1, '7. webkit: a long code line scrolls inside its block, the chat does not widen', JSON.stringify({ pre: r.pre, logSW: r.logSW, logCW: r.logCW, panelW: r.panelW }));
   ok(r.scripts === 0 && !r.pwned && r.edgeText.includes('<script>') && r.edgeText.includes('**half'), '7. webkit: HTML shows as text, a half-streamed ** stays plain', JSON.stringify(r.edgeText.slice(-60)));
   ok(errors.length === 0, '7. webkit: no page errors', errors.slice(0, 3).join(' | '));
-  await browser.close();
+  await closeBrowser(browser);
 }
 
 /* ---------- 10. One arrow on one line: closed, open, closed again — rects, ink and the slide, per engine and size ---------- */
 // The rects can match while the eye still sees a jump (a font glyph's ink sits on its baseline), so the
 // arrow's ink is read from the pixels too. Screenshots go to Reports/sliding-arrow/ for a human look.
-const fs = require('fs');
 const shotDir = path.join(__dirname, '..', 'Reports', 'sliding-arrow');
 // Chrome here gets quit from outside now and then: a run cut short is done again from the start (its results dropped).
 async function arrowLine(kind, w, h, id) {
@@ -430,8 +497,8 @@ async function arrowLineOnce(kind, w, h, id) {
   const tag = `${kind === 'chromium' ? 'chrome' : 'webkit'} ${w < 640 ? 'narrow' : 'desktop'}`, file = tag.replace(' ', '-');
   console.log(`== arrow line: ${tag} ${w}x${h}`);
   fs.mkdirSync(shotDir, { recursive: true });
-  const browser = await pw[kind].launch(kind === 'chromium' ? { channel: 'chrome' } : {});
-  const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 3 });
+  const browser = await launchBrowser(kind, kind === 'chromium' ? { channel: 'chrome' } : {});
+  const page = await newPage(browser, { viewport: { width: w, height: h }, deviceScaleFactor: 3 });
   await page.goto(`${base}/new?agent=${id}`);
   await until(async () => (await linfo(page)).handle.shown, 8000);
   await page.mouse.move(w - 5, 5); await page.waitForTimeout(900);
@@ -511,5 +578,5 @@ async function arrowLineOnce(kind, w, h, id) {
     return c.toDataURL('image/png').split(',')[1];
   }, { a: closed.shot.toString('base64'), b: open.shot.toString('base64'), cy: closed.handle.cy });
   fs.writeFileSync(path.join(shotDir, `${file}-side-by-side.png`), Buffer.from(both, 'base64'));
-  await browser.close();
+  await closeBrowser(browser);
 }
