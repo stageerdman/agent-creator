@@ -19,6 +19,8 @@ import { createPersonaBuilder } from "./persona/personaBuilder.mjs";
 import { createCapabilityBuilder } from "./capability/capabilityBuilder.mjs";
 import { createQualityBuilder } from "./quality/qualityBuilder.mjs";
 import { defaultHome } from "./agentStore.mjs";
+import { createSketcherSettings, DEFAULT_PROMPT_ID } from "./sketcher/sketcherSettings.mjs";
+import { SKETCHER_TOOLS } from "./sketcher/sketcherTools.mjs";
 import { join } from "node:path";
 import { homedir } from "node:os";
 
@@ -59,8 +61,10 @@ const defaultEmbedder = () => createEmbedder({ cacheDir: join(defaultHome(), "mo
 // reads a file's original bytes once, to keep its copy (sourceText/memory.mjs).
 // `embedder` turns Knowledge copies into the agent's searchable store.
 // `random` draws the creator's random samples; `home` is where "~/" starts.
+// `sketcher` holds the Sketcher's Instructions, next to the store's agents.
 export function createAgents({
   store, engine, now = () => new Date(), readOriginal, embedder = defaultEmbedder(), random = Math.random, home = homedir(),
+  sketcher = createSketcherSettings({ home: store.home }),
 }) {
   const memory = createSourceMemory({ store, readOriginal });
   const knowledge = createKnowledgeBase({ store, memory, embedder });
@@ -82,8 +86,11 @@ export function createAgents({
   const chatTurn = async (id, message, { onSay, onFiles, signal, traceId }) => {
     const before = await store.loadAgent(id);
     const capabilities = await capability.getCapabilities(id);
+    const prompt = await sketcher.systemPrompt();
+    // A session begun under other Instructions would keep them: start fresh, the chat replayed.
+    const sessionId = (before.promptId ?? DEFAULT_PROMPT_ID) === prompt.id ? before.sessionId : null;
     const turn = await creatorTurn(
-      { message, draft: before.draft, handEdited: before.handEdited, handLines: before.handLines, files: before.files, capabilities, sessionId: before.sessionId, chat: before.chat },
+      { message, draft: before.draft, handEdited: before.handEdited, handLines: before.handLines, files: before.files, capabilities, sessionId, chat: before.chat, systemPrompt: prompt.text },
       { engine, onSay, signal, traceId },
     );
     const paths = askedPaths(turn.patch?.paths, home);
@@ -95,7 +102,7 @@ export function createAgents({
     const handEdited = trackHandEdits(latest.handEdited, changed, "creator");
     const handLines = trackHandLines(latest.handLines, latest.draft, draft, "creator");
     const chat = withTurn(latest.chat, message, turn.say);
-    await store.saveDraft(id, { draft, handEdited, handLines, files: sorted.files, sessionId: turn.sessionId, chat });
+    await store.saveDraft(id, { draft, handEdited, handLines, files: sorted.files, sessionId: turn.sessionId, promptId: prompt.id, chat });
     const files = sorted.changed.length ? await memory.copySources(id, { traceId }) : sorted.files;
     // A kept agent is never "ready to create" again, nor is an empty draft.
     const ready = turn.ready === true && draft.status !== "saved" && !isEmpty(draft);
@@ -122,6 +129,11 @@ export function createAgents({
     ...capability,
     ...createQualityBuilder({ store, engine, memory, now }),
     putSource: memory.putSource,
+    // The Settings page's Sketcher tab: its Instructions (the next turn uses
+    // a saved version) and what it can do.
+    getSketcherInstructions: sketcher.getInstructions,
+    saveSketcherInstructions: sketcher.saveInstructions,
+    sketcherTools: () => SKETCHER_TOOLS,
     // Call after any change that may bring new Knowledge copies (chat, a
     // drop, putSource). → [{ type: "embedded" | "embed-failed", file, reason? }].
     embedKnowledge: knowledge.embedFiles,
