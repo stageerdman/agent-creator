@@ -1,6 +1,6 @@
 /* agent-page.js: an agent's own page. Who it is (Profile), what it is made of (DNA), and Talk.
  * Spec: design/agent-page.md. Pure rules first (tested in agent-page.test.mjs), then the page. */
-import { nameOf, descOf } from './agent-list.js';
+import { nameOf, descOf, designHref } from './agent-list.js';
 import { parseEvents } from './left-side.js';
 import { renderMarkdown } from './markdown.js';
 
@@ -41,7 +41,7 @@ export const whereFrom = (sources, name) => {
 };
 
 /* C9. The one way back into the build screen. */
-export const editHref = id => '/new?agent=' + encodeURIComponent(id);
+export const editHref = designHref;
 
 /* G4. Talk only to a created agent. */
 export const canTalk = a => !!(a && a.draft && a.draft.status === 'saved');

@@ -12,6 +12,13 @@ export const plainLine = s => String(s || '')
   .replace(/\s+/g, ' ').trim();
 export const descOf = a => plainLine(a && a.draft && a.draft.description);
 export const isLearning = a => !!(a && a.draft && a.draft.status === 'learning');
+/* A draft (the server's isDraft, else its draft status) always opens in agent design, never in chat or view. */
+export const isDraft = a => !!a && (a.isDraft === true || (a.isDraft == null && !!a.draft && a.draft.status === 'draft'));
+export const designHref = id => '/new?agent=' + encodeURIComponent(id);
+/* Where a row opens: a draft in agent design; anything else on its own page. demo: a mock row (no server) keeps its page. */
+export const openHref = (a, demo = null) => demo != null
+  ? '/agents/' + encodeURIComponent(a.id) + '?demo=' + encodeURIComponent(demo)
+  : isDraft(a) ? designHref(a.id) : '/agents/' + encodeURIComponent(a.id);
 const bornOf = a => Date.parse((a && (a.createdAt || a.updatedAt)) || '') || 0;
 
 /* 'just now', '5 min', '3 h', '1 day', '2 days', '3 weeks', '4 months', '2 years'.

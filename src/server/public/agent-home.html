@@ -103,7 +103,7 @@
 
 <script type="module">
 import { gatherToRing, isGathering } from './firefly-gather.js';
-import { ageLabel, sortAgents, filterAgents, nameOf, descOf } from './agent-list.js';
+import { ageLabel, sortAgents, filterAgents, nameOf, descOf, openHref } from './agent-list.js';
 import { createDna } from './fireflies-dna.js';
 
 const $ = s => document.querySelector(s);
@@ -120,7 +120,7 @@ addEventListener('pointerdown', () => document.body.classList.remove('kbd'), tru
 /* ---------- Where the agents come from: the API, or a mock set (/?demo=0|1|10|50) ---------- */
 const demo = new URLSearchParams(location.search).get('demo');
 const source = demo != null ? '/mock/home/' + encodeURIComponent(demo) : '/api/agents';
-const pageOf = a => '/agents/' + encodeURIComponent(a.id) + (demo != null ? '?demo=' + encodeURIComponent(demo) : '');
+const pageOf = a => openHref(a, demo);   // a draft always opens in agent design
 
 /* ---------- Rows: built once, newest first; search only hides and shows ---------- */
 let agents = [], rows = [], loaded = false, failed = false;

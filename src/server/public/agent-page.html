@@ -87,7 +87,7 @@
   </div>
 </main>
 <script type="module">
-import { nameOf } from '/agent-list.js';
+import { nameOf, isDraft, designHref } from '/agent-list.js';
 import { createDna } from '/fireflies-dna.js';
 import { mountAgentPage } from '/agent-page.js';
 const mq = matchMedia('(prefers-reduced-motion: reduce)');
@@ -111,7 +111,8 @@ try {
   let a = null;
   if (demo != null) { const r = await fetch('/mock/home/' + encodeURIComponent(demo)); a = r.ok ? (await r.json()).find(x => x.id === id) : null; }
   else { const r = await fetch('/api/agents/' + encodeURIComponent(id)); a = r.ok ? await r.json() : null; }
-  if (a) { face(a); await mountAgentPage({ a, demo: demo != null }); document.getElementById('views').hidden = false; }
+  if (a && demo == null && isDraft(a)) location.replace(designHref(a.id));   // a draft only ever opens in agent design
+  else if (a) { face(a); await mountAgentPage({ a, demo: demo != null }); document.getElementById('views').hidden = false; }
   else show('This agent isn’t here', 'It may have been removed.');
 } catch (e) { console.error('agent page:', e); show('Couldn’t open this agent', 'Go back and try again.'); }
 </script>
