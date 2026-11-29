@@ -68,6 +68,26 @@ test('the name being typed goes along, read on pointerdown before it loses focus
   assert.deepEqual(JSON.parse(f.calls[0].init.body), { name: 'New Name' });
 });
 
+test('flush (Settings) runs before going home, and a failed or thrown flush still goes home', async () => {
+  const order = [];
+  const way = mountHome({ link: fakeLink('/'), fetch: fakeFetch(), flush: async () => { order.push('flush'); }, go: h => order.push(h) });
+  await way.home();
+  assert.deepEqual(order, ['flush', '/']);
+  for (const flush of [async () => { throw new Error('500'); }, () => { throw new Error('sync'); }, () => Promise.reject(new Error('x'))]) {
+    const went = [];
+    await mountHome({ link: fakeLink('/'), fetch: fakeFetch(), flush, go: h => went.push(h) }).home();
+    assert.deepEqual(went, ['/'], 'leaving never blocks');
+  }
+});
+
+test('no flush: agent design behaves as before (one /leave, then home)', async () => {
+  const f = fakeFetch(), went = [];
+  await mountHome({ link: fakeLink('/'), fetch: f, agentId: () => 'a1', go: h => went.push(h) }).home();
+  assert.equal(f.calls.length, 1);
+  assert.match(f.calls[0].url, /\/leave$/);
+  assert.deepEqual(went, ['/']);
+});
+
 test('the page: a quiet Home link top-left, gone while Sketcher is open, glows on hover and focus', () => {
   assert.match(NEW, /<a id="home" href="\/" aria-label="Home">/);
   assert.match(NEW, /#home \{[^}]*position: fixed; left: 12px; top: 12px; z-index: 3;[^}]*opacity: \.18;/);

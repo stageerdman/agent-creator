@@ -20,10 +20,13 @@ export async function leaveDesign({ fetch, id, fields = {}, wait = LEAVE_WAIT, t
 }
 
 /* The page: one link, one way home (the click, and the page's Esc call home()). Once only.
-   The pending words are read on pointerdown too: by the click, the name being typed has already lost focus. */
-export function mountHome({ link, fetch, agentId = () => null, pending = () => ({}), go }) {
+   The pending words are read on pointerdown too: by the click, the name being typed has already lost focus.
+   `flush` (Settings) saves what is typed first; it never blocks: a failure or a throw still goes home. */
+export function mountHome({ link, fetch, agentId = () => null, pending = () => ({}), flush = () => null, go }) {
   let leaving = null, held = null;
-  const home = () => leaving || (leaving = leaveDesign({ fetch, id: agentId(), fields: held || pending() }).then(() => go(link.getAttribute('href') || '/')));
+  const home = () => leaving || (leaving = Promise.resolve().then(flush).catch(() => null)
+    .then(() => leaveDesign({ fetch, id: agentId(), fields: held || pending() }))
+    .then(() => go(link.getAttribute('href') || '/')));
   link.addEventListener('pointerdown', () => { const p = pending(); held = Object.keys(p).length ? p : null; });
   link.addEventListener('click', e => { e.preventDefault(); home(); });
   return { home };
