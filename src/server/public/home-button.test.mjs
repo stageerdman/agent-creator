@@ -85,6 +85,17 @@ test('the page: the Home link and Esc share one way home, through /leave', () =>
   assert.match(read('../app.mjs'), /"home-button"/, 'the module is served');
 });
 
+test('the page: one way home, no second one (clutter check)', () => {
+  assert.deepEqual(NEW.match(/<a\b[^>]*>/g), [NEW.match(/<a id="home"[^>]*>/)[0]], 'the Home link is the only link in agent design');
+  assert.doesNotMatch(NEW, /\b(back|cancel)\b[^<]*<\/(a|button)>/i, 'no Back or Cancel control');
+  // The scripts agent design loads never go home on their own: only mountHome's go() does, after /leave.
+  for (const f of ['./left-side.js', './creation-screen.js', './file-intake.js']) {
+    const src = read(f);
+    assert.doesNotMatch(src, /location\.(href|assign|replace)|history\.back|createElement\('a'\)/, `${f} has no way home`);
+  }
+  assert.equal(NEW.match(/location\.href = /g).length, 1, 'one place leaves the page: mountHome\'s go');
+});
+
 test('a draft always opens in agent design; a created agent on its own page; a demo row keeps its page', () => {
   assert.equal(isDraft({ isDraft: true }), true);
   assert.equal(isDraft({ isDraft: false, draft: { status: 'draft' } }), false, 'the server flag wins');
