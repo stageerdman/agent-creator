@@ -210,10 +210,12 @@ small light next to one word, in one spot under the field:
   relights at the edge of your vision and you keep typing.
 - **Reduced:** the states change at once.
 - The field's caret is `var(--fly)`, as in search (reused, zero cost).
-- **Leaving while a save fails:** stay on the page with the failed state
-  showing, so the user learns about it (D2). A second Home or Esc leaves
-  anyway, and the text stays in a local copy that comes back on the next
-  visit. That's my simplest reasonable call; Jony decides.
+- **Leaving while a save fails (Jony's call, replaces mine):** never stop
+  the user. Try one last save (keepalive), keep the text as a local
+  draft, and go home. The next time Settings opens, the newer draft comes
+  back into the field with the failed line. Autosave fires 800 ms after
+  the last key, plus on blur, on a tab switch and on leaving. Cmd+S saves
+  at once.
 
 ### 3d. Back to the original: an undo, never a confirm
 
