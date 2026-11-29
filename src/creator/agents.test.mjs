@@ -139,7 +139,106 @@ test("agents: a chat turn applies the patch, autosaves it and keeps the session"
   assert.deepEqual(turn.changed, ["name", "persona"]);
   assert.equal(turn.say, "Sketched.");
   const chat = [{ who: "you", text: "a loud coach" }, { who: "sketcher", text: "Sketched." }];
-  assert.deepEqual(await agents.get(id), { id, draft: turn.draft, sessionId: "sess-1", files: [], chat, talk: [], dna: [] });
+  assert.deepEqual(await agents.get(id), { id, isDraft: true, draft: turn.draft, sessionId: "sess-1", files: [], chat, talk: [], dna: [] });
+});
+
+test("agents: the next chat turn resumes the saved Sketcher session", async () => {
+  const engine = scriptedEngine(["ok"]);
+  const agents = createAgents({ store: await freshStore(), engine });
+  const { id } = await agents.create();
+  await agents.chat(id, "first");
+  await agents.chat(id, "second");
+  assert.equal(engine.calls[0].resumeSessionId, undefined);
+  assert.equal(engine.calls[1].resumeSessionId, "sess-1");
+  assert.doesNotMatch(engine.calls[1].message, /<earlier_chat>/);
+});
+
+// An engine whose resume fails before a word, as the CLI does for a session it lost.
+function lostSessionEngine() {
+  const calls = [];
+  return {
+    calls,
+    async askAgent(input, { onDelta }) {
+      calls.push(input);
+      if (input.resumeSessionId) throw new ClaudeCliError("failed", "No conversation found");
+      onDelta("Back.");
+      return { text: "Back.", sessionId: "sess-new" };
+    },
+  };
+}
+
+test("agents: a lost session is not the end; a fresh one gets the whole saved chat", async () => {
+  const store = await freshStore();
+  const engine = lostSessionEngine();
+  const agents = createAgents({ store, engine });
+  const { id } = await agents.create();
+  const chat = [{ who: "you", text: "a soup chef" }, { who: "sketcher", text: "Sketched Rosa." }];
+  await store.saveDraft(id, { draft: { ...emptyDraft(), name: "Rosa" }, sessionId: "gone", chat });
+  const turn = await agents.chat(id, "make her calmer");
+  assert.deepEqual(engine.calls.map((c) => c.resumeSessionId), ["gone", undefined]);
+  assert.match(engine.calls[1].message, /^<turn_context>\n.*\n<earlier_chat>\nUser: a soup chef\nYou: Sketched Rosa\.\n<\/earlier_chat>/);
+  assert.match(engine.calls[1].message, /The user says:\nmake her calmer$/);
+  assert.equal(turn.sessionId, "sess-new");
+  assert.equal((await store.loadAgent(id)).sessionId, "sess-new");
+});
+
+test("agents: a chat saved without a session is replayed into the first turn", async () => {
+  const store = await freshStore();
+  const engine = scriptedEngine(["ok"]);
+  const agents = createAgents({ store, engine });
+  const { id } = await agents.create();
+  await store.saveDraft(id, { draft: { ...emptyDraft(), name: "Rosa" }, chat: [{ who: "you", text: "a soup chef" }] });
+  await agents.chat(id, "go on");
+  assert.equal(engine.calls[0].resumeSessionId, undefined);
+  assert.match(engine.calls[0].message, /<earlier_chat>[^]*a soup chef/);
+});
+
+test("creatorTurn: an error other than a failed resume, or after words, is not retried", async () => {
+  const notInstalled = { calls: 0, askAgent: async () => { notInstalled.calls++; throw new ClaudeCliError("not-installed", "no"); } };
+  const input = { message: "x", draft: emptyDraft(), handEdited: [], sessionId: "s", chat: [] };
+  await assert.rejects(creatorTurn(input, { engine: notInstalled }), { kind: "not-installed" });
+  assert.equal(notInstalled.calls, 1);
+  const midway = { calls: 0, askAgent: async (_i, { onDelta }) => { midway.calls++; onDelta("Half"); throw new ClaudeCliError("failed", "cut"); } };
+  await assert.rejects(creatorTurn(input, { engine: midway }), { kind: "failed" });
+  assert.equal(midway.calls, 1);
+});
+
+test("agents: leaving saves the words not autosaved yet and returns the Home row as a draft", async () => {
+  const agents = createAgents({ store: await freshStore(), engine: scriptedEngine([]) });
+  const { id } = await agents.create();
+  const row = await agents.leave(id, { name: "Rosa" });
+  assert.equal(row.id, id);
+  assert.equal(row.isDraft, true);
+  assert.deepEqual(row.draft, { name: "Rosa", status: "draft", description: "" });
+  assert.deepEqual(await agents.list(), [row]);
+  assert.equal((await agents.get(id)).isDraft, true);
+  assert.notEqual((await agents.create()).id, id, "a draft left behind is never reused as empty");
+});
+
+test("agents: leaving an untouched agent returns null and keeps it off Home", async () => {
+  const agents = createAgents({ store: await freshStore(), engine: scriptedEngine([]) });
+  const { id } = await agents.create();
+  assert.equal(await agents.leave(id), null);
+  assert.equal(await agents.leave(id, {}), null);
+  assert.deepEqual(await agents.list(), []);
+});
+
+test("agents: an agent with only a chat so far is on Home as a draft", async () => {
+  const agents = createAgents({ store: await freshStore(), engine: scriptedEngine(["Tell me more."]) });
+  const { id } = await agents.create();
+  await agents.chat(id, "hi");
+  const row = await agents.leave(id);
+  assert.equal(row.isDraft, true);
+  assert.deepEqual((await agents.list()).map((r) => r.id), [id]);
+});
+
+test("agents: a kept agent is not a draft; changed on the way out, it is one again", async () => {
+  const agents = createAgents({ store: await freshStore(), engine: scriptedEngine([]) });
+  const { id } = await agents.create();
+  await agents.edit(id, { name: "Rosa" });
+  await agents.keep(id);
+  assert.equal((await agents.leave(id)).isDraft, false);
+  assert.equal((await agents.leave(id, { name: "Rosa Two" })).isDraft, true);
 });
 
 test("agents: dropped files are stamped by the clock and show up as dna on the list and the view", async () => {

@@ -271,8 +271,8 @@ test("the list hides empty agents and POST reuses the empty one", async () => {
   const empty = await newAgent();
   assert.equal(await newAgent(), empty);
   const list = await json("GET", "/api/agents");
-  // Listed agents have a name or files (a files-only agent stays reachable).
-  assert.ok(list.every((a) => a.id !== empty && (a.draft.name || a.dna.length) && a.updatedAt));
+  // The empty one is hidden; started ones (words, files or just a chat) stay reachable.
+  assert.ok(list.every((a) => a.id !== empty && a.updatedAt));
   assert.deepEqual(list.map((a) => a.updatedAt), [...list.map((a) => a.updatedAt)].sort().reverse());
 });
 
@@ -281,13 +281,30 @@ test("GET /api/agents items carry createdAt for the home's age and order", async
   await json("PUT", `/api/agents/${id}/draft`, { name: "Dated" });
   const row = (await json("GET", "/api/agents")).find((a) => a.id === id);
   assert.ok(row.createdAt && !Number.isNaN(Date.parse(row.createdAt)));
-  assert.deepEqual(Object.keys(row).sort(), ["createdAt", "dna", "draft", "id", "updatedAt"]);
+  assert.deepEqual(Object.keys(row).sort(), ["createdAt", "dna", "draft", "id", "isDraft", "updatedAt"]);
   assert.deepEqual(row.dna, []);
   await json("POST", `/api/agents/${id}/files`, { files: [{ path: "notes/a.md", size: 7 }] });
   const [file] = (await json("GET", "/api/agents")).find((a) => a.id === id).dna;
   assert.deepEqual([file.id, file.sizeBytes, file.topic], ["notes/a.md", 7, "notes"]);
   assert.ok(!Number.isNaN(Date.parse(file.addedAt)));
   assert.deepEqual(Object.keys(row.draft).sort(), ["description", "name", "status"]);
+});
+
+test("POST /leave saves the pending words; Home lists the agent as a draft to reopen", async () => {
+  const id = await newAgent();
+  const row = await json("POST", `/api/agents/${id}/leave`, { name: "Left Behind" });
+  assert.deepEqual([row.id, row.isDraft, row.draft.name, row.draft.status], [id, true, "Left Behind", "draft"]);
+  assert.deepEqual((await json("GET", "/api/agents")).find((a) => a.id === id), row);
+  const opened = await json("GET", `/api/agents/${id}`);
+  assert.deepEqual([opened.isDraft, opened.draft.name], [true, "Left Behind"]);
+  await json("POST", `/api/agents/${id}/save`);
+  assert.equal((await json("POST", `/api/agents/${id}/leave`)).isDraft, false);
+});
+
+test("POST /leave on an untouched agent is null; an unknown id is 404", async () => {
+  const id = await newAgent();
+  assert.equal(await json("POST", `/api/agents/${id}/leave`), null);
+  assert.equal((await call("POST", "/api/agents/0123456789ab/leave")).status, 404);
 });
 
 test("a home row opens a real page: /agents/:id is HTML, never raw JSON, even for an unknown id", async () => {
