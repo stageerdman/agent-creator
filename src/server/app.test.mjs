@@ -57,6 +57,19 @@ test("GET / serves the page", async () => {
   assert.match(html, /href="\/new"/);
 });
 
+test("GET /settings serves the Settings page and every module it imports", async () => {
+  const response = await fetch(`${base}/settings`);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("content-type"), /text\/html/);
+  const html = await response.text();
+  assert.match(html, /<title>Settings · Agent Creator<\/title>/);
+  for (const name of ["settings", "home-button", "settings-corner"]) {
+    const js = await fetch(`${base}/${name}.js`);
+    assert.equal(js.status, 200, name);
+    assert.match(js.headers.get("content-type"), /javascript/);
+  }
+});
+
 test("GET /new serves the blank new-agent page", async () => {
   const response = await fetch(`${base}/new`);
   assert.equal(response.status, 200);

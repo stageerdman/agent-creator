@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings · Agent Creator</title>
+<link rel="stylesheet" href="/app-background.css">
+<style>
+  /* Settings (design/settings-page.md §2–3): vertical tabs left, the Sketcher tab right. Solid ground, no glass. */
+  :root {
+    --fly: #D8F26A;
+    --text: #E6EEE8; --quiet: #8C9A90;
+    --panel: #101A15; --line: #1E2B24;
+    --warm: #E9B98A;
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  }
+  html, body { margin: 0; height: 100%; background: #0B1410; }
+  body { overflow: hidden; color: var(--text); font: 15px/1.5 var(--font); -webkit-font-smoothing: antialiased; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+
+  /* Home: the same corner as agent design (new-agent.html). */
+  #home { position: fixed; left: 12px; top: 12px; z-index: 3; display: flex; align-items: center; justify-content: center;
+    width: 40px; height: 40px; border-radius: 10px; color: var(--fly); opacity: .18; outline: none; -webkit-tap-highlight-color: transparent;
+    transition: opacity 180ms ease, filter 180ms ease; }
+  #home svg { width: 20px; height: 20px; display: block; }
+  #home:hover, #home:focus-visible { opacity: 1; filter: drop-shadow(0 0 6px rgba(216,242,106,.55)); }
+  #home:focus-visible { box-shadow: 0 0 0 1px rgba(216,242,106,.45); }
+
+  main { position: fixed; inset: 0; display: grid; grid-template-columns: 176px minmax(0, 680px); column-gap: 48px;
+    padding: 72px 64px 0; box-sizing: border-box; }
+  nav { align-self: start; }
+  [role=tab] { position: relative; display: block; width: 100%; height: 36px; padding: 0 12px 0 28px; border: 0; border-radius: 8px;
+    text-align: left; font: 600 15px/1 var(--font); color: var(--quiet); background: none; cursor: pointer; }
+  [role=tab]:hover { background: rgba(230,238,232,.04); }
+  [role=tab][aria-selected=true] { background: rgba(216,242,106,.06); color: var(--text); cursor: default; }
+  [role=tab][aria-selected=true]::before { content: ""; position: absolute; left: 12px; top: 50%; width: 6px; height: 6px; margin-top: -3px;
+    border-radius: 50%; background: var(--fly); box-shadow: 0 0 6px rgba(216,242,106,.45); }
+  [role=tab]:focus { outline: none; }
+  [role=tab]:focus-visible, .quiet-btn:focus-visible { outline: 1px solid rgba(216,242,106,.45); outline-offset: 2px; }
+
+  [role=tabpanel] { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 48px;
+    scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  .field-head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+  label, h2 { font: 600 15px/1.5 var(--font); color: var(--text); margin: 0; }
+  .help { font: 13px/1.45 var(--font); color: var(--quiet); margin: 4px 0 12px; max-width: 60ch; }
+
+  /* The save state: one small light and one word (Merlin §3c). Fixed height, so nothing moves. */
+  #status { display: flex; align-items: baseline; gap: 8px; margin: 0; min-height: 1.45em; font: 13px/1.45 var(--font); color: var(--quiet); text-align: right; }
+  #status .dot { align-self: center; width: 6px; height: 6px; border-radius: 50%; background: var(--fly); opacity: 0; transform: scale(.6); }
+  #status .dot.lit { opacity: 1; transform: scale(1); transition: opacity 240ms ease-out, transform 240ms ease-out; }
+  #status .dot.dim { opacity: .25; transform: scale(.8); transition: opacity 120ms ease, transform 120ms ease; }
+  #status .word, #status .warn { transition: opacity 180ms ease-out; }
+  #status .gone { opacity: 0; transition: opacity 120ms ease; }
+  #status .warn { color: var(--warm); }
+  #status .warn:empty { display: none; }
+  #status .quiet-btn { margin: 0; }
+
+  textarea { display: block; width: 100%; box-sizing: border-box; height: clamp(240px, 56vh, 640px); resize: none; margin: 0;
+    padding: 16px 18px; border: 0; border-radius: 14px; background: var(--panel); box-shadow: inset 0 0 0 .5px rgba(230,238,232,.08);
+    color: var(--text); font: 400 14px/1.6 var(--font); caret-color: var(--fly); overflow-y: auto; white-space: pre-wrap;
+    overflow-wrap: anywhere; outline: none; transition: box-shadow 160ms ease; }
+  textarea[hidden] { display: none; }
+  textarea:focus { box-shadow: inset 0 0 0 .5px rgba(230,238,232,.08), 0 0 0 1px rgba(216,242,106,.38); }
+  .quiet-btn { display: inline-block; margin-top: 10px; padding: 4px 0; border: 0; background: none; font: 13px/1.45 var(--font);
+    color: var(--quiet); cursor: pointer; }
+  .quiet-btn:hover, .quiet-btn:focus-visible { color: var(--fly); }
+  .quiet-btn[hidden] { display: none; }
+  #failed { font: 13px/1.45 var(--font); color: var(--quiet); margin: 4px 0 0; }
+  #failed .quiet-btn { margin: 0 0 0 8px; }
+
+  /* What it can do: a fact sheet. Still, no dots, nothing to click. */
+  #can-do-part { margin-top: 40px; }
+  ul.tools { list-style: none; margin: 0; padding: 0; cursor: default; }
+  ul.tools li { display: grid; grid-template-columns: 170px 1fr; column-gap: 16px; padding: 8px 0; border-top: 1px solid var(--line); }
+  ul.tools li:first-child { border-top: 0; }
+  ul.tools .name { font: 600 15px/1.45 var(--font); color: var(--text); overflow-wrap: anywhere; }
+  ul.tools .line { font: 13px/1.45 var(--font); color: var(--quiet); padding-top: 1px; }
+
+  @media (max-width: 759px) {
+    main { grid-template-columns: 140px minmax(0, 1fr); column-gap: 32px; padding: 72px 24px 0 64px; }
+    ul.tools li { grid-template-columns: 120px 1fr; }
+  }
+  @media (prefers-contrast: more) {
+    :root { --quiet: #A9B6AC; }
+    textarea { box-shadow: inset 0 0 0 .5px rgba(230,238,232,.3); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #home, textarea, #status .dot, #status .dot.lit, #status .dot.dim, #status .word, #status .warn, #status .gone { transition: none; }
+  }
+</style>
+</head>
+<body>
+<a id="home" href="/" aria-label="Home"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3.5 9 10 3.5 16.5 9M5.5 7.5V16h9V7.5"/></svg></a>
+<main>
+  <h1 class="vh">Settings</h1>
+  <nav aria-label="Settings sections">
+    <div role="tablist" aria-orientation="vertical">
+      <button role="tab" id="tab-sketcher" type="button" aria-selected="true" aria-controls="panel-sketcher" tabindex="0">Sketcher</button>
+    </div>
+  </nav>
+  <section role="tabpanel" id="panel-sketcher" aria-labelledby="tab-sketcher">
+    <div class="field-head">
+      <label for="instructions">Instructions</label>
+      <p id="status" role="status" aria-live="polite"><span class="dot" aria-hidden="true"></span><span class="word"></span><span class="warn" role="alert"></span><button type="button" class="quiet-btn" id="status-action" hidden></button></p>
+    </div>
+    <p id="help" class="help">How the Sketcher helps you make an agent. Its next answer uses your changes; agents you’ve made stay as they are.</p>
+    <textarea id="instructions" aria-describedby="help status" spellcheck="false" autocapitalize="off" autocomplete="off" readonly aria-busy="true"></textarea>
+    <p id="failed" hidden>Couldn’t read the Sketcher’s instructions.<button type="button" class="quiet-btn" id="retry">Try again</button></p>
+    <button id="original" type="button" class="quiet-btn" hidden>Use the original</button>
+
+    <div id="can-do-part" hidden>
+      <h2 id="can-do">What it can do</h2>
+      <p class="help">Changes it can make to a draft. It can’t open your files or go online.</p>
+      <ul class="tools" aria-labelledby="can-do" inert></ul>
+    </div>
+  </section>
+</main>
+<script type="module">
+  import { statusView, toolRows, localCopy, readInstructions, createSaver, URL_TOOLS, UNDO_FOR } from '/settings.js';
+  import { mountHome } from '/home-button.js';
+
+  const $ = s => document.querySelector(s);
+  const field = $('#instructions'), help = $('#help'), status = $('#status');
+  const dot = status.querySelector('.dot'), word = status.querySelector('.word'), warn = status.querySelector('.warn');
+  const action = $('#status-action'), original = $('#original'), failedLine = $('#failed');
+  const HELP = help.textContent;
+  const fetchFn = window.fetch.bind(window);
+  try { localStorage.setItem('settings.opened', '1'); } catch { /* private mode */ }
+
+  let held = null, undoT = 0, actionKind = null;
+
+  function render(state, info = {}) {
+    const v = statusView(state);
+    dot.className = 'dot' + (v.dot ? ' ' + v.dot : '');
+    if (v.word === null) { word.classList.add('gone'); warn.classList.add('gone'); }
+    else {
+      word.classList.remove('gone'); warn.classList.remove('gone');
+      word.textContent = v.warm ? '' : v.word;
+      warn.textContent = v.warm ? v.word : '';
+    }
+    actionKind = v.action;
+    action.hidden = !v.action;
+    if (v.action) action.textContent = v.action;
+    if (typeof info.isDefault === 'boolean') original.hidden = info.isDefault;
+    if (state === 'empty') original.hidden = false;
+  }
+
+  function endUndo() {
+    if (!held) return;
+    held = null; clearTimeout(undoT);
+    const focused = document.activeElement === action;
+    if (actionKind === 'Undo') render('none');
+    if (focused) field.focus();
+  }
+
+  const saver = createSaver({ fetch: fetchFn, local: localCopy(localStorage), onState: render });
+
+  async function load() {
+    failedLine.hidden = true; field.hidden = false;
+    const slowT = setTimeout(() => { help.textContent = 'Reading the Sketcher’s instructions…'; }, 400);
+    const toolsP = fetchFn(URL_TOOLS).then(r => (r.ok ? r.json() : [])).catch(() => []);
+    const got = await readInstructions(fetchFn);
+    clearTimeout(slowT); help.textContent = HELP;
+    if (!got) { field.hidden = true; failedLine.hidden = false; $('#retry').focus(); return; }
+
+    saver.loaded(got.text);
+    const kept = localCopy(localStorage).get();
+    const restore = kept && kept.trim() && kept !== got.text;
+    field.value = restore ? kept : got.text;
+    field.readOnly = false; field.removeAttribute('aria-busy');
+    original.hidden = got.isDefault && !restore;
+    if (restore) { saver.edit(kept); saver.save(); }
+
+    const rows = toolRows(await toolsP);
+    const list = $('ul.tools');
+    list.replaceChildren(...rows.map(t => {
+      const li = document.createElement('li');
+      const name = document.createElement('span'); name.className = 'name'; name.textContent = t.name;
+      const line = document.createElement('span'); line.className = 'line'; line.textContent = t.line;
+      li.append(name, line);
+      return li;
+    }));
+    $('#can-do-part').hidden = rows.length === 0;
+
+    field.focus(); field.setSelectionRange(0, 0); field.scrollTop = 0;
+  }
+
+  field.addEventListener('input', () => { endUndo(); saver.edit(field.value); });
+  field.addEventListener('blur', () => { saver.blur(); });
+  addEventListener('pagehide', () => saver.pagehide());
+  $('#retry').addEventListener('click', load);
+
+  action.addEventListener('click', () => {
+    if (actionKind === 'Try again') { saver.save(); return; }
+    if (actionKind === 'Undo' && held !== null) {
+      const back = held; held = null; clearTimeout(undoT);
+      field.value = back; saver.edit(back); saver.save(); field.focus();
+    }
+  });
+
+  original.addEventListener('click', async () => {
+    const before = field.value;
+    const text = await saver.original();
+    if (text === null) return;
+    field.value = text; field.scrollTop = 0; field.focus(); field.setSelectionRange(0, 0);
+    original.hidden = true;
+    held = before; clearTimeout(undoT);
+    undoT = setTimeout(endUndo, UNDO_FOR);
+  });
+
+  // One tab: the keys are wired and have nowhere to go yet.
+  $('[role=tablist]').addEventListener('keydown', e => {
+    if (['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) { e.preventDefault(); $('#tab-sketcher').focus(); }
+  });
+
+  const way = mountHome({
+    link: $('#home'), fetch: fetchFn,
+    flush: () => saver.flush(),
+    go: href => { try { sessionStorage.setItem('settings.return', '1'); } catch { /* private mode */ } location.assign(href); },
+  });
+  addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !e.isComposing && !e.defaultPrevented) { e.preventDefault(); way.home(); return; }
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's') { e.preventDefault(); saver.flush(); }
+  });
+
+  load();
+</script>
+</body>
+</html>

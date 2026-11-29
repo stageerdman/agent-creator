@@ -23,7 +23,7 @@ import { createLogger, newTraceId } from "../log/logger.mjs";
 const log = createLogger("server");
 const PUBLIC = new URL("./public/", import.meta.url);
 // Every script the page imports; a module missing here 404s and the page stays blank.
-const PAGE_MODULES = ["agent-list", "firefly-gather", "firefly-orbit", "fireflies-dna", "file-intake", "creation-screen", "left-side", "markdown", "agent-page", "home-button"];
+const PAGE_MODULES = ["agent-list", "firefly-gather", "firefly-orbit", "fireflies-dna", "file-intake", "creation-screen", "left-side", "markdown", "agent-page", "home-button", "settings", "settings-corner"];
 
 function staticFile(name, contentType) {
   return async (_req, res) => {
@@ -40,6 +40,8 @@ export function createApp(engine, { store = createAgentStore(), embedder } = {})
     "GET /new": staticFile("new-agent.html", "text/html; charset=utf-8"),
     // A home row opens here: the agent's own page on the Fireflies background.
     "GET /agents/:id": staticFile("agent-page.html", "text/html; charset=utf-8"),
+    // Settings: reached from Home's top bar only (the Sketcher's Instructions and tools).
+    "GET /settings": staticFile("settings.html", "text/html; charset=utf-8"),
     // The home's mock sets (0, 1, 10, 50), in the real /api/agents shape: `/?demo=50`.
     // The one screen background every page links first (Reports/launch-and-glass.md).
     "GET /app-background.css": staticFile("app-background.css", "text/css; charset=utf-8"),
