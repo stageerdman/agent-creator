@@ -313,6 +313,7 @@ export function mountLeftSide({ doc = document, reduced = false, store = localSt
   function openPanel() {
     if (open || !id) return;
     open = true; changedWhileOpen = false; store['left.opened.' + id] = '1';
+    doc.body.classList.add('sketching');   // the Home button steps away while Sketcher is open
     slide(T().open, 'cubic-bezier(.2,.8,.2,1)');
     panel.hidden = false; panel.removeAttribute('inert'); void panel.offsetWidth;
     panel.classList.add('open'); handle.style.transform = `translateX(${edgeX()}px)`;
@@ -322,7 +323,7 @@ export function mountLeftSide({ doc = document, reduced = false, store = localSt
   }
   function closePanel() {
     if (!open) return;
-    open = false;
+    open = false; doc.body.classList.remove('sketching');
     slide(T().close, 'cubic-bezier(.4,0,1,1)');
     land(false);   // a flight in the air lands at once
     panel.classList.remove('open'); panel.setAttribute('inert', ''); handle.style.transform = '';
