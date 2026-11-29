@@ -142,17 +142,24 @@
   /* The floating chat: the one glass in the app (Reports/launch-and-glass.md). A 12px gap on the left, top and
      bottom, round corners all round and a soft shadow make it a window over the likeness. Closed, it sits its
      own width plus the gap off-screen, so its right edge is at 0 and the arrow rides that edge on every frame.
-     Real glass: a low fill, a strong blur (a lit dot behind becomes a soft glow, never a sharp spot), the colour
-     behind lifting it a little, and a thin light edge, brighter at the top, so it never melts into the page. */
+     Real glass over a near-black page reads by light, not by darkness: a pale frost (lighter than the page, so
+     the pane is visibly there), a blur that turns each firefly and card behind into a soft glow you can still
+     place, the colour behind lifted, and a thin light edge with a brighter top rim where light catches it.
+     The frost is one even wash plus a faint top-down sheen; it never pools near the box or the Create card. */
   #sketcher { position: fixed; left: 12px; top: 12px; bottom: 12px; z-index: 4; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px;
-    padding: 20px 20px 20px 24px; border: 1px solid rgba(232,239,224,.12); border-radius: 16px; color: #E8EFE0; font: 400 14px/1.45 var(--font);
-    background: rgba(12,14,10,.92); transform: translateX(calc(-100% - 12px));
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.16), 0 12px 40px rgba(0,0,0,.45); }
+    padding: 20px 20px 20px 24px; border: 1px solid rgba(232,239,224,.2); border-radius: 16px; color: #E8EFE0; font: 400 14px/1.45 var(--font);
+    background: #18211C; transform: translateX(calc(-100% - 12px));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.3), inset 0 0 0 1px rgba(255,255,255,.03), 0 16px 48px rgba(0,0,0,.55); }
   @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    #sketcher { background: rgba(12,14,10,.16); backdrop-filter: blur(32px) saturate(1.6); -webkit-backdrop-filter: blur(32px) saturate(1.6); }
+    #sketcher { background: rgba(12,14,10,.08); backdrop-filter: blur(24px) saturate(1.8) brightness(1.25); -webkit-backdrop-filter: blur(24px) saturate(1.8) brightness(1.25);
+      background-image: linear-gradient(180deg, rgba(232,239,224,.11), rgba(232,239,224,.06) 30%, rgba(232,239,224,.05)); }
   }
-  /* People who asked the system for less transparency get the panel near-solid. */
-  @media (prefers-reduced-transparency: reduce) { #sketcher { background: rgba(12,14,10,.94); } }
+  /* Less transparency (macOS Reduce Transparency, or Increase Contrast): a solid, readable surface, no blur.
+     WebKit (the Mac app) has no prefers-reduced-transparency, so the shell reads the Mac setting and marks
+     <html data-reduce-transparency> before the page draws (src-tauri/src/main.rs). */
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    #sketcher { background: #18211C; backdrop-filter: none; -webkit-backdrop-filter: none; } }
+  html[data-reduce-transparency] #sketcher { background: #18211C; backdrop-filter: none; -webkit-backdrop-filter: none; }
   /* The title sits on the clear glass itself, so a soft dark shadow keeps it readable over a lit likeness. */
   #sketcher h2 { text-shadow: 0 1px 2px rgba(0,0,0,.6), 0 0 12px rgba(0,0,0,.45); }
   /* Narrow screens: a smaller gap; the arrow rests just inside the panel's right edge, so words keep clear of it. */

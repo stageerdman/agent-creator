@@ -54,7 +54,13 @@ fn start_server(app_dir: PathBuf) -> Result<server::Server, String> {
 fn open_window(app: &tauri::App, url: &str) -> tauri::Result<()> {
     let url: tauri::Url = url.parse().expect("main: server URL is always valid");
     let origin = url.origin();
-    let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url))
+    let mut builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url));
+    // macOS WebKit has no prefers-reduced-transparency, so the shell passes the
+    // Mac's Reduce Transparency setting on: the Sketcher chat turns solid.
+    if reduce_transparency() {
+        builder = builder.initialization_script(REDUCE_TRANSPARENCY_SCRIPT);
+    }
+    let window = builder
         // A chat link (http, https, mailto) opens in the default browser or
         // mail app; the window itself never leaves the local app.
         .on_navigation(move |to| !(to.origin() != origin && open_outside(to)))
@@ -84,6 +90,25 @@ fn open_window(app: &tauri::App, url: &str) -> tauri::Result<()> {
 /// src/server/public/app-background.css (a test checks both).
 const APP_BACKGROUND: Color = Color(11, 20, 16, 255);
 
+/// Marks the page before it draws; new-agent.html makes `#sketcher` solid under it.
+/// It runs before <html> exists, so it marks <html> the moment the parser adds it.
+const REDUCE_TRANSPARENCY_SCRIPT: &str = "new MutationObserver((_, o) => { const h = document.documentElement; \
+if (h) { h.setAttribute('data-reduce-transparency', ''); o.disconnect(); } }).observe(document, { childList: true });";
+
+/// Whether macOS Reduce Transparency is on (System Settings > Accessibility >
+/// Display). Read once at launch; unreadable counts as off.
+fn reduce_transparency() -> bool {
+    std::process::Command::new("/usr/bin/defaults")
+        .args(["read", "com.apple.universalaccess", "reduceTransparency"])
+        .output()
+        .map(|out| out.status.success() && setting_on(&String::from_utf8_lossy(&out.stdout)))
+        .unwrap_or(false)
+}
+
+fn setting_on(value: &str) -> bool {
+    matches!(value.trim(), "1" | "true" | "YES")
+}
+
 /// Hands an http, https or mailto link to macOS (`open`), so it lands in the
 /// user's default browser or mail app. Returns whether it was handed off.
 fn open_outside(url: &tauri::Url) -> bool {
@@ -102,7 +127,20 @@ fn external(url: &tauri::Url) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{external, APP_BACKGROUND};
+    use super::{external, setting_on, APP_BACKGROUND, REDUCE_TRANSPARENCY_SCRIPT};
+
+    #[test]
+    fn reduce_transparency_reaches_the_chat_styles() {
+        for on in ["1\n", "true", "YES"] {
+            assert!(setting_on(on), "{on}");
+        }
+        for off in ["0\n", "", "garbage"] {
+            assert!(!setting_on(off), "{off}");
+        }
+        let html = include_str!("../../src/server/public/new-agent.html");
+        assert!(REDUCE_TRANSPARENCY_SCRIPT.contains("data-reduce-transparency"));
+        assert!(html.contains("html[data-reduce-transparency] #sketcher { background: #18211C; backdrop-filter: none;"));
+    }
 
     #[test]
     fn window_paints_the_one_shared_background() {
