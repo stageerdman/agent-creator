@@ -22,4 +22,5 @@ These are people on a Mac who turn a folder of their own material (notes, docs, 
 - Nobody needs to move fireflies with the keyboard alone. This is a risk for accessibility; a "Move to…" control may be needed.
 - Three words (Good at / Medium / Not trained for) say enough about an agent without numbers. To check: ask users what their agent is good at after seeing the Profile.
 - A quiet "Used · …" line is enough to trust an answer. To check: see whether anyone asks where an answer came from.
+- Settings is visited rarely, with intent: to tune the Sketcher's Instructions. They leave a second after typing and expect the edit kept (Reports/settings-behaviours.md). An invisible top-right button that glows as the pointer nears is findable. To check: see whether first users find Settings without being told.
 - "Removed from Agent, not from your Mac" is enough to stop people worrying that files get deleted from disk.
