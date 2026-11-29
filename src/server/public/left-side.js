@@ -165,7 +165,7 @@ export const landingPoint = r => r && r.width > 0 && r.height > 0 ? { x: r.left 
 export const flightEase = t => { const u = clamp(t, 0, 1); return u < .5 ? 4 * u * u * u : 1 - (2 - 2 * u) ** 3 / 2; };
 /* Where the dot is at `elapsed` ms: on the arc from the box to the bubble's centre as it is now (`to` is
    measured every frame, so a scroll or a line added mid-flight never leaves the dot off its path). */
-export const flightAt = (from, to, elapsed, plan) => sendArcAt(from, to, flightEase(elapsed / plan.dur), plan.bow);
+export const sendAt = (from, to, elapsed, plan) => sendArcAt(from, to, flightEase(elapsed / plan.dur), plan.bow);
 export const POP_MS = 180;      // the dot's flash as it lands, while the bubble grows out of it
 /* The landing counts as seen only inside the log's visible rect. */
 export const inside = (p, R) => !!p && !!R && p.x >= R.left && p.x <= R.right && p.y >= R.top && p.y <= R.bottom;
@@ -362,11 +362,18 @@ export function mountLeftSide({ doc = document, reduced = false, store = localSt
   let flight = null;
   function land(bloom = true) {
     if (!flight) return;
-    const f = flight; flight = null; win.clearTimeout(f.timer); f.dot.remove();
+    const f = flight; flight = null; win.clearTimeout(f.timer); stopFrames(f);
     f.mine.classList.remove('landing'); if (f.reply) f.reply.classList.remove('landing');
-    if (bloom) f.mine.classList.add('bloom');
+    if (bloom) {
+      // Snap onto the bubble as it is now, flash, and let the bubble grow out of that spot.
+      const p = landingPoint(f.mine.getBoundingClientRect());
+      if (p) f.dot.style.transform = `translate(${p.x}px, ${p.y}px)`;
+      f.dot.classList.add('pop'); win.setTimeout(() => f.dot.remove(), POP_MS);
+      f.mine.classList.remove('bloom'); void f.mine.offsetWidth; f.mine.classList.add('bloom');
+    } else f.dot.remove();
   }
-  function drop() { if (!flight) return; win.clearTimeout(flight.timer); flight.dot.remove(); flight = null; }   // an error: nothing lands
+  const stopFrames = f => { if (f.raf != null && win.cancelAnimationFrame) win.cancelAnimationFrame(f.raf); f.raf = null; };
+  function drop() { if (!flight) return; win.clearTimeout(flight.timer); stopFrames(flight); flight.dot.remove(); flight = null; }   // an error: nothing lands
   function fly(mine, reply) {
     land(false);   // only ever one dot
     // Measured after the bubble is in the log (and the log scrolled to it): the dot flies into the message.
@@ -379,12 +386,19 @@ export function mountLeftSide({ doc = document, reduced = false, store = localSt
     mine.classList.add('landing'); if (reply) reply.classList.add('landing');   // a waiting line has no reply yet
     dot.style.transform = `translate(${from.x}px, ${from.y}px)`;
     doc.body.append(dot);
-    if (dot.animate) {
-      const path = Array.from({ length: 13 }, (_, i) => { const p = sendArcAt(from, to, i / 12, plan.bow); return { transform: `translate(${p.x}px, ${p.y}px)` }; });
-      dot.animate(path, { duration: plan.dur, easing: 'cubic-bezier(.3,0,.2,1)', fill: 'forwards' });
-      dot.animate([{ scale: 1 }, { scale: 1.25, offset: Math.min(1, RISE_MS / plan.dur) }, { scale: 1.25 }], { duration: plan.dur, fill: 'forwards' });
-    }
-    flight = { dot, mine, reply, timer: win.setTimeout(() => land(true), plan.landAt) };
+    const f = flight = { dot, mine, reply, raf: null, timer: win.setTimeout(() => land(true), plan.landAt) };   // the timer: a hidden tab still lands
+    if (!win.requestAnimationFrame) return;
+    // Each frame aims at the bubble where it is now, so a scroll or a new line mid-flight never leaves the dot off its path.
+    const t0 = win.performance ? win.performance.now() : Date.now();
+    const step = now => {
+      if (flight !== f) return;
+      const elapsed = now - t0, aim = landingPoint(mine.getBoundingClientRect()) || to;
+      if (elapsed >= plan.dur) { land(true); return; }
+      const p = sendAt(from, aim, elapsed, plan);
+      dot.style.transform = `translate(${p.x}px, ${p.y}px)`;
+      f.raf = win.requestAnimationFrame(step);
+    };
+    f.raf = win.requestAnimationFrame(step);
   }
   // Sketcher's answering flash: one per real event; a burst merges into one longer glow.
   function answer(reply) {

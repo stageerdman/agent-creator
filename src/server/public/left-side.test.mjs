@@ -6,6 +6,7 @@ import {
   isReady, parseEvents, markSize, SIT_MS, HINT_AFTER, markGrow, dotsOf, kept,
   menuSectionOf, glowLevel, sortLeave, streamChat, GLOW_MS, TOOK_MS, SORT_GAP, STILL_BLINK,
   flightPlan, sendArcAt, answerHold, BLOOM_MS, ANSWER_MS, RISE_MS, SEND_BOW, MIN_FLIGHT, landingPoint, inside,
+  flightEase, sendAt, POP_MS,
 } from './left-side.js';
 import { readFileSync } from 'node:fs';
 const HTML = readFileSync(new URL('./new-agent.html', import.meta.url), 'utf8');
@@ -64,7 +65,15 @@ test('CF4. the glow belongs to the box itself: rest, lit on focus (180 ms), two 
 test('CF5. one send path, one flying dot (removed on landing), the held lines shown in the landing frame', () => {
   assert.equal(SRC.match(/form\.addEventListener\('submit'/g).length, 1);
   assert.equal(SRC.match(/'send-fly'/g).length, 1);
-  assert.match(SRC, /function land\(bloom = true\) \{[^}]*f\.dot\.remove\(\);[^}]*classList\.remove\('landing'\)/);
+  const landFn = SRC.slice(SRC.indexOf('function land(bloom = true) {'), SRC.indexOf('const stopFrames'));
+  assert.match(landFn, /classList\.remove\('landing'\)/);
+  assert.match(landFn, /f\.dot\.classList\.add\('pop'\); win\.setTimeout\(\(\) => f\.dot\.remove\(\), POP_MS\)/);   // a landing pops, then is gone
+  assert.match(landFn, /else f\.dot\.remove\(\)/);   // a flight cut short just goes
+  assert.match(rule('.send-fly.pop'), /send-pop 180ms ease-out forwards/);
+  assert.equal(POP_MS, 180);
+  assert.match(rule('#sketcher-log > .you.bloom'), /you-grow 220ms/);   // the bubble grows out of the dot
+  assert.match(HTML, /@keyframes you-grow \{ from \{ clip-path: circle\(3px at 50% 50%\); \}/);
+  assert.match(rule('#sketcher.still #sketcher-log > .you.bloom'), /animation: none/);
   assert.match(SRC, /land\(false\);\s+\/\/ only ever one dot/);
   assert.match(rule('.send-fly'), /pointer-events: none/);
   assert.match(rule('.send-fly'), /position: fixed/);
@@ -96,6 +105,23 @@ test('CF7. the send dot lands in the new message (its centre), not in the field 
   // Under Reduce Motion or a short hop, nothing flies (the line just appears).
   assert.equal(flightPlan({ from, to, reduced: true }), null);
   assert.equal(flightPlan({ from: { x: 300, y: 530 }, to }), null);
+});
+
+test('CF9. the flight eases in and out and follows the bubble live: it ends wherever the bubble is now', () => {
+  assert.equal(flightEase(0), 0); assert.equal(flightEase(1), 1); assert.equal(flightEase(.5), .5);
+  assert.equal(flightEase(-1), 0); assert.equal(flightEase(2), 1);
+  for (let i = 1; i <= 20; i++) assert.ok(flightEase(i / 20) >= flightEase((i - 1) / 20), 'never goes back');
+  const from = { x: 408, y: 640 }, to = { x: 300, y: 518 }, plan = flightPlan({ from, to });
+  assert.deepEqual(sendAt(from, to, 0, plan), from);
+  const moved = { x: 300, y: 470 };   // the log scrolled mid-flight
+  assert.deepEqual(sendAt(from, moved, plan.dur, plan), moved);
+  // In the page: a frame loop that measures the bubble every frame; the timer still lands a hidden tab.
+  const fly = SRC.slice(SRC.indexOf('function fly('), SRC.indexOf('function answer('));
+  assert.match(fly, /requestAnimationFrame\(step\)/);
+  assert.match(fly, /aim = landingPoint\(mine\.getBoundingClientRect\(\)\)/);
+  assert.match(fly, /sendAt\(from, aim, elapsed, plan\)/);
+  assert.match(fly, /setTimeout\(\(\) => land\(true\), plan\.landAt\)/);
+  assert.doesNotMatch(fly, /dot\.animate/);
 });
 
 test('CF8. no black box: the log has no fill; only each message carries its own dark glass', () => {

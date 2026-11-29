@@ -34,29 +34,34 @@ async function run(kind, reduced) {
   // 3. send: record the dot every frame, then compare where it ended with the new bubble's centre
   await page.fill('#sketcher-box', '{"name":"Probe"}');
   await page.evaluate(() => {
-    window.__path = []; window.__bubble = null;
-    new MutationObserver(() => { const d = document.querySelector('.send-fly'); if (!d || window.__last) return;
-      const a = d.getAnimations().find(a => a.effect.getKeyframes().some(k => k.transform));
-      if (a) { const k = a.effect.getKeyframes().pop().transform.match(/-?[\d.]+/g).map(Number); window.__last = { x: k[0], y: k[1] }; } }).observe(document.body, { childList: true });
+    // Each frame: the dot's centre and the new bubble's centre at that same frame (the bubble may move mid-flight).
+    window.__path = []; window.__popped = false; window.__grew = false;
     const tick = () => { const d = document.querySelector('.send-fly');
-      if (d) { const r = d.getBoundingClientRect(); window.__path.push({ x: r.left + r.width / 2, y: r.top + r.height / 2 }); }
       const you = [...document.querySelectorAll('#sketcher-log > .you')].pop();
-      if (you && !window.__bubble) { const r = you.getBoundingClientRect(); if (r.width) window.__bubble = { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }
+      if (you && you.classList.contains('bloom')) window.__grew = true;
+      if (d) { if (d.classList.contains('pop')) window.__popped = true;
+        // the dot's own centre: its transform, untouched by the pop's scale
+        const m = new DOMMatrixReadOnly(getComputedStyle(d).transform), r = you && you.getBoundingClientRect();
+        window.__path.push({ x: m.e, y: m.f, pop: d.classList.contains('pop'), bubble: r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null }); }
       if (performance.now() < window.__t0 + 1500) requestAnimationFrame(tick); };
     window.__t0 = performance.now(); requestAnimationFrame(tick);
   });
   await page.keyboard.press('Enter');
   await wait(120); await page.screenshot({ path: path.join(out, `${tag.replace(' ', '-')}-in-flight.png`) });
   await wait(1600);
-  const f = await page.evaluate(() => ({ path: window.__path, bubble: window.__bubble, last: window.__last, left: document.querySelectorAll('.send-fly').length,
+  const f = await page.evaluate(() => ({ path: window.__path, popped: window.__popped, grew: window.__grew, left: document.querySelectorAll('.send-fly').length,
     sky: (() => { const s = document.querySelector('#sky') || document.querySelector('#mark'); if (!s) return null; const r = s.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })() }));
   ok(f.left === 0, `3. ${tag}: the dot is gone after it lands`, `left=${f.left}`);
   if (reduced) ok(f.path.length === 0, `3. ${tag}: under Reduce Motion nothing flies`, `frames=${f.path.length}`);
   else {
-    // the dot's last keyframe is where it lands (frame sampling stalls during screenshots); it is a 6px dot at -3px
-    const end = f.last, d = end && f.bubble ? Math.hypot(end.x - f.bubble.x, end.y - f.bubble.y) : 999;
-    ok(f.path.length > 0 && d < 24, `3. ${tag}: the dot ends in the new message's centre`, JSON.stringify({ frames: f.path.length, end, bubble: f.bubble, d: Math.round(d) }));
+    // the last frame the dot was seen: where it is vs where the bubble is in that same frame
+    const lastF = f.path[f.path.length - 1], end = lastF && { x: lastF.x, y: lastF.y }, bubble = lastF && lastF.bubble;
+    const d = end && bubble ? Math.hypot(end.x - bubble.x, end.y - bubble.y) : 999;
+    ok(f.path.length > 0 && d < 24, `3. ${tag}: the dot ends in the new message's centre`, JSON.stringify({ frames: f.path.length, end, bubble, d: Math.round(d) }));
     ok(end && end.x < 460, `3. ${tag}: it never heads for the field`, JSON.stringify({ end, field: f.sky }));
+    ok(f.popped && f.grew, `3. ${tag}: it pops on landing and the bubble grows out of it`, JSON.stringify({ popped: f.popped, grew: f.grew }));
+    const flying = f.path.filter(p => !p.pop), steps = flying.slice(1).map((p, i) => Math.hypot(p.x - flying[i].x, p.y - flying[i].y));
+    ok(steps.length === 0 || Math.max(...steps) < 120, `3. ${tag}: one smooth motion, no jumps`, `max step ${Math.round(Math.max(0, ...steps))}px over ${flying.length} frames`);
   }
 
   // 2. Create (the card's button in the log): no glow on the form or the button
