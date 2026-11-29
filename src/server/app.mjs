@@ -14,6 +14,7 @@ import { knowledgeRoutes } from "./routes/knowledge.mjs";
 import { materialRoutes } from "./routes/material.mjs";
 import { mockRoutes } from "./routes/mock.mjs";
 import { personaRoutes } from "./routes/persona.mjs";
+import { sketcherRoutes } from "./routes/sketcher.mjs";
 import { createAgents, createAgentStore } from "../creator/index.mjs";
 import { summary } from "../creator/agents.mjs";
 import { homeAgents } from "./mock/demoAgents.mjs";
@@ -54,6 +55,7 @@ export function createApp(engine, { store = createAgentStore(), embedder } = {})
     ...personaRoutes(agents),
     ...capabilityRoutes(agents),
     ...qualityRoutes(agents),
+    ...sketcherRoutes(agents),
   };
 
   return createServer(async (req, res) => {

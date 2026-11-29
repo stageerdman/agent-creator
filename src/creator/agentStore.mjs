@@ -2,7 +2,8 @@
 // material). One folder per agent, `<home>/agents/<id>/agent.json`, so P3
 // can later keep the agent's materials next to it.
 //
-// Record: { id, draft, sessionId, handEdited, handLines?, files?, skills?, chat?, talk?, createdAt, updatedAt }.
+// Record: { id, draft, sessionId, promptId?, handEdited, handLines?, files?, skills?, chat?, talk?, createdAt, updatedAt }.
+// `promptId` is the Sketcher prompt its session began under (sketcher/sketcherSettings.mjs).
 // `chat` is what the Sketcher panel shows again on a reload: [{ who, text }].
 // `talk` is the user's talk with the kept agent: [{ who, text, used? }].
 // `files` is the DNA file list (see files.mjs): paths, sizes, feeds and
@@ -60,6 +61,9 @@ export function createAgentStore({ home = defaultHome(), now = () => new Date() 
   }
 
   return {
+    // Where the app keeps its own files; its settings live next to the agents.
+    home,
+
     async createAgent() {
       const stamp = now().toISOString();
       const id = randomBytes(6).toString("hex");
@@ -71,8 +75,8 @@ export function createAgentStore({ home = defaultHome(), now = () => new Date() 
     // The autosave. `draft.status` is whatever the caller computed:
     // applyPatch already turns a changed kept agent back into a draft.
     // Fields left out stay as they are.
-    saveDraft: (id, { draft, sessionId, handEdited, handLines, files, skills, chat, talk }) =>
-      update(id, definedOnly({ draft, sessionId, handEdited, handLines, files, skills, chat, talk })),
+    saveDraft: (id, { draft, sessionId, promptId, handEdited, handLines, files, skills, chat, talk }) =>
+      update(id, definedOnly({ draft, sessionId, promptId, handEdited, handLines, files, skills, chat, talk })),
 
     // A text the agent keeps next to its record; "" when never written.
     async readText(id, rel) {
@@ -124,7 +128,8 @@ export function createAgentStore({ home = defaultHome(), now = () => new Date() 
 }
 
 // Temp file + rename: a crash mid-write never leaves half a file.
-async function writeAtomic(file, text) {
+// Shared with the Sketcher's settings (sketcher/sketcherSettings.mjs).
+export async function writeAtomic(file, text) {
   await mkdir(dirname(file), { recursive: true });
   const temp = `${file}.${randomBytes(4).toString("hex")}.tmp`;
   await writeFile(temp, text);
