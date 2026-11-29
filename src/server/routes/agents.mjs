@@ -63,6 +63,14 @@ export function agentRoutes(agents) {
     "PUT /api/agents/:id/draft": async (req, res, { params }) =>
       sendJson(res, 200, await agents.edit(params.id, await readJson(req))),
 
+    // Leaving agent design (back to Home). Body: the fields not autosaved yet,
+    // e.g. { name } typed a moment ago, or nothing. A plain POST, so
+    // navigator.sendBeacon works on pagehide too. → the agent's Home row
+    // { id, isDraft, draft: { name, status, description }, … }, or null when
+    // it was never started (Home doesn't show it).
+    "POST /api/agents/:id/leave": async (req, res, { params }) =>
+      sendJson(res, 200, await agents.leave(params.id, await readJson(req))),
+
     // The Keep button.
     "POST /api/agents/:id/save": async (_req, res, { params }) => sendJson(res, 200, await agents.keep(params.id)),
   };

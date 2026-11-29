@@ -48,8 +48,11 @@ export function buildCreatorPrompt() {
 // The user message for one turn: the live context first, then what they said.
 export const USER_SAYS = "The user says:\n";
 // `capabilities`: { map | null, stale } (capability/capabilityBuilder.mjs).
-export function buildTurnMessage({ message, draft, handEdited = [], handLines = {}, files = [], capabilities }) {
+// `earlier`: the saved chat [{ who, text }], given only when the CLI session
+// can't be resumed, so a fresh session still picks up the same conversation.
+export function buildTurnMessage({ message, draft, handEdited = [], handLines = {}, files = [], capabilities, earlier = [] }) {
   const context = [
+    earlierChat(earlier),
     keepPointerRule(draft.status),
     currentDraft(draft, handEdited),
     userLines(handLines),
@@ -57,6 +60,12 @@ export function buildTurnMessage({ message, draft, handEdited = [], handLines = 
     capabilityContext(capabilities),
   ].filter(Boolean).join("\n\n");
   return `<turn_context>\n${context}\n</turn_context>\n\n${USER_SAYS}${message}`;
+}
+
+function earlierChat(chat) {
+  if (!chat.length) return "";
+  const lines = chat.map(({ who, text }) => `${who === "you" ? "User" : "You"}: ${text}`);
+  return `Your chat with the user so far (go on from it as one conversation):\n<earlier_chat>\n${lines.join("\n")}\n</earlier_chat>`;
 }
 
 // "If that's them, press Create." at most once per agent, never after Create (R10).

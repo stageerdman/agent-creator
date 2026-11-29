@@ -50,6 +50,10 @@ export function trackHandLines(handLines = {}, before, after, source) {
 
 const linesOf = (text = "") => text.split("\n").map((line) => line.trim()).filter(Boolean);
 
+// A draft is anything not kept yet: the app opens it in agent design, never
+// on the agent's own page.
+export const isDraft = (draft) => draft.status === "draft";
+
 export function markKept(draft) {
   return { ...draft, status: "saved" };
 }

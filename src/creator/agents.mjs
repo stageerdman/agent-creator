@@ -1,7 +1,7 @@
 // The creator's use cases: what the server routes (and later a desktop
 // shell) call. Store and engine are passed in; no HTTP here.
 
-import { applyPatch, isEmpty, trackHandEdits, trackHandLines } from "./draft.mjs";
+import { applyPatch, isDraft, isEmpty, trackHandEdits, trackHandLines } from "./draft.mjs";
 import { dnaOf } from "./files.mjs";
 import { sortFiles } from "./intake/rules.mjs";
 import { askedPaths, scanAsked } from "./intake/scanAsked.mjs";
@@ -34,15 +34,16 @@ export function shortDescription({ persona = "", instructions = "" } = {}) {
 // The home sorts and ages rows by createdAt. Records written before the store
 // kept it fall back to updatedAt: never undefined, never "now".
 // `dna` is what the row's Fireflies DNA logo draws (files.mjs dnaOf).
+// `isDraft` tells the app to open it in agent design (draft.mjs isDraft).
 export function summary({ id, draft, files, createdAt, updatedAt }) {
   const born = createdAt || updatedAt;
   return {
-    id, draft: { name: draft.name, status: draft.status, description: shortDescription(draft) },
+    id, isDraft: isDraft(draft), draft: { name: draft.name, status: draft.status, description: shortDescription(draft) },
     createdAt: born, updatedAt, dna: dnaOf(files, born),
   };
 }
 const view = ({ id, draft, sessionId, files = [], chat = [], talk = [], createdAt, updatedAt }) =>
-  ({ id, draft, sessionId, files, chat, talk, dna: dnaOf(files, createdAt || updatedAt) });
+  ({ id, isDraft: isDraft(draft), draft, sessionId, files, chat, talk, dna: dnaOf(files, createdAt || updatedAt) });
 
 // The chat as the panel shows it again after a reload; the oldest lines go first.
 export const CHAT_KEEP = 200;
@@ -82,7 +83,7 @@ export function createAgents({
     const before = await store.loadAgent(id);
     const capabilities = await capability.getCapabilities(id);
     const turn = await creatorTurn(
-      { message, draft: before.draft, handEdited: before.handEdited, handLines: before.handLines, files: before.files, capabilities, sessionId: before.sessionId },
+      { message, draft: before.draft, handEdited: before.handEdited, handLines: before.handLines, files: before.files, capabilities, sessionId: before.sessionId, chat: before.chat },
       { engine, onSay, signal, traceId },
     );
     const paths = askedPaths(turn.patch?.paths, home);
@@ -100,6 +101,16 @@ export function createAgents({
     const ready = turn.ready === true && draft.status !== "saved" && !isEmpty(draft);
     const intake = paths.length || sorted.rules.length ? { added: scanned.added.length, skipped: scanned.skipped, rules: sorted.rules } : null;
     return { say: turn.say, draft, changed, files, filesChanged: sorted.changed, intake, sessionId: turn.sessionId, ready };
+  };
+
+  // A hand edit: autosaved, and its fields are "yours" until the creator changes them.
+  const edit = async (id, fields) => {
+    const record = await store.loadAgent(id);
+    const { draft, changed } = applyPatch(record.draft, fields);
+    if (changed.length === 0) return draft;
+    const handEdited = trackHandEdits(record.handEdited, changed, "hand");
+    const handLines = trackHandLines(record.handLines, record.draft, draft, "hand");
+    return (await store.saveDraft(id, { draft, handEdited, handLines })).draft;
   };
 
   return {
@@ -121,9 +132,9 @@ export function createAgents({
       return { id: (unused ?? (await store.createAgent())).id };
     },
 
-    // Empty agents are left out of the switcher (R8); one made only of
-    // dropped files is in it, so its files are never out of reach.
-    list: async () => (await store.listAgents()).filter((r) => !isEmpty(r.draft) || r.files?.length).map(summary),
+    // Untouched agents are left out of the switcher (R8); any agent the user
+    // started (words, dropped files or just a chat) is in it, never out of reach.
+    list: async () => (await store.listAgents()).filter((r) => !isUnused(r)).map(summary),
 
     get: async (id) => view(await store.loadAgent(id)),
 
@@ -139,14 +150,15 @@ export function createAgents({
       return { stopped };
     },
 
-    // A hand edit: autosaved, and its fields are "yours" until the creator changes them.
-    async edit(id, fields) {
+    edit,
+
+    // Leaving agent design: saves any words not autosaved yet (a hand edit,
+    // so a kept agent changed on the way out is a draft again) and returns
+    // the agent as its Home row shows it, or null when it was never started.
+    async leave(id, fields = {}) {
+      await edit(id, fields);
       const record = await store.loadAgent(id);
-      const { draft, changed } = applyPatch(record.draft, fields);
-      if (changed.length === 0) return draft;
-      const handEdited = trackHandEdits(record.handEdited, changed, "hand");
-      const handLines = trackHandLines(record.handLines, record.draft, draft, "hand");
-      return (await store.saveDraft(id, { draft, handEdited, handLines })).draft;
+      return isUnused(record) ? null : summary(record);
     },
 
     keep: async (id) => (await store.markSaved(id)).draft,
