@@ -133,6 +133,7 @@ export function createAgents({
     // a saved version) and what it can do.
     getSketcherInstructions: sketcher.getInstructions,
     saveSketcherInstructions: sketcher.saveInstructions,
+    resetSketcherInstructions: sketcher.resetInstructions,
     sketcherTools: () => SKETCHER_TOOLS,
     // Call after any change that may bring new Knowledge copies (chat, a
     // drop, putSource). → [{ type: "embedded" | "embed-failed", file, reason? }].

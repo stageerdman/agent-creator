@@ -71,6 +71,15 @@ test("use after save: the next turn runs on the new Instructions, in a fresh ses
   assert.match(turn.message, /<earlier_chat>/, "the chat goes on in the fresh session");
 });
 
+test("use the original: DELETE forgets the saved text; saving the built-in text counts as the built-in", async () => {
+  await call("PUT", "/api/sketcher/instructions", { text: "You are the Sketcher. Mine." });
+  const reset = await call("DELETE", "/api/sketcher/instructions");
+  assert.deepEqual(reset, { status: 200, body: { text: DEFAULT_INSTRUCTIONS, isDefault: true } });
+  assert.deepEqual((await call("GET", "/api/sketcher/instructions")).body, reset.body);
+  assert.equal((await call("DELETE", "/api/sketcher/instructions")).status, 200, "nothing saved: still fine");
+  assert.equal((await call("PUT", "/api/sketcher/instructions", { text: DEFAULT_INSTRUCTIONS })).body.isDefault, true);
+});
+
 test("an agent chatted before prompts had ids resumes while the Instructions are the built-in ones", async () => {
   await rm(join(home, "sketcher"), { recursive: true });
   const { id } = await store.createAgent();

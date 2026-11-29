@@ -14,6 +14,10 @@ export function sketcherRoutes(agents) {
     "PUT /api/sketcher/instructions": async (req, res) =>
       sendJson(res, 200, await agents.saveSketcherInstructions((await readJson(req)).text)),
 
+    // "Use the original": → { text: the built-in, isDefault: true }
+    "DELETE /api/sketcher/instructions": async (_req, res) =>
+      sendJson(res, 200, await agents.resetSketcherInstructions()),
+
     // → [{ key, name, description }]
     "GET /api/sketcher/tools": async (_req, res) => sendJson(res, 200, agents.sketcherTools()),
   };

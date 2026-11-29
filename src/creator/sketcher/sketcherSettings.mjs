@@ -7,7 +7,7 @@
 // fresh session instead (agents.mjs), and new Instructions apply at once.
 
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { buildCreatorPrompt, DEFAULT_INSTRUCTIONS } from "../creatorPrompt.mjs";
 import { writeAtomic } from "../agentStore.mjs";
@@ -33,10 +33,17 @@ export function createSketcherSettings({ home }) {
     }
   }
 
-  // → { text, isDefault }
+  // → { text, isDefault }. Saved text equal to the built-in counts as the built-in.
   async function getInstructions() {
     const saved = await readSaved();
-    return saved === null ? { text: DEFAULT_INSTRUCTIONS, isDefault: true } : { text: saved, isDefault: false };
+    return saved === null ? { text: DEFAULT_INSTRUCTIONS, isDefault: true } : { text: saved, isDefault: saved === DEFAULT_INSTRUCTIONS.trim() };
+  }
+
+  // "Use the original": forget the saved text. → { text: built-in, isDefault: true }
+  async function resetInstructions() {
+    await rm(file, { force: true });
+    log.info("resetInstructions", "back to the built-in");
+    return getInstructions();
   }
 
   async function saveInstructions(text) {
@@ -52,5 +59,5 @@ export function createSketcherSettings({ home }) {
     return { text, id: promptIdOf(text) };
   }
 
-  return { getInstructions, saveInstructions, systemPrompt };
+  return { getInstructions, saveInstructions, resetInstructions, systemPrompt };
 }
