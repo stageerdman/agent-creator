@@ -93,12 +93,23 @@ test("every screen uses the one shared background token, and nothing else sets i
 // The one glass in the app is the floating Sketcher chat: low fill, strong blur.
 test("only the Sketcher chat uses backdrop-filter, and it is clearly see-through", async () => {
   const pages = await Promise.all(SCREENS.map(async (p) => (await fetch(`${base}${p}`)).text()));
-  const blurs = pages.join("\n").split("\n").filter(l => /backdrop-filter:/.test(l) && !/^\s*@supports/.test(l));
+  const blurs = pages.join("\n").split("\n").filter(l => /backdrop-filter: (?!none)/.test(l) && !/^\s*@supports/.test(l));
   assert.ok(blurs.length > 0 && blurs.every(l => /^\s*#sketcher \{/.test(l)), "backdrop-filter only on #sketcher");
   const m = pages[2].match(/#sketcher \{ background: rgba\(12,14,10,\.(\d+)\); backdrop-filter: blur\((\d+)px\)/);
   assert.ok(m, "the chat's glass rule");
   assert.ok(Number(`.${m[1]}`) <= 0.2, `chat fill ${m[1]} is low`);
   assert.ok(Number(m[2]) >= 24, `blur ${m[2]}px is strong enough to soften a lit dot`);
+  assert.match(pages[2], /backdrop-filter: blur\(\d+px\)[^;]*brightness\(/, "the glass lifts what is behind it, so it reads over a near-black page");
+  assert.match(pages[2], /background-image: linear-gradient\(180deg, rgba\(232,239,224,/, "a pale frost: the pane is lighter than the page");
+});
+
+// Reduce Transparency (Chromium's media query, Increase Contrast, or the Mac shell's mark): a solid panel.
+test("with less transparency the Sketcher chat is a solid surface", async () => {
+  const html = await (await fetch(`${base}/new`)).text();
+  const solid = "#sketcher { background: #18211C; backdrop-filter: none; -webkit-backdrop-filter: none; }";
+  assert.match(html, /@media \(prefers-reduced-transparency: reduce\), \(prefers-contrast: more\) \{\s*#sketcher \{ background: #18211C; backdrop-filter: none;/);
+  assert.ok(html.includes(`html[data-reduce-transparency] ${solid}`), "the Mac shell's mark makes it solid");
+  assert.ok(html.indexOf(`html[data-reduce-transparency] ${solid}`) > html.indexOf("@supports ((backdrop-filter"), "solid comes after the glass, so it wins");
 });
 
 test("GET serves the screens' scripts", async () => {
