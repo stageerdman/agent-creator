@@ -23,6 +23,11 @@
   user can see or read. Test hooks like `litOrder()`/`getDots()` alone
   passed 120 checks while the user saw every dot light at once. (Fireflies
   DNA, 2026-11-26)
+- Never capture the user's real screen (user rule, 2026-11-29): no
+  `screencapture`, no recording of the installed app's window, never ask for
+  macOS Screen Recording. Screenshots and video inside an offscreen headless
+  browser (Playwright Chrome/WebKit against the app's served page) are fine,
+  plus DOM/computed-style checks, logs and code reading.
 - Glass is for what floats, never for the ground. Only a window that
   floats over the scene (the Sketcher chat) is see-through; the page and
   field stay solid, even in the Mac app. Text on glass keeps AA contrast

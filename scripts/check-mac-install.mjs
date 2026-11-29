@@ -1,8 +1,9 @@
 // Checks the installed Agent Creator.app end to end: Spotlight knows it, the
 // bundle carries no Chrome, it opens as its own native window, its server
 // answers with the page and the demo data, and no Chrome runs under it.
-// Optionally saves a screenshot of the window (needs screen-recording access).
-// Usage: node scripts/check-mac-install.mjs [screenshot.png]
+// It never captures the real screen (user rule): judge looks in a headless
+// browser against the served page instead (checks/*.cjs).
+// Usage: node scripts/check-mac-install.mjs
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -92,9 +93,6 @@ async function main() {
   const children = descendants(processTable(), shell.pid);
   const chromeKids = children.filter((p) => CHROME.test(p.command));
   check("no Chrome in the launch path", chromeKids.length === 0, children.map((p) => p.command.slice(0, 80)).join(" | "));
-
-  const shot = process.argv[2];
-  if (shot && windows.length) screenshot(windows[0].id, shot);
 }
 
 function bundleMegabytes(app) {
@@ -119,16 +117,6 @@ function onScreenWindows(pid) {
     JSON.stringify(all.filter((w) => w.kCGWindowOwnerPID === ${pid} && w.kCGWindowLayer === 0)
       .map((w) => ({ id: w.kCGWindowNumber, bounds: w.kCGWindowBounds })));`;
   return JSON.parse(run("osascript", ["-l", "JavaScript", "-e", jxa]));
-}
-
-// The screenshot is a look-see extra, so a missing screen-recording grant is reported, not failed.
-function screenshot(windowId, file) {
-  try {
-    run("screencapture", ["-x", "-o", `-l${windowId}`, file]);
-    console.log(`screenshot: ${file}`);
-  } catch (err) {
-    console.log(`screenshot skipped (window ${windowId}; screen-recording access needed): ${err.message.split("\n")[0]}`);
-  }
 }
 
 main().catch((err) => {

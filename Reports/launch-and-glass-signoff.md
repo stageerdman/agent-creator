@@ -1,8 +1,8 @@
 # LAUNCH-GLASS sign-off (Eraser), round 2
 
-**Overall verdict: NOT SIGNED. All three visual checks (glass, send firefly, launch flicker) are NOT VERIFIED in the real window. Not verified does not count as a pass.**
+**Overall verdict: NOT SIGNED. All four checks (glass, readability, send firefly, launch flicker) are NOT VERIFIED in the real window. Not verified does not count as a pass.**
 
-Nothing was seen to fail, but nothing was seen at all. The studio is not allowed to capture the screen. I asked the user to grant Screen Recording permission (2026-11-29), and they chose **"Skip, mark not verified"**. So this sign-off stays open until someone looks at the real window: the user, or me once the permission is granted.
+Nothing was seen to fail, but nothing was seen at all. The studio is not allowed to capture the screen. I asked the user to grant Screen Recording permission (2026-11-29), and they chose **"Skip, mark not verified"**. The user has since made it a firm rule: the real screen is never captured. So this sign-off stays open until it is redone with offscreen headless checks (see the end), or the user looks at the real window.
 
 ## What I checked
 - **Build:** main at `ef83a14` ("FLOATING-GLASS proof…"). It includes Rauno's `1d0d08d` (4px glass) and `3aeb7c1` (live-tracked send firefly). My branch is identical to main.
@@ -24,9 +24,11 @@ Nothing was seen to fail, but nothing was seen at all. The studio is not allowed
 ## Back to Rauno
 Nothing yet. None of the checks was seen to fail, so I have no defect to hand back. The blocker is permission, not code.
 
-## To finish this sign-off (one of these)
-1. **The user grants Screen Recording** (System Settings → Privacy & Security → Screen & System Audio Recording → the studio or terminal app, then relaunch it). I then re-run: `node scripts/check-mac-install.mjs Reports/launch-and-glass-shots/home.png`, take 3 cold-launch captures, look at the glass over a busy `/new`, and record a short screen video of a send.
-2. **Or the user looks at the real app and reports it**, check by check (1–4 above). For any "no", say what you did, what you expected, what happened and where on screen, and it goes to Rauno as written.
+## To finish this sign-off
+**User rule (2026-11-29): the real Mac screen is never captured and Screen Recording is never asked for.** `scripts/check-mac-install.mjs` no longer takes a window screenshot. The sign-off goes on this way instead:
+1. **Headless WebKit** (Playwright, offscreen, the same engine as the Mac window) against the page the installed app serves (port 3517) at the newest main: shots and a short video of a busy `/new` with the Sketcher glass, the text contrast on it, and a send with the firefly's path traced frame by frame to where the "you" bubble lands. Plus DOM/computed-style checks (`checks/glass-scene.cjs`, `checks/sketcher-chat-check.cjs`).
+2. **Launch flicker:** judged headlessly from the first painted frames of a cold page load (background color from the first frame on), plus the shell's window/background settings in the code, and 3 cold opens of the installed app (no crash, no error).
+3. **Or the user looks at the real app and reports it**, check by check (1–4 above). For any "no", say what you did, what you expected, what happened and where on screen, and it goes to Rauno as written.
 
 ## Side finding (not one of the 4 checks)
 `scripts/check-mac-install.mjs` reports **FAIL "bundle is small": 236.9 MB**, against its 20 MB limit (the Tauri bundle is 225.9 MiB). Either the app now packs something big (node and its packages?) or the limit is out of date. Someone in the build lane should decide which, Uncle Bob or whoever owns the Mac shell. It isn't part of this sign-off.
