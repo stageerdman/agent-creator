@@ -222,6 +222,26 @@ test('1.1–1.3. name and description in place: PUT draft?keep=1, title and face
   assert.equal(d2.querySelector('#name').getAttribute('role'), null, 'demo: plain text');
 });
 
+test('2.5/Phase 3. a used file links to its DNA row; a skill stays text; DNA rises in only the first time', async () => {
+  const fetch = async url => {
+    if (String(url).endsWith('/knowledge/sources')) return Response.json({ sources: [{ path: 'docs/k.pdf', name: 'k.pdf' }] });
+    return new Response('null', { status: 404 });
+  };
+  const doc = fakeDoc();
+  await mountAgentPage({ doc, a: clara([{ who: 'you', text: 'hi' }, { who: 'agent', text: 'Hello.', used: [{ kind: 'file', name: 'k.pdf' }, { kind: 'skill', name: 'Pricing' }] }]), store: {}, fetch });
+  const dna = doc.querySelector('#dna'), used = doc.querySelector('#talk-log').querySelectorAll('used')[0];
+  assert.equal(used.textContent, 'Used · k.pdf, Pricing');
+  const links = used.children.filter(c => c.tagName === 'a');
+  assert.equal(links.length, 1); assert.equal(links[0].textContent, 'k.pdf');
+  assert.ok(dna.hidden, 'Profile first');
+  await links[0].fire('click');
+  assert.ok(!dna.hidden, 'the link opens DNA');
+  assert.ok(dna.classList.contains('enter'), 'first open: the parts rise in');
+  assert.ok(dna.querySelectorAll('row-name').some(n => n.textContent === 'k.pdf' && n.classList.contains('lit')), 'its row lights');
+  await doc.querySelector('#tab-profile').fire('click'); await doc.querySelector('#tab-dna').fire('click');
+  assert.ok(!dna.classList.contains('enter'), 'never again');
+});
+
 test('W6. an agent with answers from before this shipped never gets a mark', async () => {
   const doc = fakeDoc(), store = {};
   await mountAgentPage({ doc, a: clara([{ who: 'you', text: 'hi' }, { who: 'agent', text: 'Hello.' }]), store, fetch: talkFetch(['More.']) });

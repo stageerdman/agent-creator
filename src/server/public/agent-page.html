@@ -110,6 +110,28 @@
   .md pre { overflow-x: auto; background: rgba(232,239,224,.08); border-radius: 8px; padding: 8px 10px; } .md pre code { background: none; padding: 0; }
   .md blockquote { margin-left: 0; margin-right: 0; padding-left: 10px; border-left: 2px solid rgba(232,239,224,.25); }
   .md a { color: var(--fly); text-underline-offset: 2px; }
+  /* DNA Phase 2: file rows, skills, part notes. Plain text buttons, no chrome. */
+  .file-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; min-height: 24px; }
+  .row-name { overflow-wrap: anywhere; transition: opacity 200ms ease; }
+  .row-name.out { opacity: .4; }
+  .row-name.linked { font-weight: 600; }
+  .row-verb, .add, .field-note .undo { font: 12px var(--font); color: var(--quiet); background: none; border: 0; padding: 2px 0; cursor: pointer; }
+  .row-verb:hover, .add:hover, .field-note .undo:hover { color: var(--text); }
+  .skill { font: 15px var(--font); color: var(--text); background: none; border: 0; padding: 2px 0; cursor: pointer; text-align: left; }
+  .row-note { font-size: 12px; color: var(--quiet); }
+  .row-note.err { color: #F2A08C; }
+  .part-note { margin: 2px 0 0; font-size: 12px; color: var(--quiet); }
+  .add-line { margin: 4px 0 0; }
+  .skill-body { margin: 6px 0 4px; }
+  .used a { color: var(--fly); text-underline-offset: 2px; }
+  /* Phase 3: the first time DNA opens, its parts rise in, one after the other. */
+  #dna.enter > .part { animation: rise 240ms cubic-bezier(.2,.8,.2,1) both; }
+  #dna.enter > .part:nth-child(2) { animation-delay: 60ms; }
+  #dna.enter > .part:nth-child(3) { animation-delay: 120ms; }
+  #dna.enter > .part:nth-child(4) { animation-delay: 180ms; }
+  #dna.enter > .part:nth-child(5) { animation-delay: 240ms; }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+  @media (prefers-reduced-motion: reduce) { #dna.enter > .part { animation: none; } .row-name { transition: none; } }
 </style>
 </head>
 <body>

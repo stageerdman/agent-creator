@@ -7,6 +7,7 @@ import { renderMarkdown } from './markdown.js';
 import { lightOnce } from './new-agent.js';
 import { mountQuality } from './quality-view.js';
 import { mountCapabilities } from './capability-view.js';
+import { mountDna } from './dna-view.js';
 
 const uniq = list => [...new Set(list.filter(Boolean))];
 const live = files => (files || []).filter(f => f && f.state !== 'removed');
@@ -100,35 +101,47 @@ export async function mountAgentPage({ doc = document, fetch = window.fetch.bind
   }
   const edit = $('#edit'); edit.href = editHref(id); edit.hidden = demo;
 
-  // The material, read once. In demo there is no server: the row's own files are all there is.
-  const [prompt, knowledge] = demo ? [null, []] : await Promise.all([
-    getJson(fetch, base + '/system-prompt', null),
-    getJson(fetch, base + '/sections/knowledge/files', { files: [] }).then(k => (k && k.files) || []),
-  ]);
-  const instructions = (prompt && prompt.text) || (a.draft && a.draft.instructions) || '';
-
   // Profile: the three words, from the real capability map (P12). Not awaited: a build can take a while.
   // 1.5: each line moves between rows, kept on this Mac (localStorage 'levels.<id>'); in demo nothing is kept.
   mountCapabilities({ doc, host: $('#profile'), fetch, base, name: nameOf(a), demo,
     levels: { store: demo ? {} : store, key: 'levels.' + id, name: () => nameOf(a), reduced } });
 
-  // DNA: instructions → made from → RAG files → quality. An empty part says so in plain words.
-  const ds = dnaSections({ instructions, dna: a.dna || [], knowledge });
-  const part = (title, body) => { const s = el('section', 'part'); s.append(el('h2', '', title), body); return s; };
-  const names = (list, none) => { if (!list.length) return el('p', 'none', none); const u = el('ul', 'names'); for (const n of list) u.append(el('li', '', n)); return u; };
-  const ins = ds.instructions ? el('div', 'instructions md') : el('p', 'none', 'No instructions yet');
-  if (ds.instructions) ins.append(renderMarkdown(doc, ds.instructions));
-  const quality = el('div', 'quality');
-  $('#dna').replaceChildren(
-    part('Instructions', ins),
-    part('Made from', names(ds.madeFrom, 'No files yet')),
-    part('RAG files', names(ds.rag, 'None in Knowledge')),
-    part('Quality', quality));
+  // DNA: instructions → (skills) → made from → RAG files → quality. An empty part says so in plain words.
+  let dnaApi = null, quality;
+  if (demo) {
+    // No server: the row's own files are all there is, as plain lists.
+    const ds = dnaSections({ instructions: (a.draft && a.draft.instructions) || '', dna: a.dna || [], knowledge: [] });
+    const part = (title, body) => { const s = el('section', 'part'); s.append(el('h2', '', title), body); return s; };
+    const names = (list, none) => { if (!list.length) return el('p', 'none', none); const u = el('ul', 'names'); for (const n of list) u.append(el('li', '', n)); return u; };
+    const ins = ds.instructions ? el('div', 'instructions md') : el('p', 'none', 'No instructions yet');
+    if (ds.instructions) ins.append(renderMarkdown(doc, ds.instructions));
+    quality = el('div', 'quality');
+    $('#dna').replaceChildren(
+      part('Instructions', ins),
+      part('Made from', names(ds.madeFrom, 'No files yet')),
+      part('RAG files', names(ds.rag, 'None in Knowledge')),
+      part('Quality', quality));
+  } else {
+    // Phase 2: every part adjustable in place (dna-view.js).
+    const prompt = await getJson(fetch, base + '/system-prompt', null);
+    const instructions = (prompt && prompt.text) || (a.draft && a.draft.instructions) || '';
+    dnaApi = await mountDna({ doc, host: $('#dna'), fetch, base, name: () => nameOf(a), instructions,
+      parts: (prompt && Array.isArray(prompt.parts) && prompt.parts) || [], dna: a.dna || [], reduced });
+    quality = dnaApi.quality;
+  }
   mountQuality({ doc, host: quality, fetch, base, name: nameOf(a), demo });   // not awaited: a build can take a while
 
   // The switch: Profile | DNA. Arrow keys move between the two, like any segmented control.
+  // Phase 3: the first time DNA opens, its parts rise in one after the other (CSS #dna.enter); never again.
   const tabs = [$('#tab-profile'), $('#tab-dna')], panes = [$('#profile'), $('#dna')];
-  const pick = i => tabs.forEach((t, k) => { const on = k === i; t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1; panes[k].hidden = !on; });
+  let picks = 0, entered = false;
+  const pick = i => {
+    tabs.forEach((t, k) => { const on = k === i; t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1; panes[k].hidden = !on; });
+    const dna = panes[1];
+    if (i === 1 && !entered && picks > 0) { entered = true; dna.classList.add('enter'); }
+    else dna.classList.remove('enter');
+    picks++;
+  };
   tabs.forEach((t, i) => {
     t.addEventListener('click', () => pick(i));
     t.addEventListener('keydown', e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); const j = 1 - i; pick(j); tabs[j].focus(); } });
@@ -150,7 +163,24 @@ export async function mountAgentPage({ doc = document, fetch = window.fetch.bind
   box.addEventListener('blur', () => form.classList.remove('breath'));
   // Under an answer: what it used, then Where from. A line kept before P8 has no sources: no claim either way.
   const footer = (d, used, sources) => {
-    const u = usedLine(used); if (u) d.append(el('p', 'used', u));
+    // 2.5: a file it used is a link to its row on the DNA tab; a skill stays plain text.
+    const u = usedLine(used);
+    if (u) {
+      const p = el('p', 'used'), seen = new Set(), items = (used || []).filter(x => x && x.name && !seen.has(x.name) && seen.add(x.name));
+      p.append('Used · ');
+      items.forEach((x, k) => {
+        if (k) p.append(', ');
+        if (x.kind !== 'file') { p.append(x.name); return; }
+        const link = el('a', '', x.name); link.href = '#';
+        link.addEventListener('click', e => {
+          e.preventDefault(); pick(1);
+          const row = dnaApi && dnaApi.rowFor(x.name);
+          if (row) { row.li.scrollIntoView({ block: 'center' }); row.light(); row.focus(); }
+        });
+        p.append(link);
+      });
+      d.append(p);
+    }
     if (!Array.isArray(sources)) return;
     const wf = whereFrom(sources, nameOf(a));
     if (!wf.passages.length) { d.append(el('p', 'used own', wf.label)); return; }

@@ -1,0 +1,95 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { partNote, madeFromFiles, mountDna } from './dna-view.js';
+
+test('2.3. partNote: files by basename, by hand, by chat, or no file known', () => {
+  const parts = [
+    { text: 'You answer in short sentences.', files: ['notes/a.md', 'b.md'] },
+    { text: 'Never guess a date.', by: 'hand' },
+    { text: 'Be kind to beginners.', by: 'sketcher' },
+  ];
+  assert.deepEqual(partNote('You answer in **short** sentences.', parts), { text: 'From a.md, b.md', files: ['notes/a.md', 'b.md'] });
+  assert.equal(partNote('Never guess a date.', parts).text, 'Written by you');
+  assert.equal(partNote('Be kind to beginners.', parts).text, 'Written in chat');
+  assert.equal(partNote('Something else entirely.', parts).text, 'No file known');
+  assert.equal(partNote('', parts).text, 'No file known');
+  assert.equal(partNote('Anything', undefined).text, 'No file known');
+});
+
+test('2.3. madeFromFiles drops Knowledge files and removed files', () => {
+  const dna = [{ id: 'a/x.md', name: 'x.md', sizeBytes: 10 }, { id: 'k.pdf', name: 'k.pdf' }, { id: 'gone.md', state: 'removed' }, null];
+  assert.deepEqual(madeFromFiles(dna, ['k.pdf']), [{ path: 'a/x.md', name: 'x.md', size: 10 }]);
+  assert.deepEqual(madeFromFiles([], []), []);
+});
+
+/* A small DOM, the same as agent-page.test.mjs uses. */
+function fakeDoc() {
+  class Node {
+    constructor(tag) { this.tagName = tag; this.children = []; this.parent = null; this.attrs = {}; this._text = ''; this.hidden = false; this.listeners = {}; this.value = '';
+      const cls = new Set(); this.classList = { add: (...c) => c.forEach(x => cls.add(x)), remove: (...c) => c.forEach(x => cls.delete(x)), contains: c => cls.has(c), toggle: (c, on) => (on ?? !cls.has(c)) ? cls.add(c) : cls.delete(c) }; this._cls = cls; }
+    get className() { return [...this._cls].join(' '); } set className(v) { this._cls.clear(); String(v).split(/\s+/).filter(Boolean).forEach(c => this._cls.add(c)); }
+    get textContent() { return this._text + this.children.map(c => c.textContent).join(''); } set textContent(v) { this.children.forEach(c => { c.parent = null; }); this.children = []; this._text = String(v); }
+    get firstElementChild() { return this.children[0] || null; }
+    get offsetWidth() { return 0; }
+    get isConnected() { return true; }
+    _take(list) { const out = []; for (const c of list) { if (c.tagName === '#frag') out.push(...c.children.splice(0)); else out.push(c); } out.forEach(c => { if (c.parent) c.remove(); c.parent = this; }); return out; }
+    append(...c) { this.children.push(...this._take(c.map(x => typeof x === 'string' ? Object.assign(new Node('#text'), { _text: x }) : x))); }
+    prepend(...c) { this.children.unshift(...this._take(c)); }
+    after(n) { const p = this.parent, i = p.children.indexOf(this); p._take([n]); p.children.splice(i + 1, 0, n); }
+    replaceChildren(...c) { this.textContent = ''; this.append(...c); }
+    remove() { if (!this.parent) return; const p = this.parent; p.children.splice(p.children.indexOf(this), 1); this.parent = null; }
+    setAttribute(k, v) { this.attrs[k] = String(v); } getAttribute(k) { return this.attrs[k] ?? null; } removeAttribute(k) { delete this.attrs[k]; }
+    addEventListener(t, fn, o) { (this.listeners[t] ||= []).push({ fn, once: o && o.once }); }
+    fire(t, e = {}) { const ls = this.listeners[t] || []; this.listeners[t] = ls.filter(l => !l.once); return Promise.all(ls.map(l => l.fn({ preventDefault() {}, ...e }))); }
+    scrollIntoView() {} focus() { doc.activeElement = this; this.fire('focus'); } click() { return this.fire('click'); }
+    querySelectorAll(sel) { const cls = sel.replace(/^\./, ''), out = []; const walk = n => n.children.forEach(c => { if (c._cls.has(cls)) out.push(c); walk(c); }); walk(this); return out; }
+  }
+  const doc = { activeElement: null, defaultView: { setTimeout: () => 0, clearTimeout: () => {} },
+    createElement: t => new Node(t), createTextNode: t => Object.assign(new Node('#text'), { _text: String(t) }), createDocumentFragment: () => new Node('#frag') };
+  return doc;
+}
+const json = v => new Response(JSON.stringify(v), { status: 200, headers: { 'content-type': 'application/json' } });
+const fakeFetch = (routes, calls = []) => async (url, o = {}) => {
+  const method = o.method || 'GET', key = method + ' ' + String(url).replace('/api/agents/c1', '');
+  calls.push(key);
+  for (const [k, v] of Object.entries(routes)) if (key.startsWith(k)) return json(typeof v === 'function' ? v() : v);
+  return new Response('null', { status: 404 });
+};
+const titles = host => host.children.map(s => s.children[0].textContent);
+const mount = (doc, fetch, extra = {}) => { const host = doc.createElement('div'); return mountDna({ doc, host, fetch, base: '/api/agents/c1', name: () => 'Clara', instructions: 'Be brief.', ...extra }).then(api => ({ api, host })); };
+
+test('2.2. no Skills part when there are none; one when there are', async () => {
+  const none = await mount(fakeDoc(), fakeFetch({}));
+  assert.deepEqual(titles(none.host), ['Instructions', 'Made from', 'RAG files', 'Quality']);
+  const some = await mount(fakeDoc(), fakeFetch({ 'GET /skills': { skills: [{ id: 's1', name: 'Pricing', fileCount: 2 }] } }));
+  assert.deepEqual(titles(some.host), ['Instructions', 'Skills', 'Made from', 'RAG files', 'Quality']);
+  assert.equal(some.host.querySelectorAll('.skill')[0].textContent, 'Pricing · 2 files');
+});
+
+test('2.3. Made from leaves out what is in Knowledge; rowFor finds a row by path or basename', async () => {
+  const fetch = fakeFetch({ 'GET /knowledge/sources': { sources: [{ path: 'docs/k.pdf', name: 'k.pdf' }] } });
+  const { api, host } = await mount(fakeDoc(), fetch, { dna: [{ id: 'docs/k.pdf', name: 'k.pdf' }, { id: 'a/x.md', name: 'x.md' }] });
+  const [made, rag] = [host.children[1], host.children[2]];
+  assert.deepEqual(made.querySelectorAll('row-name').map(n => n.textContent), ['x.md']);
+  assert.deepEqual(rag.querySelectorAll('row-name').map(n => n.textContent), ['k.pdf']);
+  assert.equal(api.rowFor('k.pdf').path, 'docs/k.pdf');
+  assert.equal(api.rowFor('a/x.md').path, 'a/x.md');
+  assert.equal(api.rowFor('nope.md'), null);
+});
+
+test('2.4. RAG Remove calls DELETE and the row is taken out', async () => {
+  const calls = [];
+  const fetch = fakeFetch({ 'GET /knowledge/sources': { sources: [{ path: 'k.pdf', name: 'k.pdf' }] }, 'DELETE /knowledge/sources': { ok: true } }, calls);
+  const { api, host } = await mount(fakeDoc(), fetch);
+  const row = api.rowFor('k.pdf');
+  assert.equal(row.state, 'rest');
+  await host.querySelectorAll('row-verb')[0].fire('click');
+  assert.ok(calls.includes('DELETE /knowledge/sources?path=k.pdf'));
+  assert.equal(row.state, 'removed');
+});
+
+test('empty parts say so in plain words', async () => {
+  const { host } = await mount(fakeDoc(), fakeFetch({}));
+  const nones = host.querySelectorAll('none').filter(n => !n.hidden).map(n => n.textContent);
+  assert.deepEqual(nones, ['No files yet', 'None in Knowledge']);
+});
