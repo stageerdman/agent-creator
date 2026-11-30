@@ -25,7 +25,18 @@ export function fileRow({ doc = document, path, name = path, where, remove, rest
   let state = 'rest', note = '', err = false, btn = null, label = null, removed = null;
 
   const verb = (text, aria, kind) => { const b = el('button', 'row-verb', text); b.type = 'button'; b.setAttribute('aria-label', aria); b.addEventListener('click', () => act(kind)); return b; };
+  let run = null;   // a workflow run's view of the row (run-view.js): its nodes after the name, Remove hidden
+  const drawRun = () => {
+    label = el('span', 'row-name', name); btn = null;
+    if (run.out) label.classList.add('out');
+    li.setAttribute('data-run', run.mark || 'on');
+    li.classList.toggle('problem', !!run.group);
+    if (run.group) { li.setAttribute('role', 'group'); li.setAttribute('aria-label', run.group); } else { li.removeAttribute('role'); li.removeAttribute('aria-label'); }
+    li.replaceChildren(label, ...run.nodes);
+  };
   const draw = () => {
+    if (run) return drawRun();
+    ['data-run', 'role', 'aria-label'].forEach(a => li.removeAttribute(a)); li.classList.remove('problem');
     li.setAttribute('data-state', state);
     label = el('span', 'row-name', name); btn = null;
     if (w.title) label.setAttribute('title', w.title);
@@ -58,5 +69,9 @@ export function fileRow({ doc = document, path, name = path, where, remove, rest
     },
     light: flash,
     focus,
+    /* A run's state in place of the row's own: nodes go after the name, Remove is hidden. null: back to the row.
+     * o: { mark: 'doubt' | 'fail' (the dot), out (name at 40 %), group (a problem row: role=group with this label) }. */
+    show(nodes, o = {}) { run = nodes ? { nodes, ...o } : null; draw(); },
+    get name() { return name; },
   };
 }

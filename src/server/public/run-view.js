@@ -1,0 +1,227 @@
+/* run-view.js: one workflow run drawn on a list of file rows (design-jony.md §3–4).
+ * The status line (with its one action: Stop or Continue), each row's run state in its own note slot,
+ * and the gate: problem rows at the top with their fixes. No second list. State lives in run-model.js. */
+import { runModel, problemKey, problemPaths, markOf, cleanStart, whyOf } from './run-model.js';
+import { postStream } from './post-stream.js';
+import { inlineField } from './inline-field.js';
+import { FAILED } from './file-row.js';
+
+export const CLAUDE_FAILED = 'Couldn’t reach Claude. Try again.';
+const BUSY = { keep: 'Using it…', 'leave-out': 'Leaving out…', 'read-with-claude': 'Reading with Claude…', undo: 'Putting back…' };
+const FIXES = ['keep', 'read-with-claude', 'leave-out', 'fix-text'];
+const WORD = { keep: 'Use it', 'read-with-claude': 'Read with Claude', 'leave-out': 'Leave out', 'fix-text': 'Fix text' };
+const ARIA = { keep: n => `Use it: ${n}`, 'read-with-claude': n => `Read ${n} with Claude`, 'leave-out': n => `Leave out ${n}`, 'fix-text': n => `Fix text of ${n}` };
+const TOKENS = 'Sends this PDF to Claude and uses tokens, for this file only';
+const OUT = 'taken out of Knowledge · still on this Mac · ';
+
+/* line: the <p> under the part's title. list: the <ul> of rows. rowFor(path) → a fileRow (file-row.js) or null;
+ * addRow(file) → a new row for a file the list doesn't have yet. onDone({ read, out }): the run finished. */
+export function mountRun({ doc = document, fetch, url, name = 'knowledge', line, list, rowFor, addRow = () => null,
+  now = Date.now, win = doc.defaultView, onDone = () => {} }) {
+  const el = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const button = (cls, text, aria, on) => { const b = el('button', cls, text); b.type = 'button'; if (aria) b.setAttribute('aria-label', aria); b.addEventListener('click', on); return b; };
+  const call = async (method, path, body) => {
+    const o = { method }; if (body !== undefined) { o.headers = { 'content-type': 'application/json' }; o.body = JSON.stringify(body); }
+    const r = await fetch(url + path, o); if (!r.ok) throw new Error(method + ' ' + path + ': ' + r.status); return r.json().catch(() => null);
+  };
+  const timers = win || globalThis;
+  const m = runModel({ now });
+
+  // The status line: its words and one action, made once so focus survives updates.
+  line.classList.add('run-line'); line.setAttribute('role', 'status'); line.setAttribute('aria-live', 'polite'); line.hidden = true;
+  const words = el('span', 'run-words');
+  const act = button('act run-act', '', null, () => onAct());
+  line.replaceChildren(words, act);
+
+  let ctl = null, active = null, again = false, tick = 0, ordered = false;
+  let busy = new Map(), err = new Map(), noClaude = new Set(), editing = new Map(), drawn = new Map(), firstFix = new Map();
+  const groups = new Map();      // key → <li> of a grouped problem (no single file row)
+  const outAll = new Set();      // paths left out since the last finished run
+
+  const clearLocal = () => {
+    busy = new Map(); err = new Map(); noClaude = new Set(); editing = new Map(); drawn = new Map(); firstFix = new Map();
+    for (const li of groups.values()) li.remove(); groups.clear(); ordered = false;
+  };
+
+  /* ---------- drawing ---------- */
+  const note = (text, cls = '') => el('span', 'row-note' + (cls ? ' ' + cls : ''), text);
+  const alert = text => { const s = note(text, 'err'); s.setAttribute('role', 'alert'); return s; };
+
+  function noteNodes(n) {
+    const nodes = [note(n.text, n.strong ? 'strong' : '')];
+    if (n.bar != null) { const track = el('span', 'run-time'), fill = el('span', 'run-fill'); fill.style.width = Math.round(n.bar * 1000) / 10 + '%'; track.append(fill); nodes.push(track); }
+    return nodes;
+  }
+
+  // A problem's nodes after its name, and how the row shows. key, name: what the row is called.
+  function problemView(p, nm) {
+    const key = problemKey(p), d = m.decided(key), b = busy.get(key), e = err.get(key);
+    const mark = p.level === 'failed' ? 'fail' : 'doubt', why = p.why || whyOf(p.reason);
+    const group = `${nm}, ${markOf(p.level)}, ${why}`;
+    const tail = e ? [alert(' ' + e)] : [];
+    if (b) return { nodes: [note(BUSY[b] || BUSY.keep)], o: { mark, group } };
+    if (d === 'read-with-claude') return { nodes: [note('Text ready')], o: {} };
+    if (d === 'keep' || d === 'leave-out') {
+      const undo = button('row-verb', 'Undo', `Undo: ${d === 'keep' ? 'stop using' : 'put back'} ${nm}`, () => decide(p, 'undo'));
+      firstFix.set(key, undo);
+      return d === 'keep' ? { nodes: [note('· used · '), undo, ...tail], o: { mark, group } }
+        : { nodes: [note(OUT), undo, ...tail], o: { out: true, group } };
+    }
+    const fixes = FIXES.filter(f => (p.fixes || []).includes(f) && !(f === 'read-with-claude' && noClaude.has(key)));
+    const row = el('div', 'run-fixes');
+    for (const f of fixes) row.append(button('fix' + (f === 'fix-text' ? ' quiet' : ''), WORD[f], ARIA[f](nm), () => (f === 'fix-text' ? openFix(p, nm) : decide(p, f))));
+    firstFix.set(key, row.children[0] || null);
+    const more = el('div', 'run-more');
+    if (editing.has(key)) more.append(editing.get(key));
+    const start = cleanStart(p.start);
+    if (start && !editing.has(key)) more.append(el('q', 'run-start', start));
+    if (d !== 'fix-text') more.append(row);
+    if (fixes.includes('read-with-claude') && d !== 'fix-text') more.append(el('p', 'run-tokens', TOKENS));
+    if (d === 'fix-text') {
+      const redo = button('row-verb', 'Fix text', ARIA['fix-text'](nm), () => openFix(p, nm));
+      firstFix.set(key, redo);
+      return { nodes: [note('· your text · '), redo, ...tail, ...(editing.has(key) ? [more] : [])], o: { mark, group } };
+    }
+    return { nodes: [note(`${markOf(p.level)} · ${why}`, 'strong'), ...tail, more], o: { mark, group } };
+  }
+
+  // Draw a row only when what it shows changed (cheap re-renders while a run ticks).
+  const sigOf = (key, x) => JSON.stringify([key, x, m.decided(key), busy.get(key) || '', err.get(key) || '', noClaude.has(key), editing.has(key)]);
+  function paint(id, sig, fn) { if (drawn.get(id) === sig) return; drawn.set(id, sig); fn(); }
+
+  function drawGroup(p) {
+    const key = problemKey(p), nm = p.name || `${problemPaths(p).length} audio and video files`;
+    let li = groups.get(key);
+    if (!li) { li = el('li', 'file-row problem'); groups.set(key, li); list.prepend(li); }
+    paint(key, sigOf(key, p), () => {
+      const { nodes, o } = problemView(p, nm), label = el('span', 'row-name', nm);
+      if (o.out) label.classList.add('out');
+      li.setAttribute('data-run', o.mark || 'on'); li.setAttribute('role', 'group'); li.setAttribute('aria-label', o.group || nm);
+      li.replaceChildren(label, ...nodes);
+    });
+  }
+
+  function render() {
+    const l = m.line();
+    line.hidden = !l;
+    if (l) {
+      words.textContent = l.text;
+      act.hidden = !l.action;
+      act.textContent = l.action === 'stop' ? 'Stop' : 'Continue';
+      act.classList.toggle('go', l.action === 'continue');
+      if (l.ready === false) act.setAttribute('aria-disabled', 'true'); else act.removeAttribute('aria-disabled');
+    }
+    const gate = m.phase === 'gate', probs = gate ? m.problems : [];
+    const byPath = new Map(probs.filter(p => p.path).map(p => [p.path, p]));
+    for (const f of m.files) {
+      const r = rowFor(f.path) || addRow(f);
+      if (!r) continue;
+      const p = byPath.get(f.path);
+      if (p) { paint(f.path, sigOf(problemKey(p), p), () => { const v = problemView(p, r.name || f.name || f.path); r.show(v.nodes, v.o); }); continue; }
+      if (outAll.has(f.path)) { paint(f.path, 'out', () => r.show([note(OUT.replace(/ · $/, ''))], { out: true })); continue; }
+      const n = m.rowNote(f.path);
+      paint(f.path, JSON.stringify(n), () => r.show(n ? noteNodes(n) : null, n ? { mark: n.mark } : {}));
+    }
+    for (const p of probs) if (!p.path) drawGroup(p);
+    if (gate && !ordered) {   // problem rows move to the top once: failed first, then doubtful, each in queue order
+      ordered = true;
+      const lis = order().map(p => (p.path ? (rowFor(p.path) || {}).li : groups.get(problemKey(p)))).filter(Boolean);
+      if (lis.length) list.prepend(...lis);
+    }
+  }
+  const order = () => { const ps = m.problems; return [...ps.filter(p => p.level === 'failed'), ...ps.filter(p => p.level !== 'failed')]; };
+  const undecided = () => order().filter(p => !m.decided(problemKey(p)));
+
+  /* ---------- the gate's decisions ---------- */
+  function focusNext(key) {
+    const ps = order(), i = ps.findIndex(p => problemKey(p) === key);
+    const next = [...ps.slice(i + 1), ...ps.slice(0, Math.max(i, 0))].find(p => !m.decided(problemKey(p)));
+    const b = next && firstFix.get(problemKey(next));
+    (b || act).focus();
+  }
+
+  async function decide(p, fix) {
+    const key = problemKey(p);
+    if (busy.has(key)) return;
+    busy.set(key, fix); err.delete(key); render();
+    let stays = fix === 'undo';
+    try {
+      const r = await call('POST', '/sources/decide', p.path ? { path: p.path, fix } : { paths: p.paths, fix });
+      if (fix === 'read-with-claude' && r && r.error) { err.set(key, CLAUDE_FAILED); stays = true; }
+      else if (fix === 'read-with-claude' && r && r.problem) { noClaude.add(key); m.replace(key, { ...p, ...r.problem }); stays = true; }
+      else {
+        m.decide(key, fix);
+        if (fix === 'leave-out') problemPaths(p).forEach(x => outAll.add(x));
+        if (fix === 'undo') problemPaths(p).forEach(x => outAll.delete(x));
+      }
+    } catch { err.set(key, fix === 'read-with-claude' ? CLAUDE_FAILED : FAILED); stays = true; }
+    busy.delete(key); render();
+    if (stays) { const b = firstFix.get(key); if (b) b.focus(); } else focusNext(key);
+  }
+
+  // Fix text: the text in place under the row's first line. Doubtful: what it read; failed: empty, a placeholder.
+  function openFix(p, nm) {
+    const key = problemKey(p);
+    let box = editing.get(key);
+    if (!box) {
+      box = el('div', 'run-edit'); const node = el('div', 'run-text'); box.append(node);
+      inlineField({ doc, node, label: 'Text of ' + nm, multiline: true, required: true,
+        value: p.level === 'failed' ? '' : cleanStart(p.start) || '', auto: p.level === 'failed' ? `Paste the text of ${nm}` : '',
+        save: text => call('PATCH', '/knowledge/sources?path=' + encodeURIComponent(p.path), { text }),
+        onSaved: () => { editing.delete(key); m.decide(key, 'fix-text'); render(); focusNext(key); } });
+      editing.set(key, box);
+    }
+    render();
+    box.firstChild && box.firstChild.click();
+  }
+
+  /* ---------- the run ---------- */
+  function onAct() {
+    const l = m.line(); if (!l) return;
+    if (l.action === 'stop') return stop();
+    if (l.ready === false) { const p = undecided()[0], b = p && firstFix.get(problemKey(p)); if (b) b.focus(); return; }
+    start();
+  }
+
+  function start() {
+    if (active) { again = true; return active; }
+    ctl = new AbortController();
+    const signal = ctl.signal;
+    tick = timers.setInterval(() => { if (m.ticking || m.phase === 'running') render(); }, 1000);
+    active = postStream({ fetch, url: url + '/workflows/' + name, label: 'workflow', signal, onEvent: (e, d) => {
+      if (e === 'plan') clearLocal();
+      m.apply(e, d); render();
+      if (e === 'problems') return 'gate';
+      if (e === 'done') return 'done';
+      return undefined;
+    } }).catch(e => { m.apply('error', signal.aborted ? { kind: 'cancelled' } : e.data || {}); return 'paused'; })
+      .then(end => {
+        timers.clearInterval(tick); active = null; ctl = null;
+        if (end === 'done') finish();
+        render();
+        if (again) { again = false; if (end === 'done') return start(); }
+        return end;
+      });
+    return active;
+  }
+
+  function finish() {
+    const read = m.read, out = [...outAll];
+    outAll.clear(); clearLocal();
+    render();
+    for (const p of read) { const r = rowFor(p); if (r && !out.includes(p)) r.light(); }
+    onDone({ read, out });
+  }
+
+  function stop() { if (!ctl) return; m.stop(); ctl.abort(); render(); }
+
+  /* On mount: a run going on joins in; a stopped one comes back as the gate. */
+  async function resume() {
+    const s = await call('GET', '/workflows/' + name).catch(() => null);
+    if (!m.load(s)) return null;
+    render();
+    return s.state === 'running' ? start() : 'gate';
+  }
+
+  return { start, stop, resume, render, get model() { return m; }, get running() { return !!active; } };
+}
