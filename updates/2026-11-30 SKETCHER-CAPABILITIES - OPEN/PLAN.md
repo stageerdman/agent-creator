@@ -207,13 +207,16 @@ behaves as its phase says.
 
 - [x] P0 Lean tool frame
 - [x] P1 T1 List files
-- [ ] P2 T2 Browse Folder: ask, allow, deny, take back. Backend done
+- [x] P2 T2 Browse Folder: ask, allow, deny, take back. Backend
   (`src/creator/folderAccess/`, routes `POST /api/agents/:id/cards/:cardId`,
-  `DELETE|POST /api/agents/:id/grants`, chat SSE `card`); card UI, Folders
-  section and native picker still to build.
-- [ ] P3 T2 New folder → fireflies. Backend done (scan on grant streams
-  `files` batches, receipt counts on the card and in the Sketcher's note);
-  field drawing (`FOLDER_DOTS`, rings, pixel checks) still to build.
+  `DELETE|POST /api/agents/:id/grants`, chat SSE `card`); frontend: ask card
+  (`folder-card.js`), Folders section (`folders-section.js`), Finder picker
+  via the local server (`pick-folder` route, osascript).
+- [x] P3 T2 New folder → fireflies. Backend (scan on grant streams `files`
+  batches, receipt counts); frontend: field draws `FOLDER_DOTS` (240 shared,
+  ≤ 120 a folder) in one cloud per folder, wake → waiting over 1.2 s, hollow
+  rings for files it can't use (`creation-screen.js`). Pixel walk in the
+  installed app is still with the walk-through above.
 - [ ] P4 T3 Read any file in a grant
 - [ ] P5 T4 Analyse files
 - [ ] P6 T5 Transcribe, with a scoped yes
