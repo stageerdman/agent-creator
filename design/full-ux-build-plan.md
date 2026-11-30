@@ -7,6 +7,19 @@ hooks in agent-page.html / agent-page.js / agent-home.html; tests src/server/pub
 
 **MUST:** add every new module name to `PAGE_MODULES` in src/server/app.mjs (line 26), else /<name>.js 404s.
 
+## Code facts (read once, don't re-read)
+- agent-page.html: inline module loads agent (demo: /mock/home/<n> summary rows {id,isDraft,draft{name,status,description},dna}),
+  calls face(a) → `logo = createDna(cv,{name:nameOf(a), files:faceFiles(a, demo)})`, rAF loop `logo.draw(t,dt,reduced)`,
+  then `mountAgentPage({a, demo, reduced, onRename})`. #logo canvas has aria-hidden; header > canvas#logo,h1#name,p#desc.
+  Top bar: `a.top.back` left, `a.top#edit` (Sketcher, right:20px, hidden in demo). #views holds .switch, #profile, #dna, #not-yet, #talk(#talk-log, form#talk-form>textarea#talk-box).
+- agent-page.js mountAgentPage({doc,fetch,a,demo,reduced,store,onRename}): line ~106 `mountCapabilities({doc,host:$('#profile'),fetch,base,name,demo,levels:{store,key:'levels.'+id,name:()=>..,reduced}})`;
+  line ~132 `mountQuality({doc,host:quality,fetch,base,name,demo})`; demo DNA is plain lists from a.dna (names only). Talk: `if (!canTalk(a)||demo) return` early (Talk hidden in demo). canTalk = a.draft.status==='saved'.
+  a.dna items: {name, sizeBytes?, addedAt, ...}; a.knowledge may exist (dnaSections uses knowledge for RAG).
+- capability-view.js: refreshCapabilities reads `base+'/capabilities'` → {map,stale}; map = {good:[{text,from:[paths]}],medium,notTrained}.
+  capabilityNodes: dl.levels > div.row > dt(label) + dd(p.hint, ul.lines > li(button.chip[data-text], span.yours?, span.from ' · from a, b')). Exports LEVEL_KEYS, LEVEL_LABELS. Building line p.building.
+- fireflies-dna.js createDna(canvas,{name,files}) → {draw(t,dt,reduced), notice(reduced), setFiles(files), info}. Look from name hash (makeLook). Files {name,sizeBytes,addedAt,id?,topic?}; topic = folder before '/'.
+- Tests: node:test, files src/server/public/*.test.mjs, import pure exports.
+
 ## Demo data
 /mock/home/<n> (0,1,10,50); ids home-01..; home-01 Marcus, 02 Ines Duarte (learning), 03 Rex Hart, 04 Edie,
 05 Doctor Professor Maximilian…, 06 Supercali… (learning), 07 Juno, 08 Maya (draft, no dna), 09 Old Tony, 10 Ada.
