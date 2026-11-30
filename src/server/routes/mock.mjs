@@ -1,9 +1,9 @@
-// Read-only mock routes for the clickable prototype (blocks-jony.md §6, C14).
-// The browser fetches the demo set once and plays it locally; nothing here
-// writes, and nothing here touches the real agent store or the CLI.
+// Read-only mock routes for the clickable prototype: demo import files and
+// illustrated faces. Nothing here writes, and nothing here touches the real
+// agent store or the CLI.
 
 import { sendJson } from "../http.mjs";
-import { demo, demoAgents, imports } from "../mock/demoAgents.mjs";
+import { imports } from "../mock/demoAgents.mjs";
 
 const clone = (value) => structuredClone(value);
 
@@ -44,13 +44,6 @@ export function faceSvg(name) {
 
 export function mockRoutes() {
   return {
-    "GET /mock/demo": async (_req, res) => sendJson(res, 200, clone(demo)),
-    "GET /mock/agents": async (_req, res) => sendJson(res, 200, clone(demoAgents)),
-    "GET /mock/agents/:id": async (_req, res, { params }) => {
-      const agent = demoAgents.find((a) => a.id === params.id);
-      if (!agent) return sendJson(res, 404, { error: "No such demo agent." });
-      sendJson(res, 200, clone(agent));
-    },
     "GET /mock/imports": async (_req, res) => sendJson(res, 200, Object.keys(imports)),
     "GET /mock/imports/:file": async (_req, res, { params }) => {
       const file = imports[decodeURIComponent(params.file)];
