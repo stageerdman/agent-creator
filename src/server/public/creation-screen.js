@@ -54,15 +54,59 @@ export async function postInBatches(list, post, onBatch = () => {}, size = BATCH
 /* A file's own spot in the field, 0..1 each way: the same path always lands in the same place. */
 export function spotOf(path) { const r = rng(hash('field:' + path)); return { x: r(), y: r() }; }
 
-/* dna: [{ id (the path), name, sizeBytes, state }] in upload order. Only the first `cap` are drawn,
-   so a 10,000-file folder costs the same as a 3,000-file one. → { total, dots: [{ id, name, size, state, x, y }] } */
+/* Granted folders' files (DNA entries with a `source`) have their own budget (design §E):
+   FOLDER_DOTS shared equally between folders, never more than FOLDER_MAX for one. */
+export const FOLDER_DOTS = 240;
+export const FOLDER_MAX = 120;
+export const FOLDER_R = .18;      // a folder's cloud: this share of the field's shorter side
+export const WAKE_FADE = 1200;    // ms a new folder's dots take to ease from the wake to the waiting look
+export const folderShare = n => (n ? Math.min(FOLDER_MAX, Math.floor(FOLDER_DOTS / n)) : 0);
+
+/* A folder's one home spot (seeded by its path) and its cloud's radius, kept inside the padding. */
+export function folderHome(folder, { width, height, pad = 32 }) {
+  const w = Math.max(0, width - 2 * pad), h = Math.max(0, height - 2 * pad);
+  const R = FOLDER_R * Math.min(w, h), r = rng(hash('folder:' + folder));
+  const sx = r(), sy = r();
+  return { x: pad + R + sx * Math.max(0, w - 2 * R), y: pad + R + sy * Math.max(0, h - 2 * R), R };
+}
+
+/* dna: [{ id (the path), name, sizeBytes, state, source?, mark? }] in upload order. Dropped files: only the
+   first `cap` are drawn, so a 10,000-file folder costs the same as a 3,000-file one. A folder's files: its
+   share, in scan order, each at a spot in its folder's cloud.
+   → { total, dots: [{ id, name, size, state, x, y, folder?, mark? }] } */
 export function fieldLayout(dna, { width, height, pad = 32, cap = FIELD_CAP }) {
   const w = Math.max(0, width - 2 * pad), h = Math.max(0, height - 2 * pad);
-  const dots = dna.slice(0, cap).map(f => {
+  const loose = [], byFolder = new Map();
+  for (const f of dna) {
+    if (!f.source) { loose.push(f); continue; }
+    let l = byFolder.get(f.source); if (!l) byFolder.set(f.source, l = []); l.push(f);
+  }
+  const dots = loose.slice(0, cap).map(f => {
     const s = spotOf(f.id);
     return { id: f.id, name: f.name, size: f.sizeBytes ?? null, state: f.state, x: pad + s.x * w, y: pad + s.y * h };
   });
+  const share = folderShare(byFolder.size);
+  for (const [folder, list] of byFolder) {
+    const home = folderHome(folder, { width, height, pad });
+    for (const f of list.slice(0, share)) {
+      const s = spotOf(f.id), d = { id: f.id, name: f.name, size: f.sizeBytes ?? null, state: f.state, folder, x: home.x + (2 * s.x - 1) * home.R, y: home.y + (2 * s.y - 1) * home.R };
+      if (f.mark) d.mark = f.mark;
+      dots.push(d);
+    }
+  }
   return { total: dna.length, dots };
+}
+
+/* Where a folder's firefly is at t: the same wander as the field's, shrunk into its folder's cloud. */
+export function folderWanderAt(id, home, t, reduced = false, p = null) {
+  const m = wanderAt(id, t, { w: 2, h: 2, pad: 0 }, reduced, p);
+  return { x: home.x + (m.x - 1) * home.R, y: home.y + (m.y - 1) * home.R, glow: m.glow };
+}
+
+/* A new folder's light: WAKE at its last arrival, easing to `rest` over WAKE_FADE. */
+export function wakeAlpha(since, rest = dotLook('unprocessed').alpha) {
+  const k = clamp01(since / WAKE_FADE);
+  return rest + (WAKE - rest) * (1 - outQuad(k));
 }
 
 /* How a firefly glows by its file's state. */
@@ -513,6 +557,8 @@ export function createField(canvas, isReduced) {
   const now = () => win.performance.now();
   let dna = [], ids = new Set(), dots = [], lay = null, layKey = '', raf = 0;
   const born = new Map(), params = new Map(), spots = new Map(), flown = new Set(), waiting = new Set();
+  const wake = new Map();                                  // folder → when its latest new file arrived
+  let homes = new Map();                                   // folder → its cloud's home spot, per layout
   let hidden = new Set();                                  // files the Left Side has taken (flown into the mark)
   let queue = [], qi = 0;                                  // files waiting to light in place, in read order
   let hand = null, flyers = [], adoptT = 0, failAt = null, failTimer = 0, sprite = null;
@@ -525,7 +571,7 @@ export function createField(canvas, isReduced) {
   /* The whole DNA (the server's): files already lit or queued keep their light; new ones fade in now. */
   function set(next, { still = false } = {}) {
     const t = still ? -1e9 : now();
-    for (const f of next) if (!born.has(f.id) && !waiting.has(f.id)) born.set(f.id, t);
+    for (const f of next) if (!born.has(f.id) && !waiting.has(f.id)) { born.set(f.id, t); if (f.source && !still) wake.set(f.source, t); }
     dna = next.slice(); ids = new Set(dna.map(f => f.id)); lay = null; redraw();
   }
 
@@ -568,7 +614,7 @@ export function createField(canvas, isReduced) {
     return new Promise(res => { failTimer = win.setTimeout(() => { reset(); res(); }, FAIL_MS); });
   }
   function reset() {
-    dna = []; ids = new Set(); lay = null; born.clear(); hidden = new Set(); flown.clear(); waiting.clear(); queue = []; qi = 0;
+    dna = []; ids = new Set(); lay = null; born.clear(); wake.clear(); hidden = new Set(); flown.clear(); waiting.clear(); queue = []; qi = 0;
     hand = null; flyers = []; failAt = null; redraw();
   }
 
@@ -595,13 +641,22 @@ export function createField(canvas, isReduced) {
     return { x: p.x - f.from.ty * w, y: p.y + f.from.tx * w, r: clampR(f.from.r + (LAND_R - f.from.r) * inOutQuad(u)), a: melt + (full - melt) * known };
   }
 
+  /* Where dot d is drawn at t: a folder's file wanders in its folder's cloud, any other in the whole field. */
+  function posOf(d, t, ar, still) {
+    if (d.folder) return folderWanderAt(d.id, homes.get(d.folder), t, still, still ? null : P(d.id));
+    return still ? d : wanderAt(d.id, t, ar, false, P(d.id));
+  }
+
   function redraw() { if (!raf) raf = win.requestAnimationFrame(paint); }
   function paint(t) {
     raf = 0;
     const W = win.innerWidth, H = win.innerHeight, dpr = Math.min(2, win.devicePixelRatio || 1), fw = Math.max(160, W - MENU_W);
     if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); }
     const key = fw + 'x' + H;
-    if (!lay || key !== layKey) { lay = fieldLayout(dna, { width: fw, height: H, pad: PAD }); layKey = key; dots = lay.dots; }
+    if (!lay || key !== layKey) {
+      lay = fieldLayout(dna, { width: fw, height: H, pad: PAD }); layKey = key; dots = lay.dots;
+      homes = new Map(); for (const d of dots) if (d.folder && !homes.has(d.folder)) homes.set(d.folder, folderHome(d.folder, { width: fw, height: H, pad: PAD }));
+    }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
     const still = isReduced();
     // the pour: further files light in place, a few per frame, once the flyers have the stage
@@ -614,11 +669,18 @@ export function createField(canvas, isReduced) {
     for (const d of dots) {
       const b = born.get(d.id); if (b == null || hidden.has(d.id)) continue;
       const age = t - b; if (age < 0) continue;
-      const look = dotLook(d.state), m = still ? d : wanderAt(d.id, t, ar, false, P(d.id)), glow = age < SHINE_AFTER || still ? 0 : m.glow;
+      const look = dotLook(d.state), m = posOf(d, t, ar, still), glow = age < SHINE_AFTER || still || d.mark ? 0 : m.glow;
       let a = look.alpha;
+      const w = d.folder && !still && !look.halo ? wake.get(d.folder) : null;
+      if (w != null) { const since = t - w - FADE_IN; if (since < WAKE_FADE) { a = wakeAlpha(since, a); busy = true; } }
       if (!flown.has(d.id) && age < FADE_IN) { a *= outQuad(age / FADE_IN); busy = true; }
       a *= gone;
-      const x = m.x, y = m.y, halo = ((look.halo ? a * .16 : 0) + glow * .4) * gone;
+      const x = m.x, y = m.y;
+      if (d.mark) {                                          // a file it can't use yet: a hollow ring, never red
+        ctx.strokeStyle = FLY; ctx.lineWidth = 1; ctx.globalAlpha = a;
+        ctx.beginPath(); ctx.arc(x, y, 2.5, 0, 6.2832); ctx.stroke(); continue;
+      }
+      const halo = ((look.halo ? a * .16 : 0) + glow * .4) * gone;
       ctx.fillStyle = look.color;
       if (halo > .005) { ctx.globalAlpha = halo; ctx.beginPath(); ctx.arc(x, y, 5, 0, 6.2832); ctx.fill(); }
       ctx.globalAlpha = Math.min(1, a + glow * gone); ctx.beginPath(); ctx.arc(x, y, 1.8, 0, 6.2832); ctx.fill();
@@ -647,9 +709,10 @@ export function createField(canvas, isReduced) {
       total: dna.length, drawn: dots.length, hidden: hidden.size, moving: !isReduced(), lit: [...born.values()].filter(b => b <= now()).length,
       flyers: flyers.length, flying: lastFlying, queued: queue.length - qi,
       dots: dots.slice(0, 50).map(d => ({ id: d.id, state: d.state, x: Math.round(d.x), y: Math.round(d.y) })),
+      folders: Object.fromEntries([...homes.keys()].map(k => [k, dots.filter(d => d.folder === k).length])),
       at: (t = now()) => {                                   // where the first 50 are drawn at t (home spots when reduced)
         const fw = Math.max(160, win.innerWidth - MENU_W), ar = area(fw, win.innerHeight), still = isReduced();
-        return dots.slice(0, 50).map(d => { const m = still ? d : wanderAt(d.id, t, ar, false, P(d.id)); return { id: d.id, x: m.x, y: m.y }; });
+        return dots.slice(0, 50).map(d => { const m = posOf(d, t, ar, still); return { id: d.id, x: m.x, y: m.y }; });
       },
     }),
   };

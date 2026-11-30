@@ -2,8 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  FADE_IN, FAIL_MS, FIELD_CAP, FLY_MS, LEAVE_AFTER, LEAVE_SPREAD, POUR_FROM, POUR_MAX, SHINE_AFTER,
-  asFile, createField, flightAt, flyerAlpha, leaveOrder, pourTake,
+  FADE_IN, FAIL_MS, FIELD_CAP, FLY_MS, LEAVE_AFTER, LEAVE_SPREAD, POUR_FROM, POUR_MAX, SHINE_AFTER, WAKE_FADE,
+  asFile, createField, fieldLayout, flightAt, flyerAlpha, folderHome, folderShare, folderWanderAt, leaveOrder, pourTake, wakeAlpha,
 } from "./creation-screen.js";
 import { WAKE } from "./firefly-orbit.js";
 
@@ -48,8 +48,8 @@ test("an entry becomes a file with the server's id (the path)", () => {
 
 function page({ reduced = false } = {}) {
   let clock = 1000, frames = [], timers = [];
-  const draws = [];
-  const ctx = new Proxy({}, { get: (o, k) => (k in o ? o[k] : k === "drawImage" ? (...a) => draws.push(a) : () => ({ addColorStop() {} })), set: (o, k, v) => { o[k] = v; return true; } });
+  const draws = [], strokes = [], fills = [];
+  const ctx = new Proxy({}, { get: (o, k) => (k in o ? o[k] : k === "drawImage" ? (...a) => draws.push(a) : k === "stroke" ? () => strokes.push(o.globalAlpha) : k === "fill" ? () => fills.push(o.globalAlpha) : () => ({ addColorStop() {} })), set: (o, k, v) => { o[k] = v; return true; } });
   const win = {
     innerWidth: 1280, innerHeight: 800, devicePixelRatio: 1,
     performance: { now: () => clock },
@@ -67,7 +67,7 @@ function page({ reduced = false } = {}) {
     const due = timers.filter(x => x.at <= clock); timers = timers.filter(x => x.at > clock); due.forEach(x => x.fn());
   };
   const run = ms => { const end = clock + ms; while (clock < end) frame(); };
-  return { field, frame, run, draws, now: () => clock, pending: () => frames.length };
+  return { field, frame, run, draws, strokes, fills, now: () => clock, pending: () => frames.length };
 }
 
 /* A hand like orbit.release(): 30 flies on a circle, circling slowly. */
@@ -171,6 +171,75 @@ test("a failed save: the lights fade where they are, then the field is empty", a
   await done;
   assert.equal(p.field.info().total, 0);
   assert.equal(p.field.info().flyers, 0);
+});
+
+/* ---------- granted folders (design §E) ---------- */
+
+const folderDna = (folder, n, mark = () => null) => Array.from({ length: n }, (_, i) => {
+  const e = { id: `${folder}/${i}.md`, name: `${i}.md`, sizeBytes: 1, state: "unprocessed", source: folder };
+  const m = mark(i); if (m) e.mark = m;
+  return e;
+});
+
+test("folder dots: 240 shared equally, never more than 120 for one folder", () => {
+  assert.deepEqual([0, 1, 2, 3, 4].map(folderShare), [0, 120, 120, 80, 60]);
+});
+
+test("folder dots don't count against FIELD_CAP and each folder draws its share in scan order", () => {
+  const loose = Array.from({ length: FIELD_CAP + 10 }, (_, i) => ({ id: `d/${i}`, name: `${i}`, state: "unprocessed" }));
+  const dna = [...loose, ...folderDna("/A", 500), ...folderDna("/B", 30)];
+  const lay = fieldLayout(dna, { width: 1000, height: 800 });
+  const a = lay.dots.filter(d => d.folder === "/A"), b = lay.dots.filter(d => d.folder === "/B");
+  assert.equal(lay.dots.length - a.length - b.length, FIELD_CAP);
+  assert.equal(a.length, 120);
+  assert.deepEqual(a.map(d => d.id), folderDna("/A", 120).map(e => e.id), "the first 120, in scan order");
+  assert.equal(b.length, 30);
+});
+
+test("a folder's dots stay in one cloud around its own home spot, the same after a reload", () => {
+  const box = { width: 1000, height: 800 };
+  const home = folderHome("/Courses", box);
+  assert.deepEqual(folderHome("/Courses", box), home);
+  assert.ok(Math.abs(home.R - .18 * 736) < 1e-9);
+  assert.ok(home.x - home.R >= 32 && home.x + home.R <= 968 && home.y - home.R >= 32 && home.y + home.R <= 768, "inside the padding");
+  for (const d of fieldLayout(folderDna("/Courses", 50), box).dots) {
+    assert.ok(Math.hypot(d.x - home.x, d.y - home.y) <= home.R * Math.SQRT2 + 1e-9);
+    for (const t of [0, 5e3, 6e4, 3e5]) {
+      const m = folderWanderAt(d.id, home, t);
+      assert.ok(Math.abs(m.x - home.x) <= home.R && Math.abs(m.y - home.y) <= home.R, "wanders in its cloud");
+    }
+    const still = folderWanderAt(d.id, home, 9e9, true);
+    assert.ok(Math.abs(still.x - d.x) < 1e-9 && Math.abs(still.y - d.y) < 1e-9, "reduced: its home spot in the cloud");
+  }
+});
+
+test("a new folder looks new briefly: from the wake down to waiting over 1.2 s", () => {
+  assert.equal(wakeAlpha(-50), WAKE);
+  assert.equal(wakeAlpha(0), WAKE);
+  assert.ok(Math.abs(wakeAlpha(WAKE_FADE) - .32) < 1e-9);
+  assert.ok(wakeAlpha(WAKE_FADE / 2) < WAKE && wakeAlpha(WAKE_FADE / 2) > .32);
+});
+
+test("on the field: new folder dots arrive bright, settle, and files it can't use are hollow rings", () => {
+  const p = page();
+  p.field.set(folderDna("/F", 10, i => (i < 2 ? "media" : null)));
+  p.run(FADE_IN + 20);
+  p.fills.length = 0; p.strokes.length = 0; p.frame();
+  assert.equal(p.strokes.length, 2, "one ring per file it can't use");
+  assert.ok(Math.max(...p.fills) > .6, "the rest at wake brightness");
+  p.run(WAKE_FADE);
+  p.fills.length = 0; p.strokes.length = 0; p.frame();
+  assert.ok(p.strokes.every(a => Math.abs(a - .32) < 1e-9), "rings at the waiting alpha");
+  assert.ok(p.fills.filter(a => Math.abs(a - .32) < 1e-9).length >= 4, "settled to the waiting look");
+  assert.ok(Math.max(...p.fills) < .6);
+});
+
+test("Reduce Motion: folder dots turn on at the waiting look, no wake", () => {
+  const p = page({ reduced: true });
+  p.field.set(folderDna("/F", 5));
+  p.run(FADE_IN + 20);
+  p.fills.length = 0; p.field.redraw(); p.frame();
+  assert.ok(p.fills.length > 0 && p.fills.every(a => a <= .32 + 1e-9));
 });
 
 test("Reduce Motion: no flight, a 300 ms cross-fade in place", () => {
