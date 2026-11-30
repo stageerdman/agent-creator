@@ -8,6 +8,8 @@ import { lightOnce } from './new-agent.js';
 import { mountQuality } from './quality-view.js';
 import { mountCapabilities } from './capability-view.js';
 import { mountDna } from './dna-view.js';
+import { knowHost } from './know-view.js';
+import { demoFetch, previewMark } from './mock-data.js';
 
 const uniq = list => [...new Set(list.filter(Boolean))];
 const live = files => (files || []).filter(f => f && f.state !== 'removed');
@@ -103,7 +105,12 @@ export async function mountAgentPage({ doc = document, fetch = window.fetch.bind
 
   // Profile: the three words, from the real capability map (P12). Not awaited: a build can take a while.
   // 1.5: each line moves between rows, kept on this Mac (localStorage 'levels.<id>'); in demo nothing is kept.
-  mountCapabilities({ doc, host: $('#profile'), fetch, base, name: nameOf(a), demo,
+  // Know (FULL-UX 1.1): lines that changed row since the last visit say so and blink once.
+  // Demo (1.2): a sample map from mock-data.js, marked as a preview; nothing kept, nothing marked.
+  if (demo) fetch = demoFetch(a);
+  const profile = knowHost({ doc, host: $('#profile'), store: demo ? {} : store, key: 'know.' + id, reduced,
+    lead: demo ? previewMark(doc, 'sample map') : null });
+  mountCapabilities({ doc, host: profile, fetch, base, name: nameOf(a), demo,
     levels: { store: demo ? {} : store, key: 'levels.' + id, name: () => nameOf(a), reduced } });
 
   // DNA: instructions → (skills) → made from → RAG files → quality. An empty part says so in plain words.
