@@ -303,3 +303,22 @@ Columbo checked these against the design: **the script is out of date and the ap
 - **Still open: the window launch.** My shell refuses `open` as well. Also, the studio's Start only picks up a built `.app` for Tauri or Swift/Xcode projects, so in this Node project Start runs `run: npm start`. That serves the same full UX in the browser, but it doesn't open the .app. Someone has to double-click `dist/Agent Creator.app` once (after `npm run build:app` in the main checkout, because `dist/` is git-ignored).
 
 **Signed: Eraser, 25 Nov 2026.** The flow is lean. There's one way to do each thing, and the four trust items hold (sources, the map, `Not [Name]`, no silent skips). Approved, with the gaps and deviations above. One gap is still open: someone has to double-click `dist/Agent Creator.app` once to confirm the window opens.
+
+## 30 Nov 2026 · What is left (L1–L5)
+
+Checked against `update v1.md` § "What is left (30 Nov)", on Jony's commits 6e644b0, eb1f400, d10beef, d65006c.
+Server: `checks/mock-engine-server.mjs` with a scratch home (`.scratch/eraser-l`), port 3505, stopped afterwards.
+`npm test`: 601 tests, 599 pass, 0 fail, 2 skipped.
+
+For each step I checked four things: it works, it adds no second way to do the same thing, it adds no clutter or dead controls, and the build notes have no open items.
+
+- **L1 · OK.** `checks/agent-page-check.cjs` is all green in Chrome and WebKit. A draft opens in agent design (`/new?agent=…`), and no `Used ·` line shows for a file the agent was never given, so the page was right and the check was fixed.
+- **L2 · OK.** `checks/build-screen-check.cjs` is all green in WebKit, and green in Chrome up to step 10, where Chrome closed mid-run (the known crash in issues.txt). WebKit covers step 10. The only controls are the middle and the quiet Home button. The four canvases (field, flies, mark, sky) each belong to a shipped feature, there are 0 img/svg, and the draft link `/new?agent=` sits at the top of home.
+- **L3 · OK.** There is one quiet `Delete [Name]…`, last in DNA. It's the only delete-agent control in the app (grep). The sheet has the A3 words exactly, Cancel has focus, and Esc and Cancel change nothing. Delete goes Home, and the agent is still gone after a reload. On the demo agent page (`/agents/home-01?demo=10`) there are 0 Delete buttons. Share, Identity and Delete share `one-panel.js`, so only one is ever open.
+- **L4 · OK.** `/?demo=0|1|10|50`, `/agents/home-01?demo=10` and `/mock/home/10` answer 200. `/mock/demo`, `/mock/agents` and `/mock/agents/rex` answer 404, and `mock.test.mjs` checks this. `demoAgents.mjs` keeps only the imports and `homeAgents`. The Rex/Ines/Juno names that are left are home demo people and the Juno import, which screens still use.
+- **L5 · OK.** `scripts/walk-full-ux.mjs` is deleted. Nothing outside `updates/` and Reports refers to it.
+- **Build notes · OK.** `build-notes-jony.md` has one done line for each of L1–L5 and says `Open items: None`. Only the `For Uncle Bob (backend)` list is left (P6, P7, P11, P9, not built), which the brief allows.
+
+Watch later (not a fix): the `Delete [Name]…` button uses the quiet `.act` style and only the confirm button is red (`.act.danger`). Keep it that way so Delete never becomes the loudest thing in DNA. The Chrome crash in the build-screen check is still open in issues.txt.
+
+**Signed: Eraser, 30 Nov 2026.** L1–L5 are done and clean. There's one way to delete an agent, no new clutter, and no open items apart from the backend list for Uncle Bob.
