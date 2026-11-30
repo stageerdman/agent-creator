@@ -10,9 +10,10 @@ export function capabilityRoutes(agents) {
     // | error { kind } ("bad-input" when no source has text, "bad-output" when the reply had no block).
     "POST /api/agents/:id/capabilities/build": async (_req, res, { params, traceId }) => {
       await agents.get(params.id); // 404 before the stream opens
-      await streamEvents(res, traceId, async ({ send, signal }) => {
+      // No signal: the build outlives a closed page and joins one already running.
+      await streamEvents(res, traceId, async ({ send }) => {
         const onSay = (text) => send("delta", { text });
-        send("done", await agents.buildCapabilities(params.id, { onSay, signal, traceId }));
+        send("done", await agents.buildCapabilities(params.id, { onSay, traceId }));
       });
     },
 

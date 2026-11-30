@@ -81,6 +81,17 @@ test("buildCapabilities: no usable source is BadInput, before any engine call; n
   assert.deepEqual(await builderWith(engine).getCapabilities(id), { map: null, stale: false });
 });
 
+test("buildCapabilities: a second call while one runs joins it: one engine call, the same map", async () => {
+  const id = await agentWith({ "a.md": "text" }, [source("a.md", ["rag"])]);
+  const engine = engineSaying(ANSWER);
+  const builder = builderWith(engine);
+  const [first, second] = await Promise.all([builder.buildCapabilities(id), builder.buildCapabilities(id)]);
+  assert.equal(engine.seen.length, 1);
+  assert.equal(first, second);
+  await builder.buildCapabilities(id);
+  assert.equal(engine.seen.length, 2, "once it ends, the next call builds again");
+});
+
 test("buildCapabilities: an answer without a block saves nothing", async () => {
   const id = await agentWith({ "a.md": "text" }, [source("a.md", ["rag"])]);
   await assert.rejects(builderWith(engineSaying("Sorry, no.")).buildCapabilities(id), BadOutput);
