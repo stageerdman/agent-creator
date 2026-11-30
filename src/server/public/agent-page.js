@@ -3,6 +3,7 @@
 import { nameOf, descOf, designHref } from './agent-list.js';
 import { parseEvents } from './left-side.js';
 import { renderMarkdown } from './markdown.js';
+import { lightOnce } from './new-agent.js';
 
 const uniq = list => [...new Set(list.filter(Boolean))];
 const topicOf = path => { const s = String(path || ''), i = s.indexOf('/'); return i > 0 ? s.slice(0, i) : ''; };
@@ -46,6 +47,29 @@ export const editHref = designHref;
 /* G4. Talk only to a created agent. */
 export const canTalk = a => !!(a && a.draft && a.draft.status === 'saved');
 
+/* M4. Has it ever answered? From the talk history, never from a flag. */
+export const hasAnswered = talk => (talk || []).some(t => t && t.who === 'agent' && t.text);
+
+/* M4. The box invites by name until the first answer, then the daily words. */
+export const talkPlaceholder = (name, answered) => answered ? `Talk to ${name}` : `Say hello to ${name}…`;
+
+/* M5. First words · 30 Nov: once per agent, kept on this Mac (localStorage 'talk.first.<id>' = ISO day). */
+const firstKey = id => 'talk.first.' + id;
+const pad = n => String(n).padStart(2, '0');
+export const isoDay = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;   // local time
+export const firstWordsText = iso => {
+  const [y, m, d] = String(iso || '').split('-').map(Number);
+  return 'First words · ' + new Date(y, (m || 1) - 1, d || 1).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+};
+/* On load: 'still' = draw it, unlit, above the first agent turn; 'due' = the next successful answer gets it;
+   'none' = older answers and no stored mark (never faked). */
+export function firstWordsState(store, id, talk) {
+  const iso = store[firstKey(id)];
+  if (iso) return hasAnswered(talk) ? { mode: 'still', iso } : { mode: 'none' };
+  return hasAnswered(talk) ? { mode: 'none' } : { mode: 'due' };
+}
+export const keepFirstWords = (store, id, date = new Date()) => { const iso = isoDay(date); store[firstKey(id)] = iso; return iso; };
+
 /* G4/F14/P8. One turn: POST /api/agents/:id/talk, read delta / done / error. → { say, used, sources }. Throws. */
 export async function streamTalk({ fetch, id, message, onText = () => {} }) {
   const r = await fetch(`/api/agents/${encodeURIComponent(id)}/talk`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ message }) });
@@ -69,7 +93,7 @@ export async function streamTalk({ fetch, id, message, onText = () => {} }) {
 const getJson = async (fetch, url, fallback) => { try { const r = await fetch(url); return r.ok ? await r.json() : fallback; } catch { return fallback; } };
 
 /* Fills the page for agent a. demo: a home mock row (no server behind it). */
-export async function mountAgentPage({ doc = document, fetch = window.fetch.bind(window), a, demo = false }) {
+export async function mountAgentPage({ doc = document, fetch = window.fetch.bind(window), a, demo = false, reduced = false, store = localStorage }) {
   const $ = s => doc.querySelector(s), el = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const id = a.id, base = `/api/agents/${encodeURIComponent(id)}`;
   $('#name').textContent = nameOf(a); $('#desc').textContent = descOf(a);
@@ -117,7 +141,15 @@ export async function mountAgentPage({ doc = document, fetch = window.fetch.bind
   const talk = $('#talk'), log = $('#talk-log'), form = $('#talk-form'), box = $('#talk-box');
   if (!canTalk(a) || demo) { talk.hidden = true; $('#not-yet').hidden = demo || canTalk(a); return; }
   talk.hidden = false; $('#not-yet').hidden = true;
-  box.placeholder = `Talk to ${nameOf(a)}`;
+  let answered = hasAnswered(a.talk);
+  const first = firstWordsState(store, id, a.talk);
+  let firstDue = first.mode === 'due';
+  const mark = (iso, lit) => { const p = el('p', 'first-words', firstWordsText(iso)); p.setAttribute('role', 'note'); if (lit) lightOnce(p, { reduced, win: doc.defaultView }); return p; };
+  // M4: focused on every load; "Say hello…" and two breaths until it has answered once.
+  box.placeholder = talkPlaceholder(nameOf(a), answered);
+  if (!answered && !reduced) box.addEventListener('focus', () => form.classList.add('breath'), { once: true });
+  box.addEventListener('input', () => form.classList.remove('breath'));
+  box.addEventListener('blur', () => form.classList.remove('breath'));
   // Under an answer: what it used, then Where from. A line kept before P8 has no sources: no claim either way.
   const footer = (d, used, sources) => {
     const u = usedLine(used); if (u) d.append(el('p', 'used', u));
@@ -134,7 +166,11 @@ export async function mountAgentPage({ doc = document, fetch = window.fetch.bind
     else d.textContent = text;
     log.append(d); return d;
   };
-  for (const t of a.talk || []) if (t && t.text) bubble(t.who === 'agent' ? 'agent' : 'you', t.text, t.used, t.sources);
+  let stillDone = first.mode !== 'still';
+  for (const t of a.talk || []) if (t && t.text) {
+    const d = bubble(t.who === 'agent' ? 'agent' : 'you', t.text, t.used, t.sources);
+    if (!stillDone && t.who === 'agent') { d.prepend(mark(first.iso, false)); stillDone = true; }   // after a reload: in place, still
+  }
   let busy = false;
   box.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } });
   form.addEventListener('submit', async e => {
@@ -143,10 +179,16 @@ export async function mountAgentPage({ doc = document, fetch = window.fetch.bind
     busy = true; box.value = '';
     const mine = bubble('you', message), reply = el('div', 'agent wait'), body = el('div', 'md', '…');
     reply.append(body); log.append(reply); reply.scrollIntoView({ block: 'nearest' });
+    // M5: the mark goes in at the first words, as the reply's first child, so the answer never jumps.
+    // It is kept only once the answer is done; an error removes the reply and the mark with it.
+    let marked = false;
+    const markFirst = () => { if (firstDue && !marked) { marked = true; reply.prepend(mark(isoDay(), true)); } };
     try {
-      const { say, used, sources } = await streamTalk({ fetch, id, message, onText: t => { body.replaceChildren(renderMarkdown(doc, t)); reply.classList.remove('wait'); } });
-      body.replaceChildren(renderMarkdown(doc, say)); reply.classList.remove('wait');
+      const { say, used, sources } = await streamTalk({ fetch, id, message, onText: t => { markFirst(); body.replaceChildren(renderMarkdown(doc, t)); reply.classList.remove('wait'); } });
+      markFirst(); body.replaceChildren(renderMarkdown(doc, say)); reply.classList.remove('wait');
       footer(reply, used, sources);
+      if (marked) { keepFirstWords(store, id); firstDue = false; }
+      if (!answered) { answered = true; box.placeholder = talkPlaceholder(nameOf(a), true); }
     } catch {
       // The words go back in the box, so Enter tries again.
       mine.remove(); reply.remove(); if (!box.value) box.value = message;

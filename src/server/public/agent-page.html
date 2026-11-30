@@ -54,8 +54,23 @@
   .where cite { display: block; margin-top: 2px; font-style: normal; }
   #talk-form { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); width: min(560px, calc(100vw - 48px)); }
   #talk-box { box-sizing: border-box; width: 100%; resize: none; font: 15px/1.4 var(--font); color: var(--text); background: var(--field);
-    border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+    border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px;
+    box-shadow: 0 0 14px rgba(216,242,106,.06); transition: box-shadow 280ms ease-in, border-color 180ms ease-out; }   /* the Sketcher box's halo */
+  #talk-box:focus { outline: none; border-color: rgba(216,242,106,.5); box-shadow: 0 0 18px rgba(216,242,106,.16); transition: box-shadow 180ms ease-out, border-color 180ms ease-out; }
   #talk-box::placeholder { color: var(--quiet); }
+  /* M4: before the first answer, the box breathes twice (the Sketcher box's breath); typing or blur stills it. */
+  #talk-form.breath #talk-box:focus { animation: box-breath 4.8s ease-in-out 600ms 2; }
+  @keyframes box-breath { 50% { box-shadow: 0 0 18px rgba(216,242,106,.11); } }
+  /* M5: First words · 30 Nov, a quiet divider above the first answer. Only the words glow, once. */
+  .first-words { display: flex; align-items: center; gap: 12px; margin: 18px 0 8px; font-size: 12px; color: var(--quiet); text-align: center; }
+  .first-words::before, .first-words::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  @keyframes word-lit {
+    0% { text-shadow: none; }
+    12% { text-shadow: 0 0 6px rgba(216,242,106,.55), 0 0 18px rgba(216,242,106,.22); }   /* 120 of 1020 ms */
+    100% { text-shadow: none; }
+  }
+  .lit { animation: word-lit 1020ms ease-in 1; }
+  @media (prefers-reduced-motion: reduce) { .lit, #talk-form.breath #talk-box:focus { animation: none; } #talk-box { transition: none; } }
   #talk-err { margin: 6px 2px 0; font-size: 12px; color: #F2A08C; }
   .md > * + *, .md li > * + *, .md blockquote > * + * { margin-top: 6px; }
   .md p, .md ol, .md ul, .md pre, .md blockquote { margin-bottom: 0; } .md p { margin-top: 0; }
@@ -89,6 +104,7 @@
 <script type="module">
 import { nameOf, isDraft, designHref } from '/agent-list.js';
 import { createDna } from '/fireflies-dna.js';
+import { gatheredFiles } from '/left-side.js';
 import { mountAgentPage } from '/agent-page.js';
 const mq = matchMedia('(prefers-reduced-motion: reduce)');
 let reduced = mq.matches, busy = true;
@@ -96,7 +112,7 @@ mq.addEventListener('change', e => { reduced = e.matches; busy = true; });
 // The agent's face: the same Fireflies DNA cluster as its row on the home, just bigger.
 function face(a) {
   const cv = document.getElementById('logo'); cv.hidden = false;
-  const logo = createDna(cv, { name: nameOf(a), files: a.dna || [] });
+  const logo = createDna(cv, { name: nameOf(a), files: demo != null ? a.dna || [] : gatheredFiles(a.dna || []).prefix });   // M3: the same face as on /new (learned files only)
   window.dnaLogos = [{ id: a.id, name: nameOf(a), logo }];   // read-only, for checks
   cv.addEventListener('pointerenter', () => { logo.notice(reduced); busy = true; });
   let last = performance.now();
@@ -112,7 +128,8 @@ try {
   if (demo != null) { const r = await fetch('/mock/home/' + encodeURIComponent(demo)); a = r.ok ? (await r.json()).find(x => x.id === id) : null; }
   else { const r = await fetch('/api/agents/' + encodeURIComponent(id)); a = r.ok ? await r.json() : null; }
   if (a && demo == null && isDraft(a)) location.replace(designHref(a.id));   // a draft only ever opens in agent design
-  else if (a) { face(a); await mountAgentPage({ a, demo: demo != null }); document.getElementById('views').hidden = false; }
+  else if (a) { face(a); await mountAgentPage({ a, demo: demo != null, reduced: mq.matches }); document.getElementById('views').hidden = false;
+    if (!document.getElementById('talk').hidden) document.getElementById('talk-box').focus({ preventScroll: true }); }   // M4: type at once
   else show('This agent isn’t here', 'It may have been removed.');
 } catch (e) { console.error('agent page:', e); show('Couldn’t open this agent', 'Go back and try again.'); }
 </script>

@@ -44,6 +44,14 @@
   /* The name: click it and type. Enter or a click elsewhere saves, Esc puts it back. */
   #name { margin: -2px -6px; padding: 2px 6px; border-radius: 6px; min-width: 0; font: 600 20px/1.2 var(--font);
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: text; outline: none; transition: background 160ms ease; }
+  /* M1: the first real name lights once, like a firefly's first flash. Only light moves; the colour stays. */
+  @keyframes word-lit {
+    0% { text-shadow: none; }
+    12% { text-shadow: 0 0 6px rgba(216,242,106,.55), 0 0 18px rgba(216,242,106,.22); }   /* 120 of 1020 ms */
+    100% { text-shadow: none; }
+  }
+  .lit { animation: word-lit 1020ms ease-in 1; }
+  @media (prefers-reduced-motion: reduce) { .lit { animation: none; } }
   #name:hover { background: rgba(216,242,106,.06); }
   #name:focus { background: rgba(216,242,106,.06); box-shadow: 0 0 0 1px rgba(216,242,106,.38); text-overflow: clip; }
   #menu section { position: relative; padding: 16px; margin: 0 -16px 8px; border-radius: 14px; transition: background 160ms ease; }
@@ -335,6 +343,7 @@ left = mountLeftSide({
   fetchAgent: id => fetch(`/api/agents/${encodeURIComponent(id)}`).then(r => r.ok ? r.json() : null),
   refresh: a => screen.refresh(a),
   reloadMenu: () => screen.reloadMenu(),
+  go: href => location.assign(href),   // the hand-over after Create (new-agent.js): to the agent's page, not home
 });
 left.hide = ids => screen.hide(ids);
 rmq.addEventListener('change', e => { screen.setReduced(e.matches); left.setReduced(e.matches); });

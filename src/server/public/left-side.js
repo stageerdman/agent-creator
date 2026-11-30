@@ -6,6 +6,7 @@ import { FLY, WAKE, WAKE_MS, outQuad } from './firefly-orbit.js';
 import { MENU_W, FLY_MS, spotOf, wanderAt, wanderParams, fieldLayout, dotLook, flightAt, flyerAlpha, leaveOrder } from './creation-screen.js';
 import { nameOf } from './agent-list.js';
 import { renderMarkdown } from './markdown.js';
+import { handOver, nameArrives, lightOnce, keepUnsent, takeUnsent } from './new-agent.js';
 
 export const SIT_MS = FLY_MS - 180;   // 600: the mark answers this long after the first flyer leaves
 export const WHOLE_WAIT = 1200;       // ms after the last setFiles before the shared flash
@@ -202,7 +203,7 @@ export async function streamChat({ fetch, id, message, onText = () => {}, onChan
 }
 
 /* ------------------------------------------------------------------ the page ---- */
-export function mountLeftSide({ doc = document, reduced = false, store = localStorage, fetchAgent, refresh, reloadMenu = () => {} }) {
+export function mountLeftSide({ doc = document, reduced = false, store = localStorage, fetchAgent, refresh, reloadMenu = () => {}, go = () => {} }) {   // go: the page's hand-over to /agents/:id (new-agent.html)
   const win = doc.defaultView, $ = s => doc.querySelector(s), now = () => win.performance.now();
   const markEl = $('#mark'), sky = $('#sky'), ctx = sky.getContext('2d');
   const handle = $('#handle'), chev = handle.querySelector('.chev');
@@ -249,7 +250,11 @@ export function mountLeftSide({ doc = document, reduced = false, store = localSt
     if (a.id !== id) return start(a, still);
     if (kept(store, a)) { wasKept = true; store['left.kept.' + id] = '1'; quietCards(); }   // once kept, Create never comes back
     const nm = nameOf(a);
-    if (nm !== name) { name = nm; setMark(applied, true); if (open) box.placeholder = `Tell Sketcher what ${name} is for`; }
+    if (nm !== name) {
+      const nameEl = $('#name');   // M1: the first real name from a turn lights once (never a hand rename)
+      if (nameArrives(store, id, { before: name, after: nm, viaTurn: turns.length > 0, focused: !!nameEl && doc.activeElement === nameEl })) lightOnce(nameEl, { reduced, win });
+      name = nm; setMark(applied, true); if (open) box.placeholder = `Tell Sketcher what ${name} is for`;
+    }
     const t = now(), g = geo();
     const drawn = new Map(fieldLayout(next, { width: g.fw, height: g.H }).dots.map(d => [d.id, d]));
     const newly = next.filter(f => f.state === 'processed' && known.get(f.id) !== 'processed');
@@ -272,6 +277,8 @@ export function mountLeftSide({ doc = document, reduced = false, store = localSt
     id = a.id; name = nameOf(a); files = a.dna || [];
     heldWhole = false; wasKept = kept(store, a); turns = []; drop();
     if (wasKept) store['left.kept.' + id] = '1';
+    nameArrives(store, id, { after: name, atStart: true });   // an agent that loads named never lights later
+    const unsent = takeUnsent(store, id); if (unsent) box.value = giveBack(box.value, [unsent]);   // W4: back on Edit
     log.replaceChildren(); for (const m of a.chat || []) { const you = m.who === 'you'; line(you ? 'you' : 'sketcher', m.text, !you); }   // the talk so far, after a reload too: same renderer as live
     known = new Map(files.map(f => [f.id, f.state]));
     const res = gatheredFiles(files); prev = { shown: res.shown, live: res.live };
@@ -494,7 +501,15 @@ export function mountLeftSide({ doc = document, reduced = false, store = localSt
       const r = await win.fetch(`/api/agents/${encodeURIComponent(id)}/save`, { method: 'POST' });
       if (!r.ok) throw new Error();
       wasKept = true; store['left.kept.' + id] = '1'; quietCards(); line('sketcher', 'Created. You can keep changing it.');
-    } catch { b.disabled = false; b.textContent = 'Create'; line('sketcher err', 'Couldn’t create it. Try again.'); }
+    } catch { b.disabled = false; b.textContent = 'Create'; line('sketcher err', 'Couldn’t create it. Try again.'); return; }
+    // M2: the panel steps aside, the face flashes once, then its own page. Only from this click, never on a load.
+    keepUnsent(store, id, box.value);
+    handOver({
+      id, reduced, later,
+      closePanel: () => { changedWhileOpen = false; heldWhole = false; closePanel(); },   // this flash is the one (no look-back on top)
+      notice: () => { if (mark) mark.notice(reduced); },
+      go: href => { keepUnsent(store, id, box.value); go(href); },   // words typed during the settle are kept too
+    });
   }
 
   /* ---- the sorting: on its own allocate, a file's firefly glows, then a light leaves it and flies to
