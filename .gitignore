@@ -9,6 +9,8 @@ package-lock.json
 .walkthrough-home/
 .scratch/
 .scratch-home/
+.scratch-soul/
+.tmp-test-out.txt
 # Browser-check screenshots (scripts live in updates/*/checks/)
 .tmp-test/
 
