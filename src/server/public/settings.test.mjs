@@ -66,6 +66,21 @@ test('page: vertical tabs, Sketcher selected, its panel with the Instructions fi
   assert.doesNotMatch(PAGE, />Save</, 'no Save button');
 });
 
+test('page: Consumption tab, its hidden panel, the period switch and the figures', () => {
+  assert.match(PAGE, /<button role="tab" id="tab-consumption"[^>]*aria-selected="false"[^>]*aria-controls="panel-consumption"[^>]*tabindex="-1">Consumption<\/button>/);
+  assert.match(PAGE, /<section role="tabpanel" id="panel-consumption" aria-labelledby="tab-consumption" hidden>/);
+  assert.ok(PAGE.indexOf('id="tab-sketcher"') < PAGE.indexOf('id="tab-consumption"'), 'after Sketcher');
+  for (const r of ['today', '7d', '30d', 'all']) assert.match(PAGE, new RegExp(`data-range="${r}"[^>]*aria-pressed`));
+  for (const s of ['sketcher', 'test-ground', 'conversations']) assert.match(PAGE, new RegExp(`data-source="${s}"`));
+  assert.doesNotMatch(PAGE, /data-source="other"/, 'the bare test route is not a figure of its own');
+  for (const id of ['usage', 'total-num', 'no-agents', 'estimate-note', 'usage-failed']) assert.match(PAGE, new RegExp(`id="${id}"`));
+  assert.match(PAGE, /<span class="tab-dot" aria-hidden="true"><\/span>/);
+  assert.match(PAGE, /from '\/settings-tabs\.js'/);
+  assert.match(PAGE, /from '\/consumption\.js'/);
+  assert.match(PAGE, /mountTabs\(\{/);
+  assert.match(PAGE, /mountConsumption\(\{/);
+});
+
 test('page: wiring (save, leave, keys)', () => {
   assert.match(PAGE, /from '\/settings\.js'/);
   assert.match(PAGE, /mountHome\(\{[\s\S]*flush: \(\) => saver\.flush\(\)/);
