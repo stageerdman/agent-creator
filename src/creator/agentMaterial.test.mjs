@@ -75,9 +75,9 @@ test("sections: unknown sections, skills and files are clear errors", async () =
 
 test("system prompt is editable, knowledge is read-only text, both start empty", async () => {
   const { agents, store, id } = await freshAgent();
-  assert.deepEqual(await agents.getSystemPrompt(id), { text: "" });
+  assert.deepEqual(await agents.getSystemPrompt(id), { text: "", parts: [] });
   assert.deepEqual(await agents.setSystemPrompt(id, "You are Ada."), { text: "You are Ada." });
-  assert.deepEqual(await agents.getSystemPrompt(id), { text: "You are Ada." });
+  assert.deepEqual((await agents.getSystemPrompt(id)).text, "You are Ada.");
   await assert.rejects(agents.setSystemPrompt(id, 3), { kind: "bad-input" });
   assert.deepEqual(await agents.getKnowledge(id), { text: "" });
   await store.writeText(id, "knowledge.md", "Soup is hot.");

@@ -9,6 +9,7 @@ import { applyPatch, trackHandEdits, trackHandLines } from "../draft.mjs";
 import { BadInput } from "../errors.mjs";
 import { changeFiles } from "../fileList.mjs";
 import { feedOf } from "../files.mjs";
+import { instructionsFrom } from "../instructionParts.mjs";
 import { rebuiltFeed } from "../sections.mjs";
 import { createLogger } from "../../log/logger.mjs";
 import { packSources } from "../sourceText/pack.mjs";
@@ -34,14 +35,16 @@ export function createPersonaBuilder({ store, engine, memory, forget, cap }) {
   }
 
   // Applied to the draft as it is after the reply, so nothing typed meanwhile is lost.
-  async function saveFields(id, fields) {
+  // `used`: the files read, saved as what the written instructions came from (DNA tab, 2.3).
+  async function saveFields(id, fields, used) {
     const latest = await store.loadAgent(id);
     const kept = latest.handEdited ?? [];
     const writable = Object.fromEntries(Object.entries(fields).filter(([field]) => !kept.includes(field)));
     const { draft, changed } = applyPatch(latest.draft, writable);
     const handEdited = trackHandEdits(kept, changed, "creator");
     const handLines = trackHandLines(latest.handLines, latest.draft, draft, "creator");
-    await store.saveDraft(id, { draft, handEdited, handLines });
+    const from = changed.includes("instructions") ? instructionsFrom(draft.instructions, used) : undefined;
+    await store.saveDraft(id, { draft, handEdited, handLines, instructionsFrom: from });
     return { draft, changed, kept };
   }
 
@@ -62,8 +65,8 @@ export function createPersonaBuilder({ store, engine, memory, forget, cap }) {
       const generated = readGenerated(reply.patch);
       // Written before anything turns green: a failed write bakes nothing.
       if (generated.context) await store.writeText(id, CONTEXT_FILE, generated.context);
-      const { draft, changed, kept } = await saveFields(id, generated.fields);
       const used = sources.map((source) => source.path);
+      const { draft, changed, kept } = await saveFields(id, generated.fields, used);
       const { dna, dropped } = await changeFiles(store, id, (files) => rebuiltFeed(files, PERSONA_FEED, used));
       await forget(id, dropped);
       log.info("buildPersona", "persona built", { id, used: used.length, cut: cut.length, skipped: skipped.length, changed, traceId });

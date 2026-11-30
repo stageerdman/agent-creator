@@ -8,6 +8,7 @@ import { feedOf, normalPath } from "./files.mjs";
 import { BadInput, NotFound } from "./errors.mjs";
 import { sectionFiles, skillFeed } from "./sections.mjs";
 import { KNOWLEDGE_FILE } from "./knowledge/merge.mjs";
+import { instructionParts } from "./instructionParts.mjs";
 
 const SYSTEM_PROMPT = "system-prompt.md";
 const skillBody = (skillId) => `skills/${skillId}/SKILL.md`;
@@ -23,7 +24,15 @@ export function createTexts({ store, material, now = () => new Date() }) {
   }
 
   const texts = {
-    getSystemPrompt: async (id) => ({ text: await store.readText(id, SYSTEM_PROMPT) }),
+    // → { text, parts }: text is system-prompt.md ("" until written); parts are
+    // the lines shown on the DNA tab (that file, else the draft's instructions).
+    async getSystemPrompt(id) {
+      const record = await store.loadAgent(id);
+      const text = await store.readText(id, SYSTEM_PROMPT);
+      const draft = record.draft?.instructions ?? "";
+      const parts = instructionParts({ text: text || draft, draft, handLines: record.handLines?.instructions, from: record.instructionsFrom });
+      return { text, parts };
+    },
 
     async setSystemPrompt(id, text) {
       await store.writeText(id, SYSTEM_PROMPT, requireText(text, "text"));
