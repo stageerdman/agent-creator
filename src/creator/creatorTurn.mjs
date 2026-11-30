@@ -5,6 +5,7 @@
 import { buildCreatorPrompt, buildTurnMessage } from "./creatorPrompt.mjs";
 import { saysReady } from "./creatorReply.mjs";
 import { askWithBlock } from "./askWithBlock.mjs";
+import { askedReads, readAsked, readMessage } from "./sketcher/readAsked.mjs";
 import { createLogger } from "../log/logger.mjs";
 
 const log = createLogger("creatorTurn");
@@ -17,7 +18,7 @@ const log = createLogger("creatorTurn");
 // longer has), a fresh session gets the saved `chat` replayed in full.
 export async function creatorTurn(
   { message, draft, handEdited, handLines, files, capabilities, sessionId, chat = [], systemPrompt = buildCreatorPrompt() },
-  { engine, onSay = () => {}, signal, traceId },
+  { engine, onSay = () => {}, signal, traceId, readCopy },
 ) {
   const turn = { message, draft, handEdited, handLines, files, capabilities };
   let said = false;
@@ -34,5 +35,23 @@ export async function creatorTurn(
       return replay();
     })
     : await replay();
-  return { ...reply, ready: saysReady(reply.patch) };
+  const answer = await readStep(reply, { files, readCopy, ask, onSay });
+  return { ...answer, ready: saysReady(answer.patch) };
+}
+
+// F15: when the block asks to "read" files, one more step of the same
+// session gets their text and answers. Its words follow the first ones;
+// its block's keys win over the first block's.
+async function readStep(reply, { files, readCopy, ask, onSay }) {
+  const wanted = readCopy ? askedReads(reply.patch?.read, files) : [];
+  if (!wanted.length) return reply;
+  const reads = await readAsked(wanted, readCopy);
+  log.info("creatorTurn", "read files on request", { paths: wanted.map((file) => file.path) });
+  if (reply.say) onSay("\n\n");
+  const next = await ask({ message: readMessage(reads), resumeSessionId: reply.sessionId });
+  const { read: _read, ...first } = reply.patch;
+  const patch = { ...first, ...(next.patch ?? {}) };
+  delete patch.read;
+  const say = [reply.say, next.say].filter(Boolean).join("\n\n");
+  return { say, patch: Object.keys(patch).length ? patch : null, sessionId: next.sessionId ?? reply.sessionId };
 }
