@@ -1,0 +1,83 @@
+// The capability map on screen: updates/2026-11-30 CAPABILITY-ON-SCREEN.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { capabilityView, streamCapabilities, mountCapabilities } from './capability-view.js';
+
+const map = {
+  good: [{ text: 'Dutch VAT for freelancers', from: ['kb/vat.md', 'notes/vat.md', 'kb/vat.md'] }],
+  medium: [{ text: 'Invoicing in euros', from: [] }],
+  notTrained: [],
+  sources: ['kb/vat.md'], builtAt: '2026-11-30T10:00:00Z',
+};
+
+test('capabilityView: three rows in order, each line with its files, empty rows say so', () => {
+  const v = capabilityView(map, 'Clara');
+  assert.equal(v.building, '');
+  assert.deepEqual(v.rows.map(r => r.label), ['Good at', 'Medium', 'Not trained for']);
+  assert.deepEqual(v.rows.map(r => r.hint), ['plenty in the material', 'some in the material', 'not in the material yet']);
+  assert.deepEqual(v.rows[0].lines, [{ text: 'Dutch VAT for freelancers', from: 'from vat.md' }]);
+  assert.deepEqual(v.rows[1].lines, [{ text: 'Invoicing in euros', from: '' }]);
+  assert.equal(v.rows[2].none, 'Nothing missing that we know of.');
+});
+
+test('capabilityView: no map yet is three empty rows; building names the agent', () => {
+  const v = capabilityView(null, 'Clara', true);
+  assert.equal(v.building, 'Mapping what Clara will be good at…');
+  assert.deepEqual(v.rows.map(r => r.none), ['Nothing here yet.', 'Nothing here yet.', 'Nothing missing that we know of.']);
+});
+
+const sse = s => new Response(s, { status: 200 });
+
+test('streamCapabilities: deltas, then the map; error and bad status throw', async () => {
+  const out = await streamCapabilities({ base: '/api/agents/x',
+    fetch: async () => sse(`event: delta\ndata: {"text":"Hm"}\n\nevent: done\ndata: ${JSON.stringify({ say: 'ok', map })}\n\n`) });
+  assert.deepEqual(out, map);
+  await assert.rejects(streamCapabilities({ base: '', fetch: async () => sse('event: error\ndata: {"kind":"bad-input"}\n\n') }), /bad-input/);
+  await assert.rejects(streamCapabilities({ base: '', fetch: async () => new Response('', { status: 404 }) }), /404/);
+});
+
+/* Just enough DOM for the part. */
+const tinyDoc = () => {
+  const node = tag => ({ tagName: tag, className: '', children: [], _text: '',
+    get textContent() { return [this._text, ...this.children.map(c => c.textContent)].filter(Boolean).join(' '); },
+    set textContent(v) { this._text = String(v); this.children = []; },
+    append(...c) { this.children.push(...c); }, replaceChildren(...c) { this._text = ''; this.children = c; } });
+  return { createElement: node, host: node('div') };
+};
+
+const routes = (got, build) => async (url, opts) => {
+  if (url.endsWith('/capabilities/build') && opts && opts.method === 'POST') return build();
+  if (url.endsWith('/capabilities')) return new Response(JSON.stringify(got), { status: 200 });
+  return new Response('null', { status: 404 });
+};
+
+test('mountCapabilities: a fresh map draws and builds nothing', async () => {
+  const doc = tinyDoc(); let built = 0;
+  await mountCapabilities({ doc, host: doc.host, base: '/b', name: 'Clara', fetch: routes({ map, stale: false }, () => { built++; }) });
+  assert.equal(built, 0);
+  assert.match(doc.host.textContent, /Dutch VAT for freelancers +· from vat\.md/);
+});
+
+test('mountCapabilities: stale builds and draws the new map; a failed build keeps the old one', async () => {
+  const doc = tinyDoc(), seen = [];
+  const fresh = { ...map, notTrained: [{ text: 'US payroll', from: [] }] };
+  const host = { replaceChildren: (...c) => { seen.push(c.map(n => n.textContent).join(' ')); doc.host.replaceChildren(...c); } };
+  await mountCapabilities({ doc, host, base: '/b', name: 'Clara',
+    fetch: routes({ map: null, stale: true }, () => sse(`event: done\ndata: ${JSON.stringify({ map: fresh })}\n\n`)) });
+  assert.match(seen[0], /Mapping what Clara will be good at…/);
+  assert.match(doc.host.textContent, /US payroll/);
+  assert.doesNotMatch(doc.host.textContent, /Mapping/);
+
+  const d2 = tinyDoc();
+  await mountCapabilities({ doc: d2, host: d2.host, base: '/b', name: 'Clara',
+    fetch: routes({ map, stale: true }, () => sse('event: error\ndata: {"kind":"bad-output"}\n\n')) });
+  assert.match(d2.host.textContent, /Dutch VAT/);
+  assert.doesNotMatch(d2.host.textContent, /Mapping/);
+});
+
+test('mountCapabilities: demo or an unreadable map draws the empty rows and builds nothing', async () => {
+  const doc = tinyDoc(); let built = 0;
+  await mountCapabilities({ doc, host: doc.host, base: '/b', name: 'Clara', demo: true, fetch: routes({ map: null, stale: true }, () => { built++; }) });
+  assert.equal(built, 0);
+  assert.match(doc.host.textContent, /Nothing here yet\./);
+});

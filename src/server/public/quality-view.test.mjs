@@ -75,7 +75,7 @@ test('streamQuality: progress steps, then the report; error and bad status throw
   assert.deepEqual(steps, [{ done: 1, total: 2 }]);
   await assert.rejects(streamQuality({ base: '', fetch: async () => sse('event: error\ndata: {"kind":"bad-output"}\n\n') }), /bad-output/);
   await assert.rejects(streamQuality({ base: '', fetch: async () => new Response('', { status: 404 }) }), /404/);
-  await assert.rejects(streamQuality({ base: '', fetch: async () => sse('') }), /without a report/);
+  await assert.rejects(streamQuality({ base: '', fetch: async () => sse('') }), /without a result/);
 });
 
 /* Just enough DOM for the part. */

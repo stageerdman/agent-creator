@@ -2,7 +2,7 @@
  * GET /api/agents/:id/quality; when that report is stale it starts the build and redraws as it goes.
  * Plain on purpose: reasons first, the number last and small; no colour, no motion.
  * Roadmap: updates/2026-11-30 QUALITY-ON-SCREEN. Pure rules first (quality-view.test.mjs), then the part. */
-import { parseEvents } from './left-side.js';
+import { postStream } from './post-stream.js';
 
 /* Usefulness drifts ±5–10 between runs, so it reads as a band word, never a bare number. */
 export const band = score => score >= 75 ? 'Core' : score >= 50 ? 'Relevant' : score >= 25 ? 'Loosely related' : 'Off topic';
@@ -57,21 +57,11 @@ export function qualityView(report, name, studying = null) {
 }
 
 /* POST …/quality/build: progress { done, total }* then done { report }. → the report. Throws. */
-export async function streamQuality({ fetch, base, onProgress = () => {} }) {
-  const r = await fetch(base + '/quality/build', { method: 'POST' });
-  if (!r.ok || !r.body) throw new Error(`quality: status ${r.status}`);
-  const rd = r.body.getReader(), dec = new TextDecoder();
-  let buf = '';
-  for (;;) {
-    const { value, done } = await rd.read(); if (done) break;
-    const out = parseEvents(buf + dec.decode(value, { stream: true })); buf = out.rest;
-    for (const { event, data } of out.events) {
-      if (event === 'progress' && data) onProgress(data);
-      else if (event === 'done' && data && data.report) return data.report;
-      else if (event === 'error') throw new Error(`quality: ${(data && (data.kind || data.error)) || 'error'}`);
-    }
-  }
-  throw new Error('quality: stream ended without a report');
+export function streamQuality({ fetch, base, onProgress = () => {} }) {
+  return postStream({ fetch, url: base + '/quality/build', label: 'quality', onEvent: (event, data) => {
+    if (event === 'progress' && data) onProgress(data);
+    else if (event === 'done' && data && data.report) return data.report;
+  } });
 }
 
 /* ------------------------------------------------------------------ the part ---- */
