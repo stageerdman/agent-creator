@@ -202,6 +202,7 @@ export function createAgents({
     // The three workflows (THREE-TO-THRIVE phase 4): run one, rejoin it, settle its Problems.
     runWorkflow: workflows.run,
     workflowStatus: workflows.status,
+    stopWorkflow: workflows.stop,
     decideSources,
     ...capability,
     ...createQualityBuilder({ store, engine, memory, now }),

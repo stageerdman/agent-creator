@@ -69,7 +69,7 @@ test("A: audio added in the browser is transcribed by the Knowledge run", { todo
 
 // B. The gate offers Read with Claude for a scanned PDF that has no original;
 // readWithClaude then refuses ("no original on this Mac") → the UI can't recover.
-test("B: Read with Claude is only offered when there is an original to read", { todo: "bug B" }, () => {
+test("B: Read with Claude is only offered when there is an original to read",() => {
   const [problem] = problemsOf([fromBrowser("scan.pdf", { text: "scanned-pdf" })]);
   assert.ok(!problem.fixes.includes("read-with-claude"), `offered: ${problem.fixes}`);
   const [withOriginal] = problemsOf([onDisk("scan.pdf", { text: "scanned-pdf" })]);
@@ -78,7 +78,7 @@ test("B: Read with Claude is only offered when there is an original to read", { 
 
 // C. tracked() replaces the status with { state: "stopped", problems } and
 // drops the plan; run-model.load() needs the plan, so a reload loses the gate.
-test("C: a run stopped at the gate can be rejoined after a reload", { todo: "bug C" }, async () => {
+test("C: a run stopped at the gate can be rejoined after a reload",async () => {
   const { id, run, runner } = await setup({ files: [onDisk("a.md"), onDisk("v.mp4", { text: "media" })], outcomes: { "/d/v.mp4": ["no-audio"] } });
   assert.equal(last(await run()).type, "problems");
   const status = await runner.status(id, "knowledge");
@@ -89,7 +89,7 @@ test("C: a run stopped at the gate can be rejoined after a reload", { todo: "bug
 
 // D. Status lives in memory: after an error or an app restart it is "idle",
 // though files still wait to be read. Spec: the run shows as Paused.
-test("D: a run that broke off shows as paused, also after a restart", { todo: "bug D" }, async () => {
+test("D: a run that broke off shows as paused, also after a restart",async () => {
   const boom = async () => { throw new Error("disk full"); };
   const { id, run, runner, make } = await setup({ files: [onDisk("a.md"), onDisk("t.mp3", { text: "media" })], knowledge: boom });
   await assert.rejects(run());

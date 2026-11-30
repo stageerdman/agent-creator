@@ -60,7 +60,7 @@ test("a clean run reads, transcribes and builds; the same feed again builds noth
   assert.equal(last(events).type, "done");
   assert.deepEqual(built, [id]);
   assert.equal(await store.readText(id, "sources/talk.mp3.txt"), "words of /d/talk.mp3");
-  assert.deepEqual(runner.status(id, "knowledge"), { state: "done" });
+  assert.deepEqual(await runner.status(id, "knowledge"), { state: "done" });
 
   const again = await run();
   assert.equal(again[0].toDo, 0, "Continue skips files that are done");
@@ -141,12 +141,49 @@ test("the status mid-run shows each file's step", async () => {
   const live = createWorkflowRunner({ store, memory, transcriber: slow, builders: { knowledge: async () => ({}) }, lane: createLane(), seenOf: async () => null });
   const running = live.run(id, "knowledge", {});
   await new Promise((resolve) => setTimeout(resolve, 20));
-  const now = live.status(id, "knowledge");
+  const now = await live.status(id, "knowledge");
   assert.equal(now.state, "running");
   assert.equal(now.files["t.mp3"].step, "transcribing");
   assert.equal(now.files["t.mp3"].etaSec, 5);
   release();
   await running;
-  assert.equal(live.status(id, "knowledge").state, "done");
-  assert.deepEqual(runner.status(id, "skills"), { state: "idle" });
+  assert.equal((await live.status(id, "knowledge")).state, "done");
+  assert.deepEqual(await runner.status(id, "skills"), { state: "idle" });
+});
+
+// A media file whose transcription waits until the caller's signal aborts.
+function hangingRunner(id) {
+  const memory = createSourceMemory({ store, readOriginal });
+  const transcribe = (_path, { signal }) => new Promise((_resolve, reject) => {
+    signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+  });
+  return createWorkflowRunner({ store, memory, transcriber: { transcribe, probeDuration: async () => 40 }, builders: { knowledge: async () => ({}) }, lane: createLane(), seenOf: async () => null });
+}
+const tick = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+test("a watcher leaving does not stop the run; stop does, and the run is paused", async () => {
+  const { id } = await setup({ files: [file("a.md"), file("t.mp3", { text: "media" })] });
+  const live = hangingRunner(id);
+  const watcher = new AbortController();
+  const running = live.run(id, "knowledge", { signal: watcher.signal });
+  await tick();
+  watcher.abort();
+  await tick();
+  assert.equal((await live.status(id, "knowledge")).state, "running");
+
+  assert.equal(live.stop(id, "knowledge"), true);
+  await assert.rejects(running);
+  assert.deepEqual(await live.status(id, "knowledge"), { state: "paused", done: 1, total: 2 });
+  assert.equal(live.stop(id, "knowledge"), false, "nothing left to stop");
+});
+
+test("a finished agent is idle after a restart; a new file makes it paused", async () => {
+  const { id, run, runner } = await setup({ files: [file("a.md")] });
+  await run();
+  const restarted = hangingRunner(id);
+  assert.deepEqual(await restarted.status(id, "knowledge"), { state: "idle" });
+  const { files } = await store.loadAgent(id);
+  await store.saveDraft(id, { files: [...files, file("b.md")] });
+  assert.equal((await restarted.status(id, "knowledge")).state, "paused");
+  assert.equal((await runner.status(id, "knowledge")).state, "paused", "a remembered done gives way to new files");
 });

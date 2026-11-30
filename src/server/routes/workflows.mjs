@@ -23,20 +23,28 @@ export function workflowRoutes(agents) {
     // Calling it again while it runs joins the run; after Problems are settled it continues.
     "POST /api/agents/:id/workflows/:name": async (_req, res, { params, traceId }) => {
       await agents.get(params.id); // 404 before the stream opens
-      agents.workflowStatus(params.id, params.name); // unknown workflow → 400 before the stream opens
-      await streamEvents(res, traceId, async ({ send, signal }) => {
+      await agents.workflowStatus(params.id, params.name); // unknown workflow → 400 before the stream opens
+      // Closing the stream only stops watching; the run goes on until …/stop.
+      await streamEvents(res, traceId, async ({ send }) => {
         try {
-          await agents.runWorkflow(params.id, params.name, { send, signal, traceId });
+          await agents.runWorkflow(params.id, params.name, { send, traceId });
         } catch (error) {
           send("error", errorEvent(error, traceId));
         }
       });
     },
 
-    // → { state: "idle" | "running" | "stopped" | "done", plan?, files?, problems? }.
+    // → { state: "idle" | "running" | "stopped" | "done" | "paused", plan?, files?,
+    // problems?, done?, total?, error? }: paused is worked out from the saved files.
     "GET /api/agents/:id/workflows/:name": async (_req, res, { params }) => {
       await agents.get(params.id);
-      sendJson(res, 200, agents.workflowStatus(params.id, params.name));
+      sendJson(res, 200, await agents.workflowStatus(params.id, params.name));
+    },
+
+    // Stops the run (not just a stream watching it); it becomes paused. → { stopped }.
+    "POST /api/agents/:id/workflows/:name/stop": async (_req, res, { params }) => {
+      await agents.get(params.id);
+      sendJson(res, 200, { stopped: agents.stopWorkflow(params.id, params.name) });
     },
 
     // { path | paths, fix: "keep" | "leave-out" | "undo" | "read-with-claude" }

@@ -192,4 +192,10 @@ test("bad requests are 400, unknown agents 404", async () => {
   assert.equal((await json("POST", `/api/agents/${id}/sources/decide`, { path: "b.md", fix: "burn" })).status, 400);
   assert.equal((await json("POST", `/api/agents/${id}/sources/decide`, { path: "b.md", fix: "keep" })).status, 400, "an ok file can't be kept");
   assert.equal((await call("POST", "/api/agents/0123456789ab/workflows/knowledge")).status, 404);
+  assert.equal((await json("POST", `/api/agents/${id}/workflows/nope/stop`)).status, 400);
+});
+
+test("stop with no run going says so", async () => {
+  const id = await agentWith(await onDisk("s.md", "Sigma."));
+  assert.deepEqual((await json("POST", `/api/agents/${id}/workflows/knowledge/stop`)).body, { stopped: false });
 });

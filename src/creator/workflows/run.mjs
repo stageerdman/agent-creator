@@ -29,17 +29,31 @@ async function planOf(files, { seenOf, probeDuration }) {
   return { toRead, seens, durations, event: { files: shown, toDo: toRead.length, alreadyText: files.length - toRead.length } };
 }
 
-// What the screen can rejoin: idle | running (plan, each file's step) | stopped (problems) | done.
+// What the screen can rejoin: running (plan, each file's step) | stopped
+// (plan, problems) | done. Paused and idle come from the files (statusOnDisk).
 function tracked(statuses, key, send) {
   const now = { state: "running", plan: null, files: {} };
   statuses.set(key, now);
   return (type, data) => {
     if (type === "plan") now.plan = data;
     if (type === "file") now.files[data.path] = data;
-    if (type === "problems") statuses.set(key, { state: "stopped", problems: data.problems });
+    if (type === "problems") statuses.set(key, { ...now, state: "stopped", problems: data.problems });
     if (type === "done") statuses.set(key, { state: "done" });
     send(type, data);
   };
+}
+
+const PAUSED_MESSAGE = "The run stopped: something went wrong. Continue to try again.";
+const isAbort = (error) => error?.name === "AbortError" || error?.kind === "cancelled";
+
+// No run in memory (or it broke off, or the app restarted): paused while a
+// file has no text, has a problem, or changed since the last finished build.
+function statusOnDisk(id, record, name) {
+  const files = workflowFiles(record.files ?? [], name);
+  const waiting = files.some((file) => needsReading(file, null));
+  const built = record.workflows?.[name] === feedFingerprint(id, name, files);
+  if (!files.length || (!waiting && isClear(files) && built)) return { state: "idle" };
+  return { state: "paused", done: files.filter((file) => !needsReading(file, null)).length, total: files.length };
 }
 
 // `builders`: { knowledge(id, options), instructions(id, options), skills(id, options) }.
@@ -48,6 +62,7 @@ export function createWorkflowRunner({ store, memory, transcriber, builders, lan
   const reader = createReader({ memory, transcriber, lane });
   const flights = createSingleFlight();
   const statuses = new Map();
+  const controllers = new Map();
 
   async function startsOf(id, files) {
     const starts = new Map();
@@ -80,20 +95,46 @@ export function createWorkflowRunner({ store, memory, transcriber, builders, lan
     send("done", await build(id, name, files, { send, signal, traceId }));
   }
 
+  // The run owns its abort: a watcher leaving (closing its stream) never stops
+  // it, only stop() does. A broken-off run is paused; its error stays until the next run.
+  function start(id, name, key, traceId) {
+    return (onProgress) => {
+      const controller = new AbortController();
+      controllers.set(key, controller);
+      const tell = tracked(statuses, key, (type, data) => onProgress({ type, data }));
+      return runOnce(id, name, { send: tell, signal: controller.signal, traceId })
+        .catch((error) => {
+          statuses.set(key, isAbort(error) ? { state: "paused" } : { state: "paused", error: PAUSED_MESSAGE });
+          throw error;
+        })
+        .finally(() => controllers.delete(key));
+    };
+  }
+
+  async function status(id, name) {
+    const now = statuses.get(`${id}:${requireWorkflow(name)}`);
+    if (now?.state === "running" || now?.state === "stopped") return now;
+    const disk = statusOnDisk(id, await store.loadAgent(id), name);
+    if (disk.state === "idle") return now?.state === "done" ? now : disk;
+    return now?.error ? { ...disk, error: now.error } : disk;
+  }
+
   return {
     // A second call while one runs joins it (its events from now on).
-    run(id, name, { send, signal, traceId } = {}) {
+    // `signal` only ends this caller's watching.
+    run(id, name, { send, traceId } = {}) {
       const key = `${id}:${name}`;
       requireWorkflow(name); // an unknown workflow fails before anything starts
-      return flights.run(key, (onProgress) => {
-        const tell = tracked(statuses, key, (type, data) => onProgress({ type, data }));
-        return runOnce(id, name, { send: tell, signal, traceId }).catch((error) => {
-          statuses.set(key, { state: "idle" });
-          throw error;
-        });
-      }, { onProgress: ({ type, data }) => send?.(type, data) });
+      return flights.run(key, start(id, name, key, traceId), { onProgress: ({ type, data }) => send?.(type, data) });
     },
 
-    status: (id, name) => statuses.get(`${id}:${requireWorkflow(name)}`) ?? { state: "idle" },
+    // Stops a running run (it becomes paused). → whether one was running.
+    stop(id, name) {
+      const controller = controllers.get(`${id}:${requireWorkflow(name)}`);
+      controller?.abort();
+      return Boolean(controller);
+    },
+
+    status,
   };
 }
