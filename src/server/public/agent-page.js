@@ -10,6 +10,7 @@ import { mountCapabilities } from './capability-view.js';
 import { mountDna } from './dna-view.js';
 import { knowHost } from './know-view.js';
 import { demoFetch, previewMark } from './mock-data.js';
+import { mountShare } from './share-view.js';
 
 const uniq = list => [...new Set(list.filter(Boolean))];
 const live = files => (files || []).filter(f => f && f.state !== 'removed');
@@ -102,6 +103,8 @@ export async function mountAgentPage({ doc = document, fetch = window.fetch.bind
       onSaved: n => { a.draft = { ...a.draft, name: n }; doc.title = n + ' · Agent Creator'; desc.set({ empty: invite(n) }); onRename(a); } });
   }
   const edit = $('#edit'); edit.href = editHref(id); edit.hidden = demo;
+  // Share (FULL-UX 3.1-3.3, P6 export): only a created agent, in demo too. A mock: no file, no request.
+  if (canTalk(a) && $('#share')) mountShare({ doc, link: $('#share'), header: $('header'), views: $('#views'), a, name: () => nameOf(a), reduced });
 
   // Profile: the three words, from the real capability map (P12). Not awaited: a build can take a while.
   // 1.5: each line moves between rows, kept on this Mac (localStorage 'levels.<id>'); in demo nothing is kept.
