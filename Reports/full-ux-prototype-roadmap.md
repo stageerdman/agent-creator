@@ -241,3 +241,22 @@ are mock.
 | 4.1–4.4 | `chat-history-mock.js` | Talk in `agent-page.js` |
 
 No step touches `settings.html` or `settings.js`.
+
+---
+
+## What is left (30 Nov)
+
+Every step above (FULL-UX 0 to 4.4) works and was clicked on 30 Nov. So
+did Eraser's fixes E1 to E8 and the Build an agent flow (pick, drop,
+chat). `npm test`: 596 pass, 0 fail.
+
+What's left is a short list, L1 to L5, in
+`updates/2026-11-25 FULL-UX - OPEN/update v1.md` under "What is left
+(30 Nov)":
+- two browser checks that still expect the old page (L1, L2);
+- deleting an agent, which has a real route but no screen (L3);
+- leftovers of the deleted 25 Nov build: dead mock routes and an old walk
+  script (L4, L5).
+
+The real backend the mocks wait for (P6, P7, P11, P9) is listed there under
+"For Uncle Bob".
