@@ -45,6 +45,18 @@ test("dnaOf: oldest first, topic is the top folder, old files take the fallback"
   assert.deepEqual(dnaOf(undefined, "2026-11-01T00:00:00.000Z"), []);
 });
 
+test("dnaOf: a granted folder's file carries its source, and a mark when it can't be used yet", () => {
+  const at = "2026-11-01T00:00:00.000Z";
+  const [video, note] = dnaOf([
+    { path: "Courses/a.mp4", name: "a.mp4", size: 9, feeds: [], addedAt: at, source: "/Users/me/Courses/a.mp4" },
+    { path: "Courses/b.md", name: "b.md", size: 9, feeds: [], addedAt: at, source: "/Users/me/Courses/b.md" },
+  ], at);
+  assert.equal(video.source, "/Users/me/Courses/a.mp4");
+  assert.equal(video.mark, "media");
+  assert.equal(note.source, "/Users/me/Courses/b.md");
+  assert.equal("mark" in note, false);
+});
+
 test("addFiles: a file without a path fails fast", () => {
   assert.throws(() => addFiles([], [{ name: "x" }]), { kind: "bad-input" });
   assert.throws(() => addFiles([], [{ path: "./" }]), { kind: "bad-input" });

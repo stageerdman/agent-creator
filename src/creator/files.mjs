@@ -14,6 +14,7 @@
 // took out after it was baked: it stays, red, until the next full rebuild.
 
 import { BadInput } from "./errors.mjs";
+import { unusableReason } from "./folderAccess/receipt.mjs";
 
 // The two machines that each get their own feed of files. Skills add one
 // feed each, "skill:<id>" (see sections.mjs).
@@ -83,13 +84,21 @@ export const feedOf = (files, feed) => files.filter((file) => !file.removed && f
 // colour. A file without a stamp (saved before addedAt existed) takes
 // `fallbackAt`, the agent's own createdAt. sizeBytes is null when unknown.
 // `state` is how the firefly glows (stateOf).
-// → [{ id, name, sizeBytes, addedAt, topic, state }].
+// A file from a granted folder also carries `source` (its real path, so the
+// field groups it by folder) and, when it can't be used yet, `mark`
+// (unusableReason: drawn as a hollow ring, DESIGN §T2 E).
+// → [{ id, name, sizeBytes, addedAt, topic, state, source?, mark? }].
 export function dnaOf(files = [], fallbackAt) {
   return files
-    .map((file) => ({
-      id: file.path, name: file.name, sizeBytes: file.size ?? null,
-      addedAt: file.addedAt || fallbackAt, topic: topicOf(file.path), state: stateOf(file),
-    }))
+    .map((file) => {
+      const entry = {
+        id: file.path, name: file.name, sizeBytes: file.size ?? null,
+        addedAt: file.addedAt || fallbackAt, topic: topicOf(file.path), state: stateOf(file),
+      };
+      if (!file.source) return entry;
+      const mark = unusableReason(file);
+      return mark ? { ...entry, source: file.source, mark } : { ...entry, source: file.source };
+    })
     .sort((a, b) => (Date.parse(a.addedAt) || 0) - (Date.parse(b.addedAt) || 0));
 }
 
