@@ -53,9 +53,12 @@ function problemOf(file, start) {
   const reason = level === "pending" ? "no-copy" : file.text;
   return {
     path: file.path, name: file.name, kind: gateKind(file.path), level: level === "doubtful" ? "doubtful" : "failed",
-    reason, why: whyOf(reason), start: start ? start.slice(0, STARTS) : null, fixes: fixesOf(reason),
+    reason, why: whyOf(reason), start: start ? start.slice(0, STARTS) : null, fixes: fixesFor(file, reason),
   };
 }
+
+// Claude can only read a file that has an original to read.
+const fixesFor = (file, reason) => fixesOf(reason).filter((fix) => fix !== "read-with-claude" || file.source);
 
 // `starts`: Map<path, the copy's text> for files that have one. Every file
 // the transcriber couldn't find is one grouped Problem: one fix for the pile.
