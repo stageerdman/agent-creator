@@ -1,6 +1,7 @@
 // The one way files come in: a Finder pick or a drop becomes [{ path, size }] and goes into a new
 // agent's DNA (POST /api/agents, then POST /api/agents/:id/files in batches), never into chat.
-// Only paths and sizes leave the page: the creator never reads content.
+// Then each file's bytes follow, one at a time (PUT /api/agents/:id/sources?path=…), so the server
+// can make its .txt copy: the Sketcher, the capability map and the quality scores read those copies.
 //
 //   createIntake({ api, emit }).take(source, read)
 //     read(found) → Promise<[{ path, size }]>, calling found(newEntries) as entries are read
@@ -9,10 +10,18 @@
 //     found    { entries, total }             each time more entries were read (the field lights them)
 //     progress { sent, total }                after each saved batch
 //     done     { agentId, agent, added, dna } the agent as the server has it now
+//     stored   { path, sent, total, error? }  after each file's bytes were sent (or skipped / failed)
 //     error    { message, started }           'busy', 'no files found', or the server's words
-// A failed save removes the half-made agent. It never navigates: the screen decides.
+// A failed save removes the half-made agent; a failed byte upload only says so (the file stays in
+// the DNA without a text copy). It never navigates: the screen decides.
 
 export const BATCH = 500;   // ~60 bytes a file, far under the server's 1 MB body cap
+export const MAX_FILE_BYTES = 50_000_000;   // the server's upload cap (http.mjs MAX_UPLOAD_BYTES)
+
+/* The File behind each entry, kept beside it so only { path, size } go into the JSON. */
+const files = new WeakMap();
+export const fileOf = entry => files.get(entry) || null;
+const entryOf = (path, file) => { const e = { path, size: +file.size || 0 }; files.set(e, file); return e; };
 
 export function chunks(list, size = BATCH) {
   const out = [];
@@ -29,7 +38,7 @@ export function entriesOfFiles(files) {
   const out = [];
   for (const f of files || []) {
     const path = clean(f.relativePath || f.webkitRelativePath || f.name);
-    if (path && !isHidden(path)) out.push({ path, size: +f.size || 0 });
+    if (path && !isHidden(path)) out.push(entryOf(path, f));
   }
   return out;
 }
@@ -51,7 +60,7 @@ export async function entriesOfDrop(dataTransfer, found = () => {}) {
   const batches = dir => { const reader = dir.createReader(); return () => new Promise(res => reader.readEntries(res, () => res([]))); };
   async function walk(entry, fallback = null) {
     if (!entry || entry.name.startsWith('.')) return;
-    if (entry.isFile) { const f = (await fileOf(entry)) || fallback; if (f) push({ path: clean(entry.fullPath || entry.name), size: +f.size || 0 }); return; }
+    if (entry.isFile) { const f = (await fileOf(entry)) || fallback; if (f) push(entryOf(clean(entry.fullPath || entry.name), f)); return; }
     if (!entry.isDirectory) return;
     const next = batches(entry), dirs = [];
     for (let batch = await next(); batch.length; batch = await next()) {
@@ -66,19 +75,35 @@ export async function entriesOfDrop(dataTransfer, found = () => {}) {
 }
 
 export function httpApi(fetchFn = fetch) {
-  async function call(method, url, body) {
-    const res = await fetchFn(url, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body && JSON.stringify(body) });
+  async function answer(res) {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || `The app answered ${res.status}.`);
     return data;
   }
+  const call = async (method, url, body) =>
+    answer(await fetchFn(url, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body && JSON.stringify(body) }));
   const at = id => `/api/agents/${encodeURIComponent(id)}`;
   return {
     createAgent: async () => (await call('POST', '/api/agents')).id,
     addFiles: (id, files) => call('POST', `${at(id)}/files`, { files }),
     getAgent: id => call('GET', at(id)),
     removeAgent: id => call('DELETE', at(id)),
+    putSource: async (id, path, file) =>
+      answer(await fetchFn(`${at(id)}/sources?path=${encodeURIComponent(path)}`, { method: 'PUT', body: file })),
   };
+}
+
+/* One file at a time keeps memory to one file's bytes; a failure is told and the rest still go. */
+async function sendBytes(api, emit, agentId, entries) {
+  let sent = 0;
+  for (const entry of entries) {
+    const file = fileOf(entry);
+    let error;
+    if (!file) error = 'no bytes';
+    else if (entry.size > MAX_FILE_BYTES) error = 'too big';
+    else await api.putSource(agentId, entry.path, file).catch(e => { error = e.message; });
+    emit('stored', { path: entry.path, sent: ++sent, total: entries.length, ...(error && { error }) });
+  }
 }
 
 export function createIntake({ api, emit, batch = BATCH }) {
@@ -86,6 +111,15 @@ export function createIntake({ api, emit, batch = BATCH }) {
   async function take(source, read) {
     if (busy) return emit('error', { message: 'busy', started: false });
     busy = true;
+    try {
+      const saved = await save(source, read);
+      if (saved) await sendBytes(api, emit, saved.agentId, saved.entries);   // still busy: a second intake waits for the bytes
+    } finally {
+      busy = false;
+    }
+  }
+  /* → { agentId, entries } once the DNA is saved, or null after telling the error. */
+  async function save(source, read) {
     let started = false, total = 0, agentId = null;
     try {
       const entries = await read(list => {
@@ -105,11 +139,11 @@ export function createIntake({ api, emit, batch = BATCH }) {
       }
       const agent = await api.getAgent(agentId).catch(() => ({ id: agentId, dna: result.dna }));
       emit('done', { agentId, agent, added, dna: result.dna });
+      return { agentId, entries };
     } catch (error) {
       if (agentId) await Promise.resolve().then(() => api.removeAgent(agentId)).catch(() => {});   // a failed save leaves no agent
       emit('error', { message: error.message, started });
-    } finally {
-      busy = false;
+      return null;
     }
   }
   return { take, isBusy: () => busy };

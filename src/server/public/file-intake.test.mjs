@@ -6,11 +6,12 @@ import { join } from "node:path";
 import { createAgentStore } from "../../creator/index.mjs";
 import { createApp } from "../app.mjs";
 import { createFakeEmbedder } from "../../creator/knowledge/fakeEmbedder.mjs";
-import { chunks, createIntake, entriesOfDrop, entriesOfFiles, httpApi, isHidden } from "./file-intake.js";
+import { chunks, createIntake, entriesOfDrop, entriesOfFiles, fileOf, httpApi, isHidden, MAX_FILE_BYTES } from "./file-intake.js";
 
 // The real server and store, in a temp home: the intake's whole path to the DNA.
 const home = await mkdtemp(join(tmpdir(), "agent-creator-intake-"));
-const server = createApp({}, { store: createAgentStore({ home }), embedder: createFakeEmbedder() }).listen(0);
+const store = createAgentStore({ home });
+const server = createApp({}, { store, embedder: createFakeEmbedder() }).listen(0);
 const base = `http://localhost:${server.address().port}`;
 after(async () => {
   server.close();
@@ -52,6 +53,7 @@ test("a dropped folder is walked to any depth, every batch, hidden left out; fou
     ["bio.pdf", 9], ["course/intro.txt", 1], ["course/week 1/a.md", 3], ["course/week 1/b.md", 4], ["course/week 1/deep/c.pdf", 5],
   ]);
   assert.ok(parts.length > 1, "entries are told as they are read, not all at the end");
+  assert.ok(list.every((e) => fileOf(e) && JSON.stringify(e) === JSON.stringify({ path: e.path, size: e.size })), "each keeps its File, outside the JSON");
   assert.deepEqual(parts.flat(), list);
   assert.deepEqual(await entriesOfDrop({ items: [{ kind: "string" }], files: [] }), []);
 });
@@ -84,11 +86,11 @@ test("an intake lands every file in a new agent's DNA with real size and added t
   const picked = Array.from({ length: 5 }, (_, i) => ({ name: `${i}.md`, size: 10 + i, webkitRelativePath: `notes/${i}.md` }));
   await createIntake({ api, emit, batch: 2 }).take("pick", pick(picked));
 
-  assert.deepEqual(names(), ["start", "found", "progress", "progress", "progress", "done"]);
+  assert.deepEqual(names().slice(0, 6), ["start", "found", "progress", "progress", "progress", "done"]);
   assert.deepEqual(events[0][1], { source: "pick" });
   assert.equal(events[1][1].total, 5);
   assert.deepEqual(events.slice(2, 5).map(([, d]) => d), [{ sent: 2, total: 5 }, { sent: 4, total: 5 }, { sent: 5, total: 5 }]);
-  const done = events.at(-1)[1];
+  const done = events.find(([name]) => name === "done")[1];
   assert.equal(done.added.length, 5);
   assert.equal(done.agent.id, done.agentId);
   assert.deepEqual(done.dna.map((d) => [d.id, d.sizeBytes, d.topic]), picked.map((f, i) => [f.webkitRelativePath, 10 + i, "notes"]));
@@ -106,7 +108,38 @@ test("a drop starts at its first real entry, not before", async () => {
   const drop = dropOf(entry("n", { "a.md": 1, "b.md": 2, "c.md": 3 }));
   await createIntake({ api, emit }).take("drop", (found) => entriesOfDrop(drop, found));
   assert.deepEqual(names().slice(0, 3), ["start", "found", "found"]);
-  assert.equal(names().at(-1), "done");
+  assert.ok(names().includes("done"));
+  assert.equal(names().at(-1), "stored");
+});
+
+const fileNamed = (path, text) => Object.assign(new File([text], path.split("/").pop()), { webkitRelativePath: path });
+
+test("after the DNA is saved each file's bytes follow, so its text copy is there to read", async () => {
+  const { events, emit } = recorder();
+  const picked = [fileNamed("course/a.md", "Breathing slows the heart."), fileNamed("course/b.txt", "Sleep before ten.")];
+  await createIntake({ api, emit }).take("pick", pick(picked));
+
+  const stored = events.filter(([name]) => name === "stored").map(([, d]) => d);
+  assert.deepEqual(stored, [{ path: "course/a.md", sent: 1, total: 2 }, { path: "course/b.txt", sent: 2, total: 2 }]);
+  const { agentId } = events.find(([name]) => name === "done")[1];
+  const saved = await (await fetch(`${base}/api/agents/${agentId}`)).json();
+  assert.deepEqual(saved.files.map((f) => [f.path, f.text]), [["course/a.md", "ok"], ["course/b.txt", "ok"]]);
+  assert.match(await store.readText(agentId, "sources/course/a.md.txt"), /Breathing slows the heart/);
+});
+
+test("a too-big file and a failed upload are told; the rest still go and the agent stays", async () => {
+  const { events, emit, names } = recorder();
+  const sent = [];
+  const flaky = { ...api, putSource: async (id, path, file) => { sent.push(path); if (path === "x/bad.md") throw new Error("disk full"); return api.putSource(id, path, file); } };
+  const big = { webkitRelativePath: "x/big.pdf", size: MAX_FILE_BYTES + 1 };
+  await createIntake({ api: flaky, emit }).take("pick", pick([big, fileNamed("x/bad.md", "a"), fileNamed("x/ok.md", "b")]));
+
+  assert.ok(!names().includes("error"));
+  assert.deepEqual(sent, ["x/bad.md", "x/ok.md"], "the too-big file is never sent");
+  assert.deepEqual(events.filter(([name]) => name === "stored").map(([, d]) => [d.path, d.error]),
+    [["x/big.pdf", "too big"], ["x/bad.md", "disk full"], ["x/ok.md", undefined]]);
+  const { agentId } = events.find(([name]) => name === "done")[1];
+  assert.equal((await fetch(`${base}/api/agents/${agentId}`)).status, 200);
 });
 
 test("nothing usable → no start, 'no files found' and no agent is made", async () => {
@@ -127,7 +160,7 @@ test("a second intake while one runs is refused as busy; the first one still fin
   await intake.take("drop", pick([{ name: "b.md", size: 1 }]));
   assert.deepEqual(events.find(([n]) => n === "error"), ["error", { message: "busy", started: false }]);
   await first;
-  assert.equal(names().at(-1), "done");
+  assert.deepEqual(names().slice(-2), ["done", "stored"]);
   assert.equal(intake.isBusy(), false);
 });
 

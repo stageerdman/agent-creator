@@ -51,4 +51,21 @@ Features `f-build-an-agent-chat-drag-drop-or-pick-fo`,
 
 ## Status
 
-- [ ] Phase 1  - [ ] Phase 2  - [ ] Phase 3
+- [x] Phase 1  - [x] Phase 2  - [x] Phase 3 (2026-11-30)
+
+Phase 1: `file-intake.js` keeps each entry's File in a WeakMap (`fileOf`),
+`createIntake` sends the bytes after `done` and emits `stored { path, sent,
+total, error? }` per file ("too big" over 50 MB, the server's words on a
+failure). Tests: `file-intake.test.mjs` (copy is made and readable, too big
+never sent, one failure doesn't stop the rest, entries' JSON is path+size).
+Phase 2: `quality.test.mjs` — a knowledge file with no disk path is readable
+0 → PUT bytes → readable 1, structure scored, report stale. F15 reads
+`file.text === "ok"` copies, which the intake test proves are there; the
+capability map reads the same usable copies, so it goes stale the same way.
+Phase 3: `npm test` green.
+
+Still open (not this item): `markFiles` is load-modify-save without a lock,
+so an upload's text mark could race a chat turn's save of the file list.
+Leaving /new mid-upload (Create, then the agent page) stops the rest of the
+uploads; those files stay "no text yet". Frontend may show "Reading n of m"
+from `stored` events; nothing is required.

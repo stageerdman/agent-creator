@@ -78,6 +78,20 @@ test("build streams progress, then done with the report; GET reads it back, fres
   assert.equal((await getReport(id)).stale, true, "a new source makes the report stale");
 });
 
+test("a browser-dropped file (no disk path) is readable once the page sends its bytes", async () => {
+  const { id } = await json("POST", "/api/agents");
+  await json("POST", `/api/agents/${id}/sections/knowledge/files`, { files: [{ path: "dropped.md", size: 20 }] });
+  const before = await getReport(id);
+  assert.deepEqual([before.progress.readable, before.files[0].structure], [0, null]);
+
+  const put = await fetch(`${base}/api/agents/${id}/sources?path=dropped.md`, { method: "PUT", body: "# Floats\n\nSet the level." });
+  assert.equal((await put.json()).text, "ok");
+  const after = await getReport(id);
+  assert.equal(after.progress.readable, 1);
+  assert.ok(after.files[0].structure.score >= 0);
+  assert.equal(after.stale, true, "the new copy is waiting to be scored");
+});
+
 test("the scores never reach the agent itself when it talks", async () => {
   garbage = false;
   const id = await agentWithKnowledge("weber.md", "Jets, floats and chokes on the Weber DCOE.");

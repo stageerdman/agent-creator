@@ -31,11 +31,13 @@
       <home>/agents/<id>/sources/<path>.txt (updates/2026-11-28 TXT-MEMORY);
       embedding/chunking should read those copies.
 
-- [ ] Browser drops send no bytes yet, so a file dropped on the page (no
+- [x] Browser drops send no bytes yet, so a file dropped on the page (no
       disk path) gets no .txt copy. The server takes them: PUT
       /api/agents/:id/sources?path=<rel> with the raw file as body →
       { path, text }. Wire file-intake.js to send it after POST .../files.
-      Owner: Jony.
+      Owner: Jony. Closed 2026-11-30 by Uncle Bob (BROWSER-BYTES):
+      file-intake.js sends each picked/dropped file's bytes after `done`,
+      one at a time, skipping files over 50 MB.
 
 - [ ] A .txt copy made from disk is not refreshed when its original
       changes later (it is kept on purpose so moves don't break the agent).
