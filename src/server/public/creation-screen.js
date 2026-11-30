@@ -256,7 +256,7 @@ async function call(method, url, body) {
   return data;
 }
 
-export function mountCreation({ doc = document, reduced = false, onDna = null } = {}) {
+export function mountCreation({ doc = document, reduced = false, onDna = null, onRename = null } = {}) {   // onRename(agent): a hand rename was saved
   const $ = s => doc.querySelector(s);
   const body = doc.body, win = doc.defaultView;
   const field = createField($('#flies'), () => reduced);
@@ -312,7 +312,7 @@ export function mountCreation({ doc = document, reduced = false, onDna = null } 
     const old = nameWas, want = cancelName ? old : nextName(old, nameEl.textContent);
     nameEl.textContent = want; nameEl.scrollLeft = 0;
     if (!agent || want === old) return;
-    try { agent.draft = await call('PUT', base() + 'draft', { name: want }); nameEl.textContent = nameOf(agent); }
+    try { agent.draft = await call('PUT', base() + 'draft', { name: want }); nameEl.textContent = nameOf(agent); if (onRename) onRename(agent); }
     catch (e) { nameEl.textContent = old; note(`Couldn't rename. ${e.message}`); }
   });
   async function reloadMenu() {

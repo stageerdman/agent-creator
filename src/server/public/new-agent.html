@@ -337,7 +337,7 @@ const $ = s => document.querySelector(s);
 const pick = $('#pick'), input = $('#folder');
 const rmq = matchMedia('(prefers-reduced-motion: reduce)');
 let left = null;
-const screen = mountCreation({ reduced: rmq.matches, onDna: (a, o) => left && left.onDna(a, o) });
+const screen = mountCreation({ reduced: rmq.matches, onDna: (a, o) => left && left.onDna(a, o), onRename: a => left && left.renamed(a) });
 left = mountLeftSide({
   reduced: rmq.matches,
   fetchAgent: id => fetch(`/api/agents/${encodeURIComponent(id)}`).then(r => r.ok ? r.json() : null),

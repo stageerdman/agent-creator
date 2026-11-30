@@ -136,6 +136,7 @@
 import { gatherToRing, isGathering } from './firefly-gather.js';
 import { ageLabel, sortAgents, filterAgents, nameOf, descOf, openHref } from './agent-list.js';
 import { createDna } from './fireflies-dna.js';
+import { faceFiles } from './left-side.js';   // E3: the same face as on its page and on /new
 import { mountCorner } from './settings-corner.js';
 
 const $ = s => document.querySelector(s);
@@ -170,7 +171,7 @@ function build() {
     if (descOf(a)) { const d = document.createElement('span'); d.className = 'desc'; d.textContent = descOf(a); text.appendChild(d); }
     const age = document.createElement('span'); age.className = 'age'; age.title = fullDate(a.createdAt);
     row.append(cv, text, age); li.appendChild(row); ol.appendChild(li);
-    const r = { a, li, cv, age, c: createDna(cv, { name: nameOf(a), files: a.dna || [] }), seen: false, busy: true };
+    const r = { a, li, cv, age, c: createDna(cv, { name: nameOf(a), files: faceFiles(a, demo != null) }), seen: false, busy: true };
     const notice = () => { r.c.notice(reduced); r.busy = true; };
     row.addEventListener('pointerenter', notice);
     row.addEventListener('focus', notice);

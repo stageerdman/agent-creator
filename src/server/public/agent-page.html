@@ -104,7 +104,7 @@
 <script type="module">
 import { nameOf, isDraft, designHref } from '/agent-list.js';
 import { createDna } from '/fireflies-dna.js';
-import { gatheredFiles } from '/left-side.js';
+import { faceFiles } from '/left-side.js';
 import { mountAgentPage } from '/agent-page.js';
 const mq = matchMedia('(prefers-reduced-motion: reduce)');
 let reduced = mq.matches, busy = true;
@@ -112,7 +112,7 @@ mq.addEventListener('change', e => { reduced = e.matches; busy = true; });
 // The agent's face: the same Fireflies DNA cluster as its row on the home, just bigger.
 function face(a) {
   const cv = document.getElementById('logo'); cv.hidden = false;
-  const logo = createDna(cv, { name: nameOf(a), files: demo != null ? a.dna || [] : gatheredFiles(a.dna || []).prefix });   // M3: the same face as on /new (learned files only)
+  const logo = createDna(cv, { name: nameOf(a), files: faceFiles(a, demo != null) });   // M3: the same face as on /new (learned files only)
   window.dnaLogos = [{ id: a.id, name: nameOf(a), logo }];   // read-only, for checks
   cv.addEventListener('pointerenter', () => { logo.notice(reduced); busy = true; });
   let last = performance.now();

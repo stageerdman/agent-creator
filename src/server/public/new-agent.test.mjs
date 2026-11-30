@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { afterCreate, agentHref, handOver, nameArrives, lightOnce, keepUnsent, takeUnsent, PANEL_AT, FACE_AT, HAND_AT, HAND_AT_STILL, LIT_MS } from './new-agent.js';
+import { faceFiles, gatheredFiles, WHOLE_WAIT } from './left-side.js';
+import { afterCreate, agentHref, handOver, nameArrives, nameTyped, oneMoment, lightOnce, keepUnsent, takeUnsent, PANEL_AT, FACE_AT, HAND_AT, HAND_AT_STILL, LIT_MS } from './new-agent.js';
 
 const run = reduced => {
   const at = [], calls = { close: 0, notice: 0, go: [] };
@@ -79,6 +80,60 @@ test('M1. lightOnce adds .lit and takes it off at its end; Reduce Motion never l
   assert.ok(timer.ms > LIT_MS);
   assert.equal(lightOnce(el, { reduced: true }), false);
   assert.ok(!cls.has('lit'));
+});
+
+test('E1. a hand rename from Untitled, then a turn brings the same name: no light', async () => {
+  const s = {};
+  assert.equal(nameTyped(s, 'a', 'Untitled'), false, 'not a real name: the moment stays');
+  assert.equal(s['left.named.a'], undefined);
+  assert.equal(nameTyped(s, 'a', 'Clara'), true);
+  assert.equal(s['left.named.a'], '1', 'used up, with no light');
+  // the turn's refresh, even if left-side's name were still Untitled
+  assert.equal(nameArrives(s, 'a', { before: 'Untitled', after: 'Clara', viaTurn: true }), false, 'no .lit');
+  const src = await readFile(new URL('./left-side.js', import.meta.url), 'utf8');
+  const fn = src.slice(src.indexOf('function renamed('), src.indexOf('const area ='));
+  assert.ok(/nameTyped\(store, id/.test(fn) && /name = nm;/.test(fn) && !/lightOnce/.test(fn), 'renamed keeps the name in step and never lights');
+  assert.ok(/onDna, renamed,/.test(src));
+  const cs = await readFile(new URL('./creation-screen.js', import.meta.url), 'utf8');
+  assert.ok(/'draft', \{ name: want \}\);[^\n]*if \(onRename\) onRename\(agent\);/.test(cs), 'the creation screen tells left-side after a saved rename');
+  const html = await readFile(new URL('./new-agent.html', import.meta.url), 'utf8');
+  assert.ok(/onRename: a => left && left\.renamed\(a\)/.test(html));
+});
+
+test('E2. a file reaches processed 300 ms after an ok save: notice() still plays exactly once', async () => {
+  // left-side's own pieces: the whole-flash timer (WHOLE_WAIT after the last setMark) goes through the gate.
+  const moment = oneMoment(), q = [], calls = { notice: 0 };
+  const later = (fn, ms) => q.push({ fn, ms });
+  const flashSide = () => { if (!moment.quiet()) calls.notice++; };
+  moment.begin();
+  handOver({ id: 'a', later, closePanel: () => {}, notice: () => calls.notice++, go: () => {} });
+  later(() => flashSide(), 300 + WHOLE_WAIT);   // the last file whole at 300 ms → its flash at 1500 ms
+  later(() => flashSide(), 400 + 220);           // a look-back at the panel's close
+  q.sort((x, y) => x.ms - y.ms).forEach(x => x.fn());
+  assert.equal(calls.notice, 1, 'one moment, one flash');
+  moment.end(); flashSide(); assert.equal(calls.notice, 2, 'a load ends the moment');
+  const src = await readFile(new URL('./left-side.js', import.meta.url), 'utf8');
+  assert.equal(src.match(/mark\.notice\(/g).length, 2, 'only flashSide and the hand-over flash the mark');
+  assert.ok(/const flashSide = \(\) => \{ if \(mark && !moment\.quiet\(\)\) mark\.notice\(reduced\); \};/.test(src));
+  const keep = src.slice(src.indexOf('async function keep('));
+  assert.ok(keep.indexOf('moment.begin()') > 0 && keep.indexOf('moment.begin()') < keep.indexOf('handOver('), 'the gate shuts before the hand-over');
+  assert.ok(/drop\(\); moment\.end\(\);/.test(src), 'a load opens it again');
+});
+
+test('E3. one waiting and one removed file: the same dots on Home and on its page', async () => {
+  const a = { id: 'x', dna: [
+    { id: 'p', state: 'processed', sizeBytes: 900, addedAt: '2026-11-30T10:00:00Z' },
+    { id: 'w', state: 'unprocessed', sizeBytes: 900, addedAt: '2026-11-30T10:01:00Z' },
+    { id: 'r', state: 'removed', sizeBytes: 900, addedAt: '2026-11-30T10:02:00Z' },
+  ] };
+  assert.deepEqual(faceFiles(a).map(f => f.id), gatheredFiles(a.dna).prefix.map(f => f.id), 'the rule /new uses');
+  assert.ok(!faceFiles(a).some(f => f.id === 'r' || f.id === 'w'), 'no waiting, no removed');
+  assert.equal(faceFiles(a, true).length, 3, 'a demo row keeps all its files');
+  assert.deepEqual(faceFiles({}), []);
+  for (const page of ['./agent-home.html', './agent-page.html']) {
+    const html = await readFile(new URL(page, import.meta.url), 'utf8');
+    assert.ok(/files: faceFiles\(a, demo != null\)/.test(html), page + ' draws its face with faceFiles');
+  }
 });
 
 test('W4. unsent Sketcher words are kept at Create and given back once on Edit', () => {

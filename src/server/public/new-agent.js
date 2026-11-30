@@ -1,7 +1,8 @@
 /* new-agent.js: the arc after Create on /new (updates/2026-11-30 CREATING-A-SOUL, 02-merlin-magic.md).
    M1 the name lights once · M2 Create: panel steps aside, the face flashes, then the hand-over to
    /agents/:id · W4 unsent Sketcher words are kept for Edit. Pure rules, tested in new-agent.test.mjs;
-   left-side.js calls them where the name changes and where the save answers ok. */
+   left-side.js calls them where the name changes and where the save answers ok.
+   Eraser's fixes (04-eraser-review.md): E1 a hand rename never lights · E2 one flash per moment. */
 
 export const PANEL_AT = 400;        // ms after an ok save: the panel steps aside (time to read the line)
 export const FACE_AT = 620;         // the face flashes once, where the eye lands (after the 220 ms slide)
@@ -35,6 +36,21 @@ export function nameArrives(store, id, { before, after, viaTurn = false, focused
   if (real(before) || !viaTurn || focused) return false;
   store[key] = '1';
   return true;
+}
+
+/* E1. A hand rename to a real name uses up the moment, with no light: only a name that came from
+   Sketcher can ever light. → true when it was a real name (left-side then keeps its own name in step). */
+export function nameTyped(store, id, name) {
+  if (!id || !real(name)) return false;
+  store['left.named.' + id] = '1';
+  return true;
+}
+
+/* E2. One moment, one flash: once the hand-over starts, no other flash plays on /new (a whole mark
+   or a look-back that falls in the settle only remembers). begin() at the ok save; a load ends it. */
+export function oneMoment() {
+  let on = false;
+  return { begin() { on = true; }, end() { on = false; }, quiet: () => on };
 }
 
 /* Light a word once: the class goes on animationend (or after LIT_MS), so it can't replay. */
