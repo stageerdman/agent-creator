@@ -214,6 +214,7 @@ export function mountLeftSide({ doc = document, reduced = false, store = localSt
   let glows = new Map(), sorters = [], lastLeave = -1e9, sorted = { count: 0, last: [] }, tookSeen = 0;   // the sorting
   let open = false, changedWhileOpen = false, heldWhole = false, wasKept = false, grow = 1, handleAt = 0, blinkAt = -1e9, blinks = 0, pollT = 0;
   let turns = [];   // the turns running or waiting, in send order (the box is never locked)
+  let handing = false;   // E2: set once Create's hand-over starts; no other mark.notice on /new after that
   const T = () => timings(reduced);
   const later = (fn, ms) => { const h = win.setTimeout(fn, ms); timers.push(h); return h; };
   const gap = () => parseFloat(win.getComputedStyle ? win.getComputedStyle(panel).left : 0) || 0;   // the floating panel's gap from the window edge (its CSS left)
@@ -239,7 +240,7 @@ export function mountLeftSide({ doc = document, reduced = false, store = localSt
     markEl.style.transform = grow === 1 ? '' : `scale(${grow.toFixed(4)})`;
     if (wholeDue(store, id, { shown: list.length, live: prev.live, atStart: fresh })) {
       if (open) heldWhole = true;   // held: the one flash plays on close
-      else later(() => { if (open) heldWhole = true; else mark.notice(reduced); }, WHOLE_WAIT);
+      else later(() => { if (open) heldWhole = true; else if (!handing) mark.notice(reduced); }, WHOLE_WAIT);   // E2: the hand-over's flash is the only one
     }
     kick();
   }
@@ -269,13 +270,22 @@ export function mountLeftSide({ doc = document, reduced = false, store = localSt
     if (plan.setAt <= t) setMark(prefix); else later(() => setMark(prefix), plan.setAt - t);
     schedulePoll();
   }
+  /* E1: a hand rename that saved. The name is the person's own: remember it as arrived (no light),
+     and keep this side's name in step so a later turn's refresh doesn't see it as new. */
+  function renamed(a) {
+    if (!a || a.id !== id) return;
+    const nm = nameOf(a);
+    nameArrives(store, id, { after: nm, atStart: true });
+    if (nm === name) return;
+    name = nm; setMark(applied, true); if (open) box.placeholder = `Tell Sketcher what ${name} is for`;
+  }
   const area = g => ({ w: g.fw, h: g.H, pad: 32 });
   function refreshHidden() { if (api.hide) api.hide([...flown]); }
 
   function start(a, still) {
     timers.forEach(h => win.clearTimeout(h)); timers = []; flyers = []; sorters = []; glows = new Map();
     id = a.id; name = nameOf(a); files = a.dna || [];
-    heldWhole = false; wasKept = kept(store, a); turns = []; drop();
+    heldWhole = false; handing = false; wasKept = kept(store, a); turns = []; drop();
     if (wasKept) store['left.kept.' + id] = '1';
     nameArrives(store, id, { after: name, atStart: true });   // an agent that loads named never lights later
     const unsent = takeUnsent(store, id); if (unsent) box.value = giveBack(box.value, [unsent]);   // W4: back on Edit
@@ -338,7 +348,7 @@ export function mountLeftSide({ doc = document, reduced = false, store = localSt
     handle.focus();
     const end = () => {
       if (!open) panel.hidden = true;
-      if (mark && closeFlash({ changed: changedWhileOpen, held: heldWhole, reduced })) mark.notice(reduced);
+      if (mark && !handing && closeFlash({ changed: changedWhileOpen, held: heldWhole, reduced })) mark.notice(reduced);
       changedWhileOpen = false; heldWhole = false;
     };
     if (T().close) later(end, T().close); else end();
@@ -504,6 +514,7 @@ export function mountLeftSide({ doc = document, reduced = false, store = localSt
     } catch { b.disabled = false; b.textContent = 'Create'; line('sketcher err', 'Couldn’t create it. Try again.'); return; }
     // M2: the panel steps aside, the face flashes once, then its own page. Only from this click, never on a load.
     keepUnsent(store, id, box.value);
+    handing = true;
     handOver({
       id, reduced, later,
       closePanel: () => { changedWhileOpen = false; heldWhole = false; closePanel(); },   // this flash is the one (no look-back on top)
@@ -611,7 +622,7 @@ export function mountLeftSide({ doc = document, reduced = false, store = localSt
   }
 
   const api = {
-    onDna, hide: null,
+    onDna, renamed, hide: null,
     setReduced(v) { reduced = !!v; panel.classList.toggle('still', reduced); if (reduced) land(false); kick(); },
     isOpen: () => open,
     info: () => ({
