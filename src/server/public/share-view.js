@@ -4,21 +4,8 @@
  * Esc or Close returns, focus back on the link. Preview mark "no file is made yet". No fetch, no download.
  * Spec: design/full-ux-build-plan.md, Reports/full-ux-prototype-magic.md. Tested in share-view.test.mjs. */
 import { previewMark } from './mock-data.js';
-import { travels, STAYS, formatSize, wouldBeMade } from './export-import-mock.js';
-
-/* A Travels list (also used by Import): each row a lit dot, its words and, for a file, its size. */
-export function manifestList(doc, { parts = [], files = [] }, dim = false) {
-  const ul = doc.createElement('ul'); ul.className = 'manifest';
-  const row = (text, size) => { const li = doc.createElement('li'); const left = doc.createElement('span');
-    left.style.display = 'flex'; left.style.alignItems = 'center'; left.style.gap = '8px';
-    const dot = doc.createElement('span'); dot.className = dim ? 'dot dim' : 'dot'; dot.setAttribute('aria-hidden', 'true');
-    left.append(dot, doc.createTextNode(text)); li.append(left);
-    if (size != null) { const s = doc.createElement('span'); s.className = 'size'; s.textContent = formatSize(size); li.append(s); }
-    ul.append(li); };
-  for (const p of parts) row(p);
-  for (const f of files) row(f.name, f.size);
-  return ul;
-}
+import { travels, STAYS, formatSize, wouldBeMade, manifestList } from './export-import-mock.js';
+export { manifestList };   // the one Travels list, shared with Import (lives in export-import-mock.js)
 
 export function mountShare({ doc = document, link, header, views, a, name, reduced = false, later = setTimeout }) {
   link.hidden = false; link.setAttribute('href', '#'); link.setAttribute('role', 'button');
