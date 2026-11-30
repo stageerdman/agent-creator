@@ -47,13 +47,16 @@ export const problemKey = p => p.path || 'group:' + (p.paths || []).join('|');
 export const problemPaths = p => (p.path ? [p.path] : p.paths || []);
 export const markOf = level => (level === 'failed' ? 'No text' : 'Needs a look');
 
-const TICK_MS = 10000;   // the time on the line changes at most every 10 s
+const TICK_MS = 60000;   // G8: the time on the line changes at most once a minute
+const UP = 1.2;          // … and goes up only when the new guess is 20 % or more higher
 
 export function runModel({ now = Date.now } = {}) {
-  let phase = 'idle', error = '', step = null, total = 0, files = new Map(), problems = [], decided = new Map(), shown = null, shownAt = 0;
+  let phase = 'idle', error = '', step = null, count = null, total = 0, files = new Map(), problems = [], decided = new Map(), shown = null, shownAt = 0;
+  let had = 0, stopping = false, stopFailed = false;   // had: files with text when a paused run came back with no plan
 
   const reset = plan => {
-    files = new Map(); problems = []; decided = new Map(); error = ''; step = null; shown = null; shownAt = 0;
+    files = new Map(); problems = []; decided = new Map(); error = ''; step = null; count = null; shown = null; shownAt = 0;
+    had = 0; stopping = false; stopFailed = false;
     for (const f of (plan && plan.files) || []) files.set(f.path, { ...f, step: f.level ? 'done' : 'todo', before: !!f.level });
     total = files.size;
   };
@@ -75,13 +78,12 @@ export function runModel({ now = Date.now } = {}) {
     }
     return media ? sec : null;
   };
-  // Never goes up, changes at most every 10 s.
+  // Changes at most once a minute; goes down freely, up only by 20 % or more.
   const left = () => {
     const raw = rawLeft();
     if (raw == null) return null;
     const t = now();
-    if (shown == null) { shown = raw; shownAt = t; }
-    else if (t - shownAt >= TICK_MS) { shown = Math.min(shown, raw); shownAt = t; }
+    if (shown == null || (t - shownAt >= TICK_MS && (raw < shown || raw >= shown * UP))) { shown = raw; shownAt = t; }
     return shown;
   };
 
@@ -95,13 +97,21 @@ export function runModel({ now = Date.now } = {}) {
     if (event === 'plan') { reset(d); phase = 'plan'; }
     else if (event === 'file') { merge(d); phase = 'running'; }
     else if (event === 'problems') { problems = (d.problems || []).slice(); phase = 'gate'; }
-    else if (event === 'step') { step = d.name; phase = 'building'; }
+    else if (event === 'step') { step = d.name; count = d.total ? { done: d.done || 0, total: d.total } : null; phase = 'building'; }
     else if (event === 'done') phase = 'done';
-    else if (event === 'error') { phase = 'paused'; error = d.kind === 'cancelled' ? '' : d.message || ''; }
+    else if (event === 'error') { phase = 'paused'; stopping = false; error = d.kind === 'cancelled' ? '' : d.message || ''; }
+    if (event !== 'error' && event !== 'file') stopFailed = false;   // a refused Stop shows until the run moves on a stage
   }
 
-  /* The GET status: { state, plan, files, problems }. running → drawn as running; stopped → the gate. */
+  /* The GET status. running → drawn as running; stopped → the gate (both with their plan);
+   * paused { done, total, message? } → Paused with Continue (G10: it may have no plan, after a restart). */
   function load(s) {
+    if (s && s.state === 'paused') {
+      reset(s.plan); total = files.size || s.total || 0; had = s.done || 0;
+      for (const d of Object.values(s.files || {})) merge(d);
+      phase = 'paused'; error = s.message || '';
+      return true;
+    }
     if (!s || !s.plan || (s.state !== 'running' && s.state !== 'stopped')) return false;
     reset(s.plan);
     for (const d of Object.values(s.files || {})) merge(d);
@@ -111,6 +121,8 @@ export function runModel({ now = Date.now } = {}) {
   }
 
   function line() {
+    if (stopping) return { text: 'Stopping…', action: null };
+    if (stopFailed && (phase === 'plan' || phase === 'running')) return { text: "Couldn't stop", action: 'stop', again: true };
     if (phase === 'plan') {
       const media = all().filter(f => !f.before && isMedia(f.kind)), cant = all().filter(f => f.before && f.level === 'failed').length;
       const time = media.length ? left() : null;
@@ -124,7 +136,7 @@ export function runModel({ now = Date.now } = {}) {
       if (behind) return { text: `Waiting for ${behind}'s files` + (time != null ? ` · then ${timeText(time)}` : ''), action: 'stop' };
       return { text: `${doneCount()} of ${total}` + (time != null ? ' · ' + leftText(time) : ''), action: 'stop' };
     }
-    if (phase === 'paused') return { text: `Paused · ${hasText()} of ${total} have text` + (error ? ' · ' + error : ''), action: 'continue' };
+    if (phase === 'paused') return { text: `Paused · ${files.size ? hasText() : had} of ${total} have text` + (error ? ' · ' + error : ''), action: 'continue' };
     if (phase === 'gate') {
       const u = undecided(), out = outCount();
       const need = u.reduce((n, p) => n + problemPaths(p).length, 0);
@@ -132,7 +144,12 @@ export function runModel({ now = Date.now } = {}) {
       if (u.length) return { text: `${u.length} need you · ${have} have text`, action: 'continue', ready: false, live: `${u.length} need you` };
       return { text: `All set · ${have} have text` + (out ? `, ${out} taken out` : ''), action: 'continue', ready: true, live: 'All set' };
     }
-    if (phase === 'building') return { text: step === 'embedding' ? 'Learning…' : 'Merging…', action: null };
+    if (phase === 'building') {
+      if (step !== 'embedding') return { text: 'Merging…', action: null };
+      return { text: 'Learning…' + (count ? ` ${count.done} of ${count.total}` : ''), action: null };
+    }
+    // Done: the run card ends on this line; the agent page lets it go (the view decides).
+    if (phase === 'done') return { text: 'Done · ' + plural(total, 'file'), action: null, done: true };
     return null;
   }
 
@@ -154,7 +171,10 @@ export function runModel({ now = Date.now } = {}) {
 
   return {
     apply, load, line, rowNote,
-    stop() { if (phase !== 'idle' && phase !== 'done') { phase = 'paused'; error = ''; } },
+    stop() { if (phase !== 'idle' && phase !== 'done') { phase = 'paused'; error = ''; stopping = false; stopFailed = false; } },
+    /* G16: Stop asked of the server: Stopping… until it says yes (then stop()) or no (Couldn't stop · Try again). */
+    askStop() { stopping = true; stopFailed = false; },
+    stopRefused() { stopping = false; stopFailed = true; },
     decide(key, fix) { if (fix === 'undo') decided.delete(key); else decided.set(key, fix); },
     /* Read with Claude gave a new reason: the problem stays, with that reason. */
     replace(key, next) { problems = problems.map(p => (problemKey(p) === key ? next : p)); },

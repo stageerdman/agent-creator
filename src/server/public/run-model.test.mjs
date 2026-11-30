@@ -44,18 +44,24 @@ test('plan line: files, what to transcribe, what it cannot read', () => {
   assert.equal(m.line().text, '1 file · on this Mac');
 });
 
-test('running: count, time left that never goes up and moves at most every 10 s', () => {
+test('running (G8): time left moves at most once a minute, and up only by 20 % or more', () => {
   const now = clock(), m = runModel({ now });
   m.apply('plan', plan);
-  m.apply('file', { path: 'a.mp3', step: 'transcribing', level: 'pending', etaSec: 33 });
-  const first = m.line().text;
-  assert.match(first, /^2 of 5 · about 2 min left$/);
-  now.add(5000);
-  assert.equal(m.line().text, first);
+  m.apply('file', { path: 'a.mp3', step: 'transcribing', level: 'pending', etaSec: 600 });
+  assert.equal(m.line().text, '2 of 5 · about 11 min left');   // 600 + 63 (b) + 2 (c) s
+  now.add(30000);
+  assert.equal(m.line().text, '2 of 5 · about 11 min left');   // 30 s: not yet
+  now.add(30000);
+  assert.equal(m.line().text, '2 of 5 · about 10 min left');   // a minute: down (605 s)
+  m.apply('file', { path: 'a.mp3', etaSec: 700 });              // a bit slower (645 s, < 20 % up): stays
+  now.add(60000);
+  assert.equal(m.line().text, '2 of 5 · about 10 min left');
+  m.apply('file', { path: 'a.mp3', etaSec: 1500 });             // much slower (1445 s): goes up
+  assert.equal(m.line().text, '2 of 5 · about 24 min left');
+  m.apply('file', { path: 'a.mp3', etaSec: 300 });              // then faster: not within the minute
+  now.add(30000);
+  assert.equal(m.line().text, '2 of 5 · about 24 min left');
   m.apply('file', { path: 'a.mp3', step: 'done', level: 'ok' });
-  m.apply('file', { path: 'b.mp4', step: 'transcribing', level: 'pending', etaSec: 300 });   // a slower guess: still never up
-  now.add(10000);
-  assert.equal(m.line().text, '3 of 5 · about 2 min left');
   m.apply('file', { path: 'b.mp4', step: 'done', level: 'ok' });
   assert.equal(m.line().text, '4 of 5');   // only reading left: no time
 });
@@ -136,9 +142,36 @@ test('building and done', () => {
   assert.deepEqual(m.line(), { text: 'Merging…', action: null });
   m.apply('step', { name: 'embedding' });
   assert.equal(m.line().text, 'Learning…');
+  m.apply('step', { name: 'embedding', done: 12, total: 18 });   // G21
+  assert.equal(m.line().text, 'Learning… 12 of 18');
   m.apply('done', {});
-  assert.equal(m.line(), null);
+  assert.deepEqual(m.line(), { text: 'Done · 5 files', action: null, done: true });
   assert.equal(m.rowNote('a.mp3'), null);
+});
+
+test('G10: a paused run comes back with no plan, with its counts and plain message', () => {
+  const m = runModel({ now: clock() });
+  assert.equal(m.load({ state: 'paused', done: 5, total: 19 }), true);
+  assert.equal(m.phase, 'paused');
+  assert.deepEqual(m.line(), { text: 'Paused · 5 of 19 have text', action: 'continue' });
+  m.load({ state: 'paused', done: 5, total: 19, message: 'The disk is full' });
+  assert.equal(m.line().text, 'Paused · 5 of 19 have text · The disk is full');
+  m.apply('plan', plan);   // Continue: the fresh plan counts again
+  assert.equal(m.line().action, 'stop');
+});
+
+test('G16: Stopping…, then Paused; a refused stop says so and the run goes on', () => {
+  const m = runModel({ now: clock() });
+  m.apply('plan', plan);
+  m.askStop();
+  assert.deepEqual(m.line(), { text: 'Stopping…', action: null });
+  m.stopRefused();
+  assert.deepEqual(m.line(), { text: "Couldn't stop", action: 'stop', again: true });
+  m.apply('file', { path: 'a.mp3', step: 'done', level: 'ok' });
+  assert.equal(m.line().text, "Couldn't stop");   // the run went on; the line still says so
+  m.askStop();
+  m.apply('error', { kind: 'cancelled', message: 'Stopped.' });
+  assert.equal(m.line().text, 'Paused · 2 of 5 have text');
 });
 
 test('load: a stopped run comes back as the gate, a running one as running', () => {

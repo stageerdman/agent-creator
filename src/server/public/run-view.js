@@ -17,7 +17,7 @@ const OUT = 'taken out of Knowledge · still on this Mac · ';
 /* line: the <p> under the part's title. list: the <ul> of rows. rowFor(path) → a fileRow (file-row.js) or null;
  * addRow(file) → a new row for a file the list doesn't have yet. onDone({ read, out }): the run finished. */
 export function mountRun({ doc = document, fetch, url, name = 'knowledge', line, list, rowFor, addRow = () => null,
-  now = Date.now, win = doc.defaultView, onDone = () => {} }) {
+  now = Date.now, win = doc.defaultView, onDone = () => {}, showDone = false }) {
   const el = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const button = (cls, text, aria, on) => { const b = el('button', cls, text); b.type = 'button'; if (aria) b.setAttribute('aria-label', aria); b.addEventListener('click', on); return b; };
   const call = async (method, path, body) => {
@@ -103,7 +103,7 @@ export function mountRun({ doc = document, fetch, url, name = 'knowledge', line,
 
   function render() {
     const l = m.line();
-    line.hidden = !l;
+    line.hidden = !l || (!!l.done && !showDone);   // §3.1: Knowledge's line goes away when done; the /new card keeps `Done · n files`
     if (l) {
       words.textContent = l.text;
       act.hidden = !l.action;
