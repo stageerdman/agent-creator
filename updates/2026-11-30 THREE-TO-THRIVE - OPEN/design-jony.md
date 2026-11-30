@@ -24,7 +24,7 @@ Everything below is that path and nothing else.
 | **Picking only part of a big pile before starting** (roadmap open question) | The plan line gives the time before anything is spent. `Stop` keeps what's done, and `Leave out` exists at the gate. A picker would add a screen for a rare case. |
 | **A separate run screen, upload screen or queue window** | The run shows where the files were given: the RAG files part on the agent page, or a card in the Sketcher log on `/new`. No new place to learn. |
 | **Three different gates** | One component, `run-view.js`, in both homes. Same words, same order, same keys (roadmap: one way to do each thing). |
-| **Per-file Stop / Retry** | One `Stop` for the run. A retry can't fix a broken file, so it would be a dishonest button (Eraser's earlier "Try again only where it can work"). A timeout that might work next time goes again on Continue (§3.4). |
+| **Per-file Stop / Retry** | One `Stop` for the run. A retry can't fix a broken file, so it would be a dishonest button (Eraser's earlier "Try again only where it can work"). The one case a retry can fix, a timeout, retries by itself (§3.4). |
 | **A percent bar for the whole run** | Overall is a count and a time (`5 of 19 · about 6 min left`). Only the file being transcribed gets a thin line, because that's where "is it stuck?" happens (D2). |
 | **Two words for "not finished"** ("stopped" by the user vs. app quit vs. error) | One state, **Paused**, with its reason on the line. One action out: Continue. |
 | **"Keep" as the fix word** | `Keep` is a finish word in this app (design rule: never reused for something smaller). The fix is **`Use it`**. |
@@ -88,8 +88,10 @@ It takes `{ host, rowFor(path), stream, get }`, so it doesn't care which home it
   rows scroll inside it after 6 rows (`max-height` 6 × 32 px).
 - The card stays in the log where it was posted. It's never posted twice: new files join it.
 - **If the Sketcher panel is closed** when the run reaches the gate, the panel handle shows the status line's
-  short form, `2 need you`, in `--text`. Opening the panel scrolls the card into view. While the run is still
-  going, the handle shows nothing new (the ring on `/new` already moves).
+  short form, `2 need you`, in `--text`. It counts only files that need a choice, never files still running.
+  One click on the handle opens the panel with the card scrolled so its first problem row is at the top, and
+  focus on that row's first fix. While the run is still going, the handle shows nothing new (the ring on `/new`
+  already moves). This is the only place the count shows outside the card: no toast and no tab dot (Eraser).
 
 ### 2.3 Coming back (D5, behaviour 8)
 
@@ -184,22 +186,25 @@ sentence, no full stop.
 | Reason | Level | `whyOf` | Fixes offered |
 |---|---|---|---|
 | `no-transcriber` | failed | `The transcriber isn't on this Mac` | Leave out · Fix text |
-| `unreadable-media` | failed | `This file can't be played` | Leave out · Fix text |
+| `unreadable-media` | failed | `This file can't be played · another copy of it may work` | Leave out · Fix text |
 | `no-audio` | failed | `No sound in this video` | Leave out · Fix text |
-| `transcribe-timeout` | failed | `Took too long and was stopped · it goes again on Continue` | Leave out · Fix text |
+| `transcribe-timeout` | failed | `Took too long twice and was stopped` | Leave out · Fix text |
 | `empty` | failed | `No words in it` | Leave out · Fix text |
 | `scanned-pdf` | failed | `Pictures of pages, no text in them` | Read with Claude · Leave out · Fix text |
-| `unreadable-pdf` | failed | `This PDF is locked or broken` | Leave out · Fix text |
-| `binary` | failed | `Not a kind of file it can read` | Leave out · Fix text |
+| `unreadable-pdf` | failed | `This PDF is locked or broken · an unlocked copy may work` | Leave out · Fix text |
+| `binary` | failed | `Not a kind of file it can read · save it as PDF or text` | Leave out · Fix text |
 | `little-speech` | doubtful | `Very little speech: mostly music or silence` | Use it · Leave out · Fix text |
 | `low-confidence` | doubtful | `Hard to make out: maybe another language or poor sound` | Use it · Leave out · Fix text |
 | `partly-scanned` | doubtful | `Some pages are pictures, their text is missing` | Use it · Read with Claude · Leave out · Fix text |
 | `garbled-pdf` | doubtful | `Some text came out as junk` | Use it · Leave out · Fix text |
 | `bad-encoding` | doubtful | `Some letters came out wrong` | Use it · Leave out · Fix text |
 
-`transcribe-timeout` is the one failure that a second try can fix, so it's the one failed file that Continue
-tries once more without a choice (the run treats it as undecided-but-retryable). If it times out again, it
-says `Took too long again` and needs a choice like any other failure.
+For every row the next step sits right beside the line, in its fixes. The `· …` endings tell the user what they
+can do outside the app, and only where a fix is out there.
+
+`transcribe-timeout` is the one failure that a second try can fix, and a local try costs nothing. So the run
+**retries it once by itself, at once** (it goes to the back of the queue, and the row says `Waiting` again).
+Only a second timeout becomes a problem row (Eraser). A passing hiccup never reaches the user.
 
 ---
 
@@ -347,8 +352,9 @@ Nothing in this design is without a goal.
   `[n] need you · [m] have text` · `All set · [m] have text, [l] left out` · `Merging…` ·
   `Writing the instructions…` · `Done · [n] files` · `Text ready` · `Text ready · [n] files` · `Waiting` ·
   `Reading…` · `Transcribing · about [t] left` · `less than a minute` · `almost done` · `Needs a look` ·
-  `No text` · the 13 `whyOf` lines in §3.4 · `Took too long again` · `Using it…` · `Leaving out…` ·
-  `Reading with Claude…` · `used` · `used by the Sketcher` · `left out` · `left out by the Sketcher` ·
+  `No text` · the 13 `whyOf` lines in §3.4 · `Using it…` · `Leaving out…` ·
+  `Reading with Claude…` · `used` · `used by the Sketcher` · `used earlier` · `left out` ·
+  `left out by the Sketcher` · `left out earlier` ·
   `your text` · `Paste the text of [name]` · `Sends this PDF to Claude and uses tokens, for this file only` ·
   `Couldn't reach Claude. Try again.` · `[n] need you` (handle) · `The transcriber isn't on this Mac, so audio
   and video have no text`.
@@ -362,22 +368,26 @@ Nothing in this design is without a goal.
 
 1. **One decision per file, per agent** (not per workflow). A file the user left out on `/new` is left out
    of Knowledge too, so one pile never stops the user twice. The roadmap says "leaves this workflow's feed".
-   I'm asking for per agent. If Columbo keeps it per workflow, the second gate shows the earlier decision
-   already made (`left out`), so it still never asks again.
+   I'm asking for per agent (Eraser approved). A remembered choice is never hidden: in a later run its row
+   shows `used earlier · Undo` / `left out earlier · still on this Mac · Undo`, and the row doesn't count
+   toward `need you`. **If the file's content changes** (a new size or hash on upload), the decision is
+   dropped and the file is judged again.
 2. **`fix: "undo"`** on `POST …/sources/decide` puts a file back to undecided (needed for Undo in §4.2).
 3. **`file.step` for Read with Claude:** the row needs `reading-with-claude` while the call runs, so that
    coming back mid-call shows `Reading with Claude…`.
 4. **`plan.files[].level`** for kinds known to fail before reading (`binary`), so they're marked at once (§1).
 5. **Queue wait:** a `file` event with `step: "waiting"` and `behind: "<other agent name>"` when the single
    queue is busy with another agent.
-6. **`transcribe-timeout` retries once on Continue** (§3.4). A second timeout gets the reason
-   `transcribe-timeout` again with `again: true`.
+6. **`transcribe-timeout` retries once by itself** (§3.4): after the first timeout the file goes to the back
+   of the queue (`step: "waiting"`). Only the second timeout gives the mark `transcribe-timeout`.
 
 ## 9. Open for Columbo (not designed, on purpose)
 
 - **Big media files and the 50 MB upload cap.** `file-intake.js` sends bytes with `MAX_FILE_BYTES = 50 MB`.
   A 70-minute video is bigger than that. In the Mac app the transcriber should get the file's real path, not
   an upload. This needs an answer before Phase 6, or long videos will fail before the gate ever sees them.
+  Design position (Eraser agrees): **no "file too large" message for normal long videos.** Read the file from
+  its path, or upload it in chunks. The cap is how the system is built, not a user problem.
 - **Telling the user a long run finished while they're in another app** (sound, dock badge). Behaviour 1 is
   the top score, but it needs new code in the Mac shell. Propose it as its own feature if first users ask.
 - Read with Claude metered as `sketcher` or `transform`: no change to this design either way.
@@ -401,6 +411,11 @@ Nothing in this design is without a goal.
 - [ ] `Continue` while something is undecided moves focus to it and the line says what's left. Once all is
       decided, `Continue` builds, and Knowledge rows light once when learned.
 - [ ] A Sketcher decision shows `… by the Sketcher · Undo` and never changes a row the user decided.
+- [ ] A file left out in an earlier run shows `left out earlier · … · Undo` and doesn't stop the run. A changed
+      copy of it is judged again.
+- [ ] A file that times out once goes again by itself. Only a second timeout makes a problem row.
+- [ ] With the Sketcher panel closed at the gate, the handle says `[n] need you`. One click opens the card at
+      the first problem, with focus on its first fix.
 - [ ] The same gate (same DOM, same words) on the agent page and in the `/new` card.
 - [ ] Keyboard alone gets through the whole gate, and a screen reader reads each row as name, mark, why.
 - [ ] Checked by what the eye sees in an offscreen headless browser: the dots' colours, the 40 % name, the
