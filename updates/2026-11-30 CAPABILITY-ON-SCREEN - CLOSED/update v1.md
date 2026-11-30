@@ -50,4 +50,10 @@ them, each with the files it rests on.
 
 ## Status
 
-- [ ] Phase 1  - [ ] Phase 2  - [ ] Phase 3  - [ ] Phase 4  - [ ] Phase 5
+- [x] Phase 1  - [x] Phase 2  - [x] Phase 3  - [x] Phase 4  - [x] Phase 5
+
+Ship check (2026-11-30): server run on PORT; `/api/agents/:id/capabilities`,
+`/capability-view.js` and `/post-stream.js` answer 200. The 33 saved agents
+answer `{ map: null, stale: false }`: none of their used files has an
+original path, so there's nothing to copy or map. New agents get copies as
+their files are used, and the build starts from the screen.
