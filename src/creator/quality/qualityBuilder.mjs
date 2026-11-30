@@ -4,6 +4,7 @@
 // the agent itself reads (talk, persona build) ever opens it.
 
 import { askWithBlock } from "../askWithBlock.mjs";
+import { createSingleFlight } from "../singleFlight.mjs";
 import { BadInput, BadOutput } from "../errors.mjs";
 import { createLogger } from "../../log/logger.mjs";
 import { CONTEXT_FILE } from "../persona/personaBuilder.mjs";
@@ -77,47 +78,55 @@ export function createQualityBuilder({ store, engine, memory, now = () => new Da
     }
   }
 
+  async function build(id, { onProgress, traceId }) {
+    const files = await memory.copySources(id, { traceId });
+    const { draft } = await store.loadAgent(id);
+    const current = await currentOf(id, draft, files);
+    if (!current.parts.length) throw new BadInput("No source with text yet: add files the agent uses first.");
+    const ask = (input, tag) => askWithBlock(engine, input, tag, { traceId });
+    const batches = batchesOf(needsScore(current.saved, current.parts, current.agentFingerprint), USEFULNESS_BATCH);
+    const personaDue = current.personaFingerprint !== null && current.saved?.persona?.fingerprint !== current.personaFingerprint;
+    const total = batches.length + (personaDue ? 1 : 0);
+    let done = 0;
+    let succeeded = 0;
+    onProgress({ done, total });
+
+    const kept = new Set(current.parts.map((part) => part.path));
+    const scored = Object.fromEntries(Object.entries(current.saved?.files ?? {}).filter(([path]) => kept.has(path)));
+    for (const batch of batches) {
+      const scores = await tryCall("usefulness batch", () => scoreBatch(batch, current, ask), { id, size: batch.length, traceId });
+      if (scores) {
+        Object.assign(scored, scores);
+        succeeded++;
+      }
+      onProgress({ done: ++done, total });
+    }
+    let persona = current.personaFingerprint === null ? null : current.saved?.persona ?? null;
+    if (personaDue) {
+      const rating = await tryCall("persona rating", () => ratePersona(current, ask), { id, traceId });
+      if (rating) {
+        persona = rating;
+        succeeded++;
+      }
+      onProgress({ done: ++done, total });
+    }
+    if (total > 0 && succeeded === 0) throw new BadOutput("No scoring call gave a usable answer: nothing was saved.");
+
+    const saved = { files: scored, persona, builtAt: now().toISOString() };
+    await store.writeText(id, QUALITY_FILE, JSON.stringify(saved, null, 2));
+    log.info("buildQuality", "quality built", { id, calls: total, succeeded, files: current.parts.length, traceId });
+    return reportOf({ ...current, files, saved });
+  }
+
+  const flight = createSingleFlight();
+
   return {
     // → the report (qualityReport.mjs). No usable source is BadInput; calls
-    // made with none usable is BadOutput, and nothing is saved.
-    async buildQuality(id, { onProgress = () => {}, signal, traceId } = {}) {
-      const files = await memory.copySources(id, { traceId });
-      const { draft } = await store.loadAgent(id);
-      const current = await currentOf(id, draft, files);
-      if (!current.parts.length) throw new BadInput("No source with text yet: add files the agent uses first.");
-      const ask = (input, tag) => askWithBlock(engine, input, tag, { signal, traceId });
-      const batches = batchesOf(needsScore(current.saved, current.parts, current.agentFingerprint), USEFULNESS_BATCH);
-      const personaDue = current.personaFingerprint !== null && current.saved?.persona?.fingerprint !== current.personaFingerprint;
-      const total = batches.length + (personaDue ? 1 : 0);
-      let done = 0;
-      let succeeded = 0;
-      onProgress({ done, total });
-
-      const kept = new Set(current.parts.map((part) => part.path));
-      const scored = Object.fromEntries(Object.entries(current.saved?.files ?? {}).filter(([path]) => kept.has(path)));
-      for (const batch of batches) {
-        const scores = await tryCall("usefulness batch", () => scoreBatch(batch, current, ask), { id, size: batch.length, traceId });
-        if (scores) {
-          Object.assign(scored, scores);
-          succeeded++;
-        }
-        onProgress({ done: ++done, total });
-      }
-      let persona = current.personaFingerprint === null ? null : current.saved?.persona ?? null;
-      if (personaDue) {
-        const rating = await tryCall("persona rating", () => ratePersona(current, ask), { id, traceId });
-        if (rating) {
-          persona = rating;
-          succeeded++;
-        }
-        onProgress({ done: ++done, total });
-      }
-      if (total > 0 && succeeded === 0) throw new BadOutput("No scoring call gave a usable answer: nothing was saved.");
-
-      const saved = { files: scored, persona, builtAt: now().toISOString() };
-      await store.writeText(id, QUALITY_FILE, JSON.stringify(saved, null, 2));
-      log.info("buildQuality", "quality built", { id, calls: total, succeeded, files: current.parts.length, traceId });
-      return reportOf({ ...current, files, saved });
+    // made with none usable is BadOutput, and nothing is saved. One build per
+    // agent: a call while one runs joins it. No abort signal on purpose: a
+    // closed page must not lose scores already paid for.
+    buildQuality(id, { onProgress, traceId } = {}) {
+      return flight.run(id, (shared) => build(id, { onProgress: shared, traceId }), { onProgress });
     },
 
     // → the report. Reads the copies already kept; never calls the engine.

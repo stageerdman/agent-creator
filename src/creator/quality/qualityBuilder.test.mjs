@@ -102,6 +102,22 @@ test("buildQuality rates the persona in its own call; a changed background makes
   assert.ok(isPersonaCall(engine.seen[2]));
 });
 
+test("buildQuality: a second build while one runs joins it, one engine call for both", async () => {
+  const id = await agentWith({ "a.md": "Alpha text." }, [source("a.md", ["rag"])]);
+  const engine = fakeEngine();
+  const builder = builderWith(engine);
+  const joined = [];
+
+  const [first, second] = await Promise.all([
+    builder.buildQuality(id),
+    builder.buildQuality(id, { onProgress: (step) => joined.push(step) }),
+  ]);
+
+  assert.equal(engine.seen.length, 1);
+  assert.deepEqual(second, first);
+  assert.deepEqual(joined.at(-1), { done: 1, total: 1 });
+});
+
 test("buildQuality: no usable source is BadInput, before any engine call", async () => {
   const id = await agentWith({}, [source("pic.png", ["rag"], { text: "binary" })]);
   const engine = fakeEngine();

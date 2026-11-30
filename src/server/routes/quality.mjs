@@ -10,9 +10,10 @@ export function qualityRoutes(agents) {
     // | error { kind } ("bad-input" when no source has text, "bad-output" when no call was usable).
     "POST /api/agents/:id/quality/build": async (_req, res, { params, traceId }) => {
       await agents.get(params.id); // 404 before the stream opens
-      await streamEvents(res, traceId, async ({ send, signal }) => {
+      // No signal: the build outlives a closed page and joins one already running.
+      await streamEvents(res, traceId, async ({ send }) => {
         const onProgress = (step) => send("progress", step);
-        send("done", { report: await agents.buildQuality(params.id, { onProgress, signal, traceId }) });
+        send("done", { report: await agents.buildQuality(params.id, { onProgress, traceId }) });
       });
     },
 
