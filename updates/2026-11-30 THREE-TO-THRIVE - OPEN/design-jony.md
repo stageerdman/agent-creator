@@ -62,8 +62,11 @@ decision per file, per agent).
 **More files during a run** (behaviour 10): a new pick or drop joins the same run. The new rows are added at
 the end with `Waiting`, and the status line counts again. There is never a second run for the same agent.
 
-**Run again with nothing changed** (behaviour 17): every file is already ok, so the run goes straight to the
-builder. The status line shows only the building step. Nothing is read again.
+**Run again with nothing changed** (behaviour 17): if no file in the workflow's feed changed since its last
+build (same set, same size or hash, same decisions, same target workflow and agent), **the builder is
+skipped**. The status line goes from the plan straight to the done state. Nothing is read or built again, and
+there's no new string (Eraser E5, contract note 7 in §8). If something did change, only the changed files are
+read, and the build runs once.
 
 ---
 
@@ -87,6 +90,9 @@ It takes `{ host, rowFor(path), stream, get }`, so it doesn't care which home it
   at the top, then the rows (name + state, one line each). It's 320 px wide like the other cards, and the
   rows scroll inside it after 6 rows (`max-height` 6 × 32 px).
 - The card stays in the log where it was posted. It's never posted twice: new files join it.
+- **The card is the only place run states show on `/new`** (Eraser E6). The belt rows in the sections never
+  show `Waiting`, marks or fixes.
+- **Card rows have no `Remove`.** The belt's `Remove` stays the one way to take a file off the agent.
 - **If the Sketcher panel is closed** when the run reaches the gate, the panel handle shows the status line's
   short form, `2 need you`, in `--text`. It counts only files that need a choice, never files still running.
   One click on the handle opens the panel with the card scrolled so its first problem row is at the top, and
@@ -125,15 +131,16 @@ One line. 13 px, `--quiet`, `role=status`, `aria-live=polite`. One action at its
 | **Running** | `5 of 19 · about 6 min left` | `Stop` |
 | Running, only reading (no media left) | `17 of 19` | `Stop` |
 | **Waiting its turn** (another agent is transcribing; one queue for the app) | `Waiting for [Other name]'s files · then about 8 min` | `Stop` |
-| **Paused** (Stop, the app quit, or a stream `error`) | `Paused · 5 of 19 have text` · plus, after an error only: ` · [message]` | `Continue` |
+| **Paused** (Stop, the app quit, or a stream `error`) | `Paused · 5 of 19 have text` · plus, after an error only: ` · [message]`, where `[message]` is a plain line the server writes (same rule as `whyOf`), **never exception text or a code** (Eraser E7) | `Continue` |
 | **At the gate** | `2 need you · 17 have text` (counts down as the user decides) | `Continue` (§4.4) |
-| All decided | `All set · 18 have text, 1 left out` | `Continue` |
+| All decided | `All set · 18 have text, 1 taken out` | `Continue` |
 | **Building**, Knowledge | `Merging…`, then `Learning… 12 of 18` (from `step` embedding `done/total`) | none |
 | Building, Instructions | `Writing the instructions…` | none |
 | **Done**, Knowledge | The line goes away. Each newly learned row lights once (`lightOnce`, as `Add…` does today). | — |
 | Done, Instructions | The card ends with one line: `Done · 18 files`. The Sketcher's turn goes on as it does today. | — |
 | Done, Skills | `Text ready · 4 files` (skills from text come later; this is the honest end) | — |
-| `no-transcriber` (once for the run) | The line adds: ` · The transcriber isn't on this Mac, so audio and video have no text` | as the state |
+
+`no-transcriber` is said once, on its grouped problem row (§4.1), never also on the status line (Eraser E3).
 
 - `on this Mac` shows **only in the plan** (said once: Columbo's privacy watch-out).
 - `Stop` → at once, **Paused**. The file being transcribed is stopped, and it starts again on Continue.
@@ -185,7 +192,7 @@ sentence, no full stop.
 
 | Reason | Level | `whyOf` | Fixes offered |
 |---|---|---|---|
-| `no-transcriber` | failed | `The transcriber isn't on this Mac` | Leave out · Fix text |
+| `no-transcriber` | failed | `The transcriber isn't on this Mac` | Leave out (one, for the grouped row, §4.1) |
 | `unreadable-media` | failed | `This file can't be played · another copy of it may work` | Leave out · Fix text |
 | `no-audio` | failed | `No sound in this video` | Leave out · Fix text |
 | `transcribe-timeout` | failed | `Took too long twice and was stopped` | Leave out · Fix text |
@@ -241,15 +248,27 @@ When the stream sends `problems`, the run stops. In one step, with no motion:
   `Leave out tax-workbook.pdf`, `Fix text of tax-workbook.pdf`, `Read tax-workbook.pdf with Claude`.
 - **Line 4:** only on rows that offer Read with Claude. It's always shown, so the cost and the cloud are known
   before the click (D4).
+- **While a row is a problem row, its own `Remove` is hidden** (Eraser E1). The fixes are its only verbs.
+
+**The transcriber missing (`no-transcriber`) is one grouped row, not one per file** (Eraser E3):
+
+```
+● 12 audio and video files   No text · The transcriber isn't on this Mac
+  Leave out
+```
+
+- One `Leave out` takes out all of them, and one `Undo` brings all of them back. There's no `Fix text` on the
+  group (it's rare; after Undo the files are normal rows again, and each one can be fixed by hand there).
+- It counts as **one** in `[n] need you`. 12 clicks become 1.
 
 ### 4.2 The fixes, and their states
 
 | Fix | Press | While | Done (row collapses to one line) | Failed call |
 |---|---|---|---|---|
 | **Use it** (doubtful) | `POST …/sources/decide {path, fix:"keep"}` | `Using it…` | `● song-intro.mp3 · used · Undo` (dot stays `--doubt`; `kept: <reason>` is the server's note) | Row back as it was, plus `Couldn't change it. Try again.` (`#F2A08C`, `role=alert`) |
-| **Leave out** (both) | `POST …/sources/decide {path, fix:"leave-out"}` | `Leaving out…` | `song-intro.mp3 · left out · still on this Mac · Undo` (the name at 40 %, as a state) | as above |
+| **Leave out** (both) | `POST …/sources/decide {path, fix:"leave-out"}` | `Leaving out…` | The existing take-out line (Eraser E1): `song-intro.mp3 · taken out of [where] · still on this Mac · Undo`, the name at 40 %, as a state. `[where]` = `Knowledge` on the agent page; in the `/new` card, the card's workflow, or just `taken out · still on this Mac · Undo` when one drop feeds several. | as above |
 | **Fix text** (both) | opens the inline field (below) | — | `● notes.txt · your text · Fix text` | `Couldn't save. Try again.` (the inline field's own line) |
-| **Read with Claude** (`scanned-pdf`, `partly-scanned`) | `POST …/sources/decide {path, fix:"read-with-claude"}` | `Reading with Claude…` (one row, no time; it's one call) | Good: `tax-workbook.pdf · Text ready`, lit once. Still a problem: the row stays open with its **new** reason, and Read with Claude isn't offered a second time | `Couldn't reach Claude. Try again.`; the row stays as it was and the button stays |
+| **Read with Claude** (`scanned-pdf`, `partly-scanned`) | `POST …/sources/decide {path, fix:"read-with-claude"}` | `Reading with Claude…` (one row, no time; it's one call) | Good: `tax-workbook.pdf · Text ready`, and the row collapses. **No light here** (Eraser E4): it lights once, like every file, when it's learned after Continue. Still a problem: the row stays open with its **new** reason, and Read with Claude isn't offered a second time | `Couldn't reach Claude. Try again.`; the row stays as it was and the button stays |
 
 - **Undo** (Use it, Leave out) = `POST …/sources/decide {path, fix:"undo"}`. The row opens again as an
   undecided problem, in the same place. Undo stays until Continue (any number of rows can be undone, because
@@ -265,7 +284,7 @@ When the stream sends `problems`, the run stops. In one step, with no motion:
 ### 4.3 When the Sketcher decides
 
 The Sketcher may answer `{"decide": {...}}` with `keep` or `leave-out` (roadmap). On the row:
-- `● song-intro.mp3 · used by the Sketcher · Undo` / `… · left out by the Sketcher · still on this Mac · Undo`.
+- `● song-intro.mp3 · used by the Sketcher · Undo` / `… · taken out by the Sketcher · still on this Mac · Undo`.
 - The Sketcher's own line in the chat says why, in its words (one line, e.g. *"I used song-intro.mp3: it's
   music for the first minute, then clear speech."*). Those words are the Sketcher's, not a fixed string.
 - A row the user decided is never changed by the Sketcher (hand edits win). A row the user Undid after the
@@ -281,10 +300,10 @@ The Sketcher may answer `{"decide": {...}}` with `keep` or `leave-out` (roadmap)
 - **Can't continue yet** (a failed file or an undecided doubtful file is left): the line says what's left
   (`2 need you`). `Continue` is still shown with `aria-disabled="true"` at `--quiet`. Pressing it doesn't fail
   silently: focus jumps to the first fix of the first undecided row. It's never greyed out without a reason.
-- **Can continue:** `All set · 18 have text, 1 left out` · `Continue` in `--fly`. Press → the same
+- **Can continue:** `All set · 18 have text, 1 taken out` · `Continue` in `--fly`. Press → the same
   `POST …/workflows/:name` → building (§3.1).
-- After Continue, left-out files stay in the agent's files (Made from or RAG files, normal row), quietly
-  noted `left out` (`--quiet`). Removing them for good is the existing `Remove`.
+- After Continue, a left-out file is a normal taken-out row (the same `taken out … · still on this Mac · Undo`
+  line it had at the gate). There is no second state for it.
 
 ### 4.5 Keyboard and screen reader
 
@@ -331,7 +350,7 @@ Claude adds 1 click.
 | Stop → Paused, nothing lost | 1 | 13 |
 | New files join the run | 1 | 10 |
 | One decision per file per agent | 1 | 14 |
-| Run again = straight to building | 1 | 17 |
+| Run again with nothing changed = the builder is skipped | 1 | 17 |
 
 Nothing in this design is without a goal.
 
@@ -349,16 +368,15 @@ Nothing in this design is without a goal.
 - **New labels (verbs):** `Use it` · `Leave out` · `Fix text` · `Read with Claude` · `Continue` · `Stop`.
 - **New microcopy:** `[n] files · [m] to transcribe, about [t] · on this Mac` · `[n] it can't read` ·
   `[k] of [n] · about [t] left` · `Waiting for [Name]'s files · then about [t]` · `Paused · [k] of [n] have text` ·
-  `[n] need you · [m] have text` · `All set · [m] have text, [l] left out` · `Merging…` ·
+  `[n] need you · [m] have text` · `All set · [m] have text, [l] taken out` · `Merging…` ·
   `Writing the instructions…` · `Done · [n] files` · `Text ready` · `Text ready · [n] files` · `Waiting` ·
   `Reading…` · `Transcribing · about [t] left` · `less than a minute` · `almost done` · `Needs a look` ·
   `No text` · the 13 `whyOf` lines in §3.4 · `Using it…` · `Leaving out…` ·
-  `Reading with Claude…` · `used` · `used by the Sketcher` · `used earlier` · `left out` ·
-  `left out by the Sketcher` · `left out earlier` ·
+  `Reading with Claude…` · `used` · `used by the Sketcher` · `taken out by the Sketcher` ·
+  `[n] audio and video files` (the grouped row) ·
   `your text` · `Paste the text of [name]` · `Sends this PDF to Claude and uses tokens, for this file only` ·
-  `Couldn't reach Claude. Try again.` · `[n] need you` (handle) · `The transcriber isn't on this Mac, so audio
-  and video have no text`.
-- **Reused:** `Learning…` · `Undo` · `still on this Mac` · `Couldn't change it. Try again.` ·
+  `Couldn't reach Claude. Try again.` · `[n] need you` (handle).
+- **Reused:** `Learning…` · `Undo` · `taken out of [where]` · `still on this Mac` · `Couldn't change it. Try again.` ·
   `Couldn't save. Try again.` · `Add…`.
 - **Retired:** `gave no text` (the gate's marks replace it; `file-row.js` stops using it).
 
@@ -368,9 +386,10 @@ Nothing in this design is without a goal.
 
 1. **One decision per file, per agent** (not per workflow). A file the user left out on `/new` is left out
    of Knowledge too, so one pile never stops the user twice. The roadmap says "leaves this workflow's feed".
-   I'm asking for per agent (Eraser approved). A remembered choice is never hidden: in a later run its row
-   shows `used earlier · Undo` / `left out earlier · still on this Mac · Undo`, and the row doesn't count
-   toward `need you`. **If the file's content changes** (a new size or hash on upload), the decision is
+   The roadmap now says per agent too. A remembered choice is never hidden: in a later run its row
+   shows the same line it showed when it was made (`used · Undo`, `used by the Sketcher · Undo`,
+   `taken out … · Undo`, `taken out by the Sketcher … · Undo`; no "earlier" words, Eraser E2), and the row
+   doesn't count toward `need you`. **If the file's content changes** (a new size or hash on upload), the decision is
    dropped and the file is judged again.
 2. **`fix: "undo"`** on `POST …/sources/decide` puts a file back to undecided (needed for Undo in §4.2).
 3. **`file.step` for Read with Claude:** the row needs `reading-with-claude` while the call runs, so that
@@ -380,14 +399,18 @@ Nothing in this design is without a goal.
    queue is busy with another agent.
 6. **`transcribe-timeout` retries once by itself** (§3.4): after the first timeout the file goes to the back
    of the queue (`step: "waiting"`). Only the second timeout gives the mark `transcribe-timeout`.
+7. **Skip the builder when nothing changed** (Eraser E5): the run keeps, per workflow and agent, the feed it
+   last built from (file set, size or hash, decisions, target). If a new run's feed is the same, the builder
+   isn't called, and the stream goes from `plan` to `done`.
+8. **`no-transcriber` is one problem for the run** (Eraser E3): the `problems` event carries one grouped entry
+   with the list of paths, and `fix:"leave-out"` / `fix:"undo"` on it acts on all of them.
+9. **Big media goes by path, not upload** (roadmap Phase 4): in the Mac app the transcriber is handed the file's
+   real path (or a chunked upload), so the 50 MB `MAX_FILE_BYTES` cap never stops a long video. No "file too
+   large" message for normal long videos.
 
-## 9. Open for Columbo (not designed, on purpose)
+## 9. Open (not designed, on purpose)
 
-- **Big media files and the 50 MB upload cap.** `file-intake.js` sends bytes with `MAX_FILE_BYTES = 50 MB`.
-  A 70-minute video is bigger than that. In the Mac app the transcriber should get the file's real path, not
-  an upload. This needs an answer before Phase 6, or long videos will fail before the gate ever sees them.
-  Design position (Eraser agrees): **no "file too large" message for normal long videos.** Read the file from
-  its path, or upload it in chunks. The cap is how the system is built, not a user problem.
+- **Big media files and the 50 MB upload cap:** answered. See contract note 9 and roadmap Phase 4.
 - **Telling the user a long run finished while they're in another app** (sound, dock badge). Behaviour 1 is
   the top score, but it needs new code in the Mac shell. Propose it as its own feature if first users ask.
 - Read with Claude metered as `sketcher` or `transform`: no change to this design either way.
@@ -411,8 +434,18 @@ Nothing in this design is without a goal.
 - [ ] `Continue` while something is undecided moves focus to it and the line says what's left. Once all is
       decided, `Continue` builds, and Knowledge rows light once when learned.
 - [ ] A Sketcher decision shows `… by the Sketcher · Undo` and never changes a row the user decided.
-- [ ] A file left out in an earlier run shows `left out earlier · … · Undo` and doesn't stop the run. A changed
-      copy of it is judged again.
+- [ ] A file left out in an earlier run shows `taken out … · still on this Mac · Undo` (no "earlier" words) and
+      doesn't stop the run. A changed copy of it is judged again.
+- [ ] A problem row has no `Remove`. `Leave out` ends in the same `taken out of [where]` line as `Remove` does
+      on the DNA tab.
+- [ ] With no transcriber, 12 media files make **one** grouped row with one `Leave out`, counted as 1, and the
+      status line doesn't repeat it.
+- [ ] Read with Claude that works doesn't light the row. The row lights only when learned.
+- [ ] Running again with nothing changed doesn't call the builder (no embeddings, no Claude tokens). The same
+      files on another agent do build.
+- [ ] On `/new` run states show only in the card. Card rows have no `Remove`.
+- [ ] `Paused · …` after a stream error shows a plain line, never exception text (test with an `ENOENT`).
+- [ ] A 70-minute video (over 50 MB) reaches the gate in the Mac app.
 - [ ] A file that times out once goes again by itself. Only a second timeout makes a problem row.
 - [ ] With the Sketcher panel closed at the gate, the handle says `[n] need you`. One click opens the card at
       the first problem, with focus on its first fix.

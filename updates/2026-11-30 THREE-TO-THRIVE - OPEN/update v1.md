@@ -79,8 +79,12 @@ one problem for the whole run, not one per file.
 
 ```
 plan     { files: [{ path, name, kind, durationSec? }], toDo, alreadyText }
-file     { path, step: "waiting" | "reading" | "transcribing" | "done",
-           level?, reason?, elapsedSec?, etaSec? }
+         ← files[].level is set at once for kinds known to fail (`binary`)
+file     { path, step: "waiting" | "reading" | "transcribing"
+                     | "reading-with-claude" | "done",
+           level?, reason?, elapsedSec?, etaSec?,
+           behind? }                        ← behind: the other agent's name
+                                              while the single queue is busy
 problems { problems: [Problem] }            ← the gate; the stream ends here
 step     { name: "merging" | "embedding" | "instructions", done?, total? }
 done     { … what the workflow's builder returns today }
@@ -98,7 +102,19 @@ error    { message }
   to rejoin it, then listens again.
 - If the app quits during a run, nothing that was finished is lost: each mark
   and copy is saved as its file finishes. The file being transcribed starts
-  again next time.
+  again next time. Nothing restarts by itself: the screen shows Paused.
+- `transcribe-timeout` retries once by itself (the file goes to the back of
+  the queue as `waiting`). Only a second timeout becomes a problem.
+- **Nothing changed, nothing built:** if a workflow's feed (file set, size or
+  hash, decisions, target agent and workflow) is the same as at its last
+  build, the builder is skipped and the stream goes from `plan` to `done`.
+- **Big media goes by path.** `file-intake.js` caps uploads at
+  `MAX_FILE_BYTES = 50 MB`; a 70-minute video is bigger. In the Mac app the
+  transcriber is handed the file's real path (or the file is uploaded in
+  chunks), so a long video always reaches the gate. No "file too large"
+  message for normal long videos.
+- `error.message` is a plain line written by the server (like `whyOf`),
+  never exception text.
 
 ### The gate
 
@@ -107,14 +123,21 @@ Problem = { path, name, kind: "audio" | "video" | "pdf" | "text",
             level: "doubtful" | "failed", reason, why,
             start: "<first ~300 characters of the copy>" | null,
             fixes: ["keep" | "leave-out" | "fix-text" | "read-with-claude", …] }
+            ← `no-transcriber` is one grouped Problem with `paths: [...]`
+              and only "leave-out"; it acts on all of them
 ```
 
 | Fix | For | What it does | Route |
 |---|---|---|---|
-| keep | doubtful | mark becomes `"ok"`, `kept: <reason>` stays as a note | `POST …/sources/decide { path, fix: "keep" }` |
-| leave out | both | the file leaves this workflow's feed; it stays in the agent's files | `POST …/sources/decide { path, fix: "leave-out" }` (uses `takeOut`) |
+| keep (shown as **Use it**) | doubtful | mark becomes `"ok"`, `kept: <reason>` stays as a note | `POST …/sources/decide { path, fix: "keep" }` |
+| leave out | both | the file is taken out (same state as today's `takeOut`); it stays in the agent's files | `POST …/sources/decide { path, fix: "leave-out" }` (uses `takeOut`) |
 | fix text | both | the user's text becomes the copy; mark `"ok"` | `adjustSource { text }` (exists) |
 | read with Claude | `scanned-pdf`, `partly-scanned` | Phase 5 | `POST …/sources/decide { path, fix: "read-with-claude" }` |
+| undo | after keep / leave out | the file is undecided again | `POST …/sources/decide { path, fix: "undo" }` |
+
+- **One decision per file, per agent** (not per workflow): a file left out
+  on `/new` is left out of Knowledge too, so one pile never stops the user
+  twice. A new size or hash drops the decision and the file is judged again.
 
 - **Continue** is possible when no file in the workflow is still `failed` or
   undecided `doubtful`. Until then the screen says what is left (design rule:
@@ -162,14 +185,23 @@ Each phase ends with its own tests and `npm test` green.
    Windows-1250 text file; existing extract tests still pass.*
 4. **The gate (backend).** The workflow route and its stream, `GET` for the
    run as it is now, `Problem`s, `sources/decide`, Continue as the same call,
-   the Sketcher's `decide` key. Knowledge and Instructions wired to their
-   builders; Skills stops at "text ready".
+   the Sketcher's `decide` key, `fix: "undo"`, decisions per agent, the
+   enum additions above (`reading-with-claude`, `behind`, `plan.files[].level`),
+   the timeout retry, the grouped `no-transcriber` problem, skipping an
+   unchanged build, and big media by path. Knowledge and Instructions wired
+   to their builders; Skills stops at "text ready".
    *Tests (server end to end with the fake Parakeet and fake embedder): a
    clean run goes all the way to `done`; one failed file stops at `problems`
    and nothing is merged or embedded; keep / leave out / fix text each clear
    their problem; Continue skips files that are done; `GET` mid-run shows
    each file's step; a restart keeps the finished marks; the AI's `decide`
-   is applied and never overrides a user decision.*
+   is applied and never overrides a user decision; undo makes a file
+   undecided; a file left out for one workflow is left out for the agent's
+   other workflows; a changed file is judged again; one timeout retries, two
+   make a problem; 12 media files with no transcriber give one problem; a
+   second run with nothing changed never calls the builder (the same files on
+   another agent do); a file over 50 MB reaches the transcriber by path; an
+   `error` never carries exception text.*
 5. **Read with Claude.** The opt-in fix for scanned PDFs.
    *Tests with the fake Claude: the call happens only on the user's fix, it
    is metered, a good result clears the problem, a bad one stays a problem
@@ -192,8 +224,8 @@ Each phase ends with its own tests and `npm test` green.
    decisions shown as its own line.
    *Tests: each fix in the DOM calls its route and clears the row; Continue
    is disabled with a visible reason until all are dealt with; failed files
-   offer no Keep; Read with Claude shows only for scanned PDFs; keyboard path
-   through the gate.*
+   offer no Use it; Read with Claude shows only for scanned PDFs; keyboard path
+   through the gate; every item in `design-jony.md` §10 is checked.*
 9. **Ship.** `npm test` green, Start still opens the newest app, the Mac app
    rebuilt and installed, feature updated.
 
@@ -205,17 +237,28 @@ need.
 
 ## Open questions
 
-- Should Instructions and Skills stop at the gate like Knowledge, or only
-  show the marks? **Assumption in this plan: the same gate for all three**
-  (a scanned PDF gives an empty instruction just as it gives an empty
-  knowledge file).
+Answered by the design (`design-jony.md`), kept here so nobody reopens them:
+
+- A Start step after the drop? **No.** The drop is the start; `Stop` covers
+  the wrong folder.
+- Start only part of a big pile? **No.** The plan line gives the time first;
+  `Stop` keeps what's done; `Leave out` exists at the gate.
+- The same gate for all three workflows? **Yes**, one component, same words.
+- Stop or retry one file? **No.** One `Stop` per run; only a timeout retries,
+  by itself.
+- Resume by itself after the app quits? **No.** It shows Paused and waits for
+  `Continue`.
+
+Still open:
+
 - Read with Claude: metered as `sketcher` (no change to the Consumption tab)
-  or a new `transform` source (the tab gets a fourth figure)?
+  or a new `transform` source (the tab gets a fourth figure)? The design
+  works either way.
 - Should the AI decide alone, or only suggest? This plan lets it keep or
   leave out, never spend tokens and never touch a user's decision.
-- Big batches: a whole course folder (40 hours of video) is a long run. Is a
-  rough time shown before starting enough, or should the user be able to
-  start only part of it?
+- Telling the user a long run finished while they're in another app (sound,
+  dock badge): not built. Propose it as its own feature only if first users
+  forget long runs.
 
 ## Status
 
