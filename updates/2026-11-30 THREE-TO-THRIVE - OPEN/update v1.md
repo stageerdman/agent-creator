@@ -262,7 +262,7 @@ Still open:
 
 ## Status
 
-- [x] Phase 1  - [x] Phase 2  - [x] Phase 3  - [ ] Phase 4  - [ ] Phase 5
+- [x] Phase 1  - [x] Phase 2  - [x] Phase 3  - [x] Phase 4  - [ ] Phase 5
 - [ ] Phase 6  - [ ] Phase 7  - [ ] Phase 8  - [ ] Phase 9
 
 ### Phase 1 numbers (live, this Mac, 2026-11-30)

@@ -83,6 +83,17 @@ test("a failed file stops at Problems; leave out, undo and leave out again let i
   assert.equal(last(await run(id)).event, "done");
 });
 
+test("fix text: the user's words become the copy and clear the problem", async () => {
+  const bad = await onDisk("hum.mp3", "fake audio");
+  answers[bad.source] = "empty";
+  const id = await agentWith(bad);
+  assert.equal(last(await run(id)).event, "problems");
+  const fixed = await json("PATCH", `/api/agents/${id}/knowledge/sources?path=hum.mp3`, { text: "What the hum says." });
+  assert.equal(fixed.status, 200);
+  assert.equal(last(await run(id)).event, "done");
+  assert.match((await json("GET", `/api/agents/${id}/knowledge`)).body.text, /What the hum says\./);
+});
+
 test("a doubtful transcript can be kept", async () => {
   const unsure = await onDisk("mumble.mp3", "fake audio");
   answers[unsure.source] = "low-confidence";
