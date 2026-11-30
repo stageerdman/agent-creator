@@ -33,8 +33,12 @@
     text-align: left; font: 600 15px/1 var(--font); color: var(--quiet); background: none; cursor: pointer; }
   [role=tab]:hover { background: rgba(230,238,232,.04); }
   [role=tab][aria-selected=true] { background: rgba(216,242,106,.06); color: var(--text); cursor: default; }
-  [role=tab][aria-selected=true]::before { content: ""; position: absolute; left: 12px; top: 50%; width: 6px; height: 6px; margin-top: -3px;
-    border-radius: 50%; background: var(--fly); box-shadow: 0 0 6px rgba(216,242,106,.45); }
+  /* The one lime dot: it marks the selected tab and glides between them (settings-tabs.js). */
+  [role=tablist] { position: relative; }
+  .tab-dot { position: absolute; left: 12px; top: 15px; width: 6px; height: 6px; border-radius: 50%; pointer-events: none;
+    background: var(--fly); box-shadow: 0 0 6px rgba(216,242,106,.45); }
+  .tab-dot.ready { transition: transform 160ms ease-out; }
+  [role=tabpanel][hidden] { display: none; }
   [role=tab]:focus { outline: none; }
   [role=tab]:focus-visible, .quiet-btn:focus-visible { outline: 1px solid rgba(216,242,106,.45); outline-offset: 2px; }
 
@@ -76,16 +80,45 @@
   ul.tools .name { font: 600 15px/1.45 var(--font); color: var(--text); overflow-wrap: anywhere; }
   ul.tools .line { font: 13px/1.45 var(--font); color: var(--quiet); padding-top: 1px; }
 
+  /* Consumption: one total, three figures, a still list per agent. Numbers line up (tabular). */
+  .periods { display: flex; gap: 2px; }
+  .period { height: 26px; padding: 0 10px; border: 0; border-radius: 7px; background: none; cursor: pointer;
+    font: 13px/1 var(--font); color: var(--quiet); }
+  .period:hover { color: var(--text); }
+  .period[aria-pressed=true] { background: rgba(216,242,106,.06); color: var(--text); cursor: default; }
+  .period:focus { outline: none; }
+  .period:focus-visible { outline: 1px solid rgba(216,242,106,.45); outline-offset: 2px; }
+  #usage[hidden], #usage-failed[hidden], #no-agents[hidden], #estimate-note[hidden], ul.agents[hidden] { display: none; }
+  .total { margin: 4px 0 0; font: 600 28px/1.2 var(--font); color: var(--text); font-variant-numeric: tabular-nums; }
+  .total .unit { font: 13px/1.45 var(--font); color: var(--quiet); margin-left: 6px; }
+  ul.sources { list-style: none; margin: 20px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  ul.sources li { padding: 12px 14px; border-radius: 12px; background: var(--panel); box-shadow: inset 0 0 0 .5px rgba(230,238,232,.08); }
+  ul.sources .num { display: block; font: 600 15px/1.45 var(--font); color: var(--text); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  ul.sources .label { display: block; font: 13px/1.45 var(--font); color: var(--quiet); }
+  #agents-part { margin-top: 40px; }
+  #agents-part h2 { margin-bottom: 8px; }
+  ul.agents { list-style: none; margin: 0; padding: 0; cursor: default; }
+  ul.agents li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; padding: 8px 0; border-top: 1px solid var(--line); }
+  ul.agents li:first-child { border-top: 0; }
+  ul.agents .name { font: 600 15px/1.45 var(--font); color: var(--text); overflow-wrap: anywhere; }
+  ul.agents .num { font: 13px/1.45 var(--font); color: var(--text); font-variant-numeric: tabular-nums; padding-top: 1px; text-align: right; }
+  ul.agents .line { grid-column: 1 / -1; font: 13px/1.45 var(--font); color: var(--quiet); }
+  ul.agents .line:empty { display: none; }
+  #usage-failed { font: 13px/1.45 var(--font); color: var(--quiet); margin: 16px 0 0; }
+  #usage-failed .quiet-btn { margin: 0 0 0 8px; }
+  #estimate-note { margin-top: 24px; }
+
   @media (max-width: 759px) {
     main { grid-template-columns: 140px minmax(0, 1fr); column-gap: 32px; padding: 72px 24px 0 64px; }
     ul.tools li { grid-template-columns: 120px 1fr; }
+    ul.sources { grid-template-columns: minmax(0, 1fr); }
   }
   @media (prefers-contrast: more) {
     :root { --quiet: #A9B6AC; }
     textarea { box-shadow: inset 0 0 0 .5px rgba(230,238,232,.3); }
   }
   @media (prefers-reduced-motion: reduce) {
-    #home, textarea, #status .dot, #status .dot.lit, #status .dot.dim, #status .word, #status .warn, #status .gone { transition: none; }
+    #home, textarea, .tab-dot.ready, #status .dot, #status .dot.lit, #status .dot.dim, #status .word, #status .warn, #status .gone { transition: none; }
   }
 </style>
 </head>
@@ -95,7 +128,9 @@
   <h1 class="vh">Settings</h1>
   <nav aria-label="Settings sections">
     <div role="tablist" aria-orientation="vertical">
+      <span class="tab-dot" aria-hidden="true"></span>
       <button role="tab" id="tab-sketcher" type="button" aria-selected="true" aria-controls="panel-sketcher" tabindex="0">Sketcher</button>
+      <button role="tab" id="tab-consumption" type="button" aria-selected="false" aria-controls="panel-consumption" tabindex="-1">Consumption</button>
     </div>
   </nav>
   <section role="tabpanel" id="panel-sketcher" aria-labelledby="tab-sketcher">
@@ -114,10 +149,39 @@
       <ul class="tools" aria-labelledby="can-do" inert></ul>
     </div>
   </section>
+  <section role="tabpanel" id="panel-consumption" aria-labelledby="tab-consumption" hidden>
+    <div class="field-head">
+      <h2 id="used">Tokens used</h2>
+      <div class="periods" role="group" aria-label="Period">
+        <button type="button" class="period" data-range="today" aria-pressed="false">Today</button>
+        <button type="button" class="period" data-range="7d" aria-pressed="false">7 days</button>
+        <button type="button" class="period" data-range="30d" aria-pressed="false">30 days</button>
+        <button type="button" class="period" data-range="all" aria-pressed="true">All</button>
+      </div>
+    </div>
+    <p class="help">Every AI call the app makes, counted in tokens read and written.</p>
+    <div id="usage" aria-busy="true">
+      <p class="total" aria-live="polite"><span id="total-num">0</span><span class="unit">tokens</span></p>
+      <ul class="sources" aria-label="By source">
+        <li><span class="num" data-source="sketcher">0</span><span class="label">Sketcher</span></li>
+        <li><span class="num" data-source="test-ground">0</span><span class="label">Test ground</span></li>
+        <li><span class="num" data-source="conversations">0</span><span class="label">Conversations</span></li>
+      </ul>
+      <div id="agents-part">
+        <h2 id="by-agent">By agent</h2>
+        <ul class="agents" aria-labelledby="by-agent" hidden></ul>
+        <p id="no-agents" class="help">No agent has used tokens in this period.</p>
+      </div>
+      <p id="estimate-note" class="help" hidden>≈ Some calls didn’t report their tokens, so those are estimated.</p>
+    </div>
+    <p id="usage-failed" hidden>Couldn’t read the usage.<button type="button" class="quiet-btn">Try again</button></p>
+  </section>
 </main>
 <script type="module">
   import { statusView, toolRows, localCopy, readInstructions, createSaver, URL_TOOLS, UNDO_FOR } from '/settings.js';
   import { mountHome } from '/home-button.js';
+  import { mountTabs } from '/settings-tabs.js';
+  import { mountConsumption } from '/consumption.js';
 
   const $ = s => document.querySelector(s);
   const field = $('#instructions'), help = $('#help'), status = $('#status');
@@ -208,10 +272,10 @@
     undoT = setTimeout(endUndo, UNDO_FOR);
   });
 
-  // One tab: the keys are wired and have nowhere to go yet.
-  $('[role=tablist]').addEventListener('keydown', e => {
-    if (['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) { e.preventDefault(); $('#tab-sketcher').focus(); }
-  });
+  // Consumption reads again each time its tab is shown: the numbers move while you work.
+  const usage = mountConsumption({ root: $('#panel-consumption'), fetch: fetchFn, doc: document, storage: localStorage });
+  mountTabs({ list: $('[role=tablist]'), storage: localStorage,
+    onShow: id => { if (id === 'tab-consumption') usage.load(); } });
 
   const way = mountHome({
     link: $('#home'), fetch: fetchFn,
