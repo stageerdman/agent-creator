@@ -1,10 +1,11 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, rm, stat } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createAgentStore } from "../agentStore.mjs";
 import { createAgents } from "../agents.mjs";
+import { createSourceMemory } from "./memory.mjs";
 
 const home = await mkdtemp(join(tmpdir(), "agent-creator-memory-"));
 after(() => rm(home, { recursive: true, force: true }));
@@ -65,4 +66,16 @@ test("putSource keeps uploaded content for a listed file, and refuses an unknown
   assert.equal(await store.readText(id, "sources/page/drop.md.txt"), "drop");
   assert.equal((await agents.get(id)).files[0].text, "ok");
   await assert.rejects(agents.putSource(id, "nope.md", Buffer.from("x")), { kind: "not-found" });
+});
+
+test("uploaded audio keeps its bytes as the original for the run; forgetting the file removes them", async () => {
+  const { id } = await store.createAgent();
+  const memory = createSourceMemory({ store });
+  await store.saveDraft(id, { files: [{ path: "talk.mp3", feeds: ["rag"] }] });
+  assert.deepEqual(await memory.putSource(id, "talk.mp3", Buffer.from("ID3 bytes")), { path: "talk.mp3", text: "media" });
+  const original = join(home, "agents", id, "originals", "talk.mp3");
+  assert.equal((await store.loadAgent(id)).files[0].source, original);
+  assert.equal(await readFile(original, "utf8"), "ID3 bytes");
+  await memory.forgetCopies(id, ["talk.mp3"]);
+  assert.ok(!(await exists(original)));
 });

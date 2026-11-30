@@ -58,7 +58,7 @@ const last = (events) => events.at(-1);
 
 // A. memory.putSource throws media bytes away (extractText → "media"), so the
 // file has no `source` and the run can only call it "no-copy".
-test("A: audio added in the browser is transcribed by the Knowledge run", { todo: "bug A" }, async () => {
+test("A: audio added in the browser is transcribed by the Knowledge run", async () => {
   const { id, run, memory, transcriber } = await setup({ files: [fromBrowser("talk.mp3")] });
   await memory.putSource(id, "talk.mp3", Buffer.from("ID3 fake mp3 bytes"));
   const events = await run();

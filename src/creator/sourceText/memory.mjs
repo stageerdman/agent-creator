@@ -9,10 +9,15 @@ import { markFiles } from "../fileMarks.mjs";
 import { normalPath } from "../files.mjs";
 import { createLogger } from "../../log/logger.mjs";
 import { extractText } from "./extract.mjs";
+import { PENDING } from "./marks.mjs";
 
 const log = createLogger("sourceMemory");
 
 export const sourceCopyOf = (path) => `sources/${path}.txt`;
+const originalOf = (path) => `originals/${path}`;
+
+// Marks whose text only a run can make, from the original's bytes.
+const NEEDS_ORIGINAL = new Set([PENDING, "scanned-pdf", "partly-scanned"]);
 
 // A copy the user writes must say something; an empty one is a take-out.
 export function requireCopyText(text) {
@@ -53,6 +58,16 @@ export function createSourceMemory({ store, readOriginal = readFile }) {
   const saveMarks = (id, marks) =>
     markFiles(store, id, new Map([...marks].map(([path, text]) => [path, freshMark(text)])));
 
+  // → the file's `source` after a put: the kept original when the run still
+  // needs the bytes; otherwise its old source, minus one we kept earlier.
+  async function keepOrDropOriginal(id, path, mark, bytes) {
+    if (NEEDS_ORIGINAL.has(mark)) return store.keepOriginal(id, originalOf(path), bytes);
+    const { source } = (await store.loadAgent(id)).files.find((file) => file.path === path);
+    if (!source || source !== (await store.pathIn(id, originalOf(path)))) return source;
+    await store.deleteText(id, originalOf(path));
+    return undefined;
+  }
+
   async function knownPath(id, path) {
     const clean = normalPath(path);
     const record = await store.loadAgent(id);
@@ -85,11 +100,14 @@ export function createSourceMemory({ store, readOriginal = readFile }) {
       return saveMarks(id, marks);
     },
 
-    // Content the page hands over for a file already in the list. → { path, text }.
+    // Content the page hands over for a file already in the list. Bytes only
+    // a run can read (audio, scans) are kept as the file's original, so the
+    // run has something to transcribe or show Claude. → { path, text }.
     async putSource(id, path, bytes) {
       const clean = await knownPath(id, path);
       const text = await keepText(id, clean, bytes);
-      await saveMarks(id, new Map([[clean, text]]));
+      const source = await keepOrDropOriginal(id, clean, text, bytes);
+      await markFiles(store, id, new Map([[clean, { ...freshMark(text), source }]]));
       return { path: clean, text };
     },
 
@@ -119,7 +137,10 @@ export function createSourceMemory({ store, readOriginal = readFile }) {
     readCopy: (id, path) => store.readText(id, sourceCopyOf(path)),
 
     async forgetCopies(id, paths) {
-      for (const path of paths) await store.deleteText(id, sourceCopyOf(path));
+      for (const path of paths) {
+        await store.deleteText(id, sourceCopyOf(path));
+        await store.deleteText(id, originalOf(path));
+      }
     },
   };
 }

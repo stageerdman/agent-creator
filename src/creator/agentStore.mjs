@@ -98,6 +98,16 @@ export function createAgentStore({ home = defaultHome(), now = () => new Date() 
       await writeAtomic(await textFileOf(id, rel), text);
     },
 
+    // Bytes the page handed over that only a run can read (audio, scans):
+    // kept in the agent's folder so the run has an original. → its path.
+    pathIn: textFileOf,
+
+    async keepOriginal(id, rel, bytes) {
+      const file = await textFileOf(id, rel);
+      await writeAtomic(file, bytes);
+      return file;
+    },
+
     // Never written is fine: deleting is idempotent.
     async deleteText(id, rel) {
       await rm(await textFileOf(id, rel), { force: true });
