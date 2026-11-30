@@ -10,7 +10,7 @@ test('F14. the box shows only for a created agent with the Sketcher shut', () =>
   assert.equal(showTalk(), false);
 });
 
-test('F14. what it used lights: a skill its star, a file the section holding it, a RAG passage Knowledge', () => {
+test('F14. what it used lights: a skill its star, a file the section holding it, a skill file Skills', () => {
   const sections = {
     'system-prompt': [{ path: 'notes/voice.md', name: 'voice.md', state: 'processed' }],
     knowledge: [{ path: 'refs/plan.pdf', name: 'plan.pdf', state: 'processed' }],
@@ -25,12 +25,13 @@ test('F14. what it used lights: a skill its star, a file the section holding it,
     { section: 'skills', skill: 'Plan a run' },
     { section: 'system-prompt' },
     { section: 'knowledge' },
-  ], 'each once, in order; an unknown file is a RAG passage');
+  ], 'each once, in order; a file in no section is a skill file, and Skills already lit');
+  assert.deepEqual(usedTargets([{ kind: 'file', name: 'soup.md' }], sections), [{ section: 'skills' }], 'a skill file alone lights Skills');
 });
 
 test('F14. nothing used, or a removed file: nothing extra lights', () => {
   assert.deepEqual(usedTargets([], {}), []);
   assert.deepEqual(usedTargets(null), []);
-  assert.deepEqual(usedTargets([{ kind: 'file', name: 'a.md' }], { 'system-prompt': [{ path: 'a.md', state: 'removed' }] }), [{ section: 'knowledge' }]);
+  assert.deepEqual(usedTargets([{ kind: 'file', name: 'a.md' }], { 'system-prompt': [{ path: 'a.md', state: 'removed' }] }), [{ section: 'skills' }]);
   assert.deepEqual(usedTargets([{ kind: 'skill' }]), [], 'no name, no light');
 });

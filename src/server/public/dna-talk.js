@@ -9,7 +9,8 @@ import { renderMarkdown } from './markdown.js';
 export const showTalk = ({ kept = false, open = false } = {}) => !!kept && !open;
 
 /* What to light for what it used: a skill → its star in Skills; a file → the section holding it
-   (Knowledge when no section names it: a RAG passage). Each once, in order. */
+   (Skills when neither Instructions nor Knowledge holds it: talk is given only skill files and
+   Knowledge passages). Each once, in order. */
 export function usedTargets(used, sections = {}) {
   const out = [], seen = new Set();
   const add = t => { const k = t.section + '|' + (t.skill || ''); if (!seen.has(k)) { seen.add(k); out.push(t); } };
@@ -17,9 +18,10 @@ export function usedTargets(used, sections = {}) {
     if (!u || !u.name) continue;
     if (u.kind === 'skill') { add({ section: 'skills', skill: u.name }); continue; }
     const hit = Object.keys(sections).find(s => (sections[s] || []).some(f => f && f.state !== 'removed' && (f.path === u.name || f.name === u.name)));
-    add({ section: hit || 'knowledge' });
+    add({ section: hit || 'skills' });
   }
-  return out;
+  // A lit star already says Skills: the whole section doesn't light too.
+  return out.some(t => t.skill) ? out.filter(t => t.skill || t.section !== 'skills') : out;
 }
 
 export const LIGHT_MS = 1200, STILL_MS = 400;
