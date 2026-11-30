@@ -205,10 +205,15 @@ behaves as its phase says.
 
 ## Status
 
-- [ ] P0 Lean tool frame
-- [ ] P1 T1 List files
-- [ ] P2 T2 Browse Folder: ask, allow, deny, take back
-- [ ] P3 T2 New folder → fireflies
+- [x] P0 Lean tool frame
+- [x] P1 T1 List files
+- [ ] P2 T2 Browse Folder: ask, allow, deny, take back. Backend done
+  (`src/creator/folderAccess/`, routes `POST /api/agents/:id/cards/:cardId`,
+  `DELETE|POST /api/agents/:id/grants`, chat SSE `card`); card UI, Folders
+  section and native picker still to build.
+- [ ] P3 T2 New folder → fireflies. Backend done (scan on grant streams
+  `files` batches, receipt counts on the card and in the Sketcher's note);
+  field drawing (`FOLDER_DOTS`, rings, pixel checks) still to build.
 - [ ] P4 T3 Read any file in a grant
 - [ ] P5 T4 Analyse files
 - [ ] P6 T5 Transcribe, with a scoped yes
