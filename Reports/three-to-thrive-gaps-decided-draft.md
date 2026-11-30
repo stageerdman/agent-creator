@@ -123,7 +123,7 @@ There are 5 P0s. People who start on `/new` see no run at all (G1). A media file
 - **Wording:**
   - running: `Reading 2 changed files…`
   - done: back to rest, with no other line
-- **W1 rule:** if a changed or swapped file now gives no text (for example a scanned PDF), the old text stays in Knowledge and the file becomes a problem row: `No text in the new version · keeping the old one` · `Read with Claude` · `Leave out`.
+- **W1 rule:** if a changed or swapped file now gives no text (for example a scanned PDF), the old text stays in Knowledge. The row gets a quiet note, not a problem: `No text in the new version · keeping the old one`, with text buttons `Read with Claude` · `Leave out`. It doesn't block the gate and asks for no click; doing nothing keeps the old text (Eraser).
 
 **G22 · Rows keyed by file name (new)**
 - **Found in:** `dna-view.js` Add uses `file.name` as the path. Two `notes.pdf` files from different folders end up in one row.
@@ -148,7 +148,7 @@ There are 5 P0s. People who start on `/new` see no run at all (G1). A media file
 - **Check:** watch one 1-hour run.
 
 **G9 · Only "N of M files learned" after the run**
-- **Change:** the done line adds one action: `Done · 19 files` · `Ask it`. Ask it opens Talk with `What did you learn from my files?` already typed (not sent). The agent shows what it learned in its own words, and no extra AI step runs.
+- **Change:** the done line adds one action: `Done · 19 files` · `Ask it`. Ask it opens Talk with `What did you learn from my files?` already typed (not sent). The agent shows what it learned in its own words, and no extra AI step runs. If a Talk button already sits next to the done line, there is no `Ask it` (Eraser).
 
 **G11 · Clicking a fix without reading**
 - **Decision:** the doubtful row always shows its first two lines in quotes before the buttons, never hidden behind a toggle (§4.2). The gate's first focus is on the row, not on a button.
@@ -172,7 +172,7 @@ There are 5 P0s. People who start on `/new` see no run at all (G1). A media file
 
 **G20 · Several sound tracks**
 - **Change:** all sound tracks are mixed into one before transcribing. No UI change.
-- **Error:** if mixing fails, the row is a problem: `Has 2 sound tracks · only the first was read` · `Use it` · `Leave out`.
+- **Error:** if mixing fails, the first track is used and the row gets a quiet note, not a problem: `Has 2 sound tracks · only the first was read`, with one text button `Leave out`. The gate stays clear (Eraser).
 
 **G21 · Learning shows no count (new)**
 - **Found in:** in `run-model`, the building step shows only `Learning…`. The design says `Learning… 12 of 18`.
@@ -194,7 +194,7 @@ There are 5 P0s. People who start on `/new` see no run at all (G1). A media file
 | Q1 (G5) | Metered as the Sketcher. One line: `Sends the pages to Claude. Uses your Claude plan.` | One account and one meter. Being honest about privacy keeps careful users. |
 | Q2 (G6) | It only suggests. The suggested fix is the filled button, and groups make it 1 click. | No AI decisions on sources. Groups already remove the homework. |
 | Q3 (G3) | One macOS notification, at the gate or when done, only when the app isn't in front. | Only the system can reach someone who is in another app. |
-| Re-scan (G18) | Yes, automatically when the page opens. If the new file has no text, the old text stays. | It's the user's own edit. Asking would be a step with no choice in it. |
+| Re-scan (G18) | Yes, automatically when the page opens. If the new file has no text, the old text stays and the row gets a quiet note (it doesn't block). | It's the user's own edit. Asking would be a step with no choice in it. |
 | Skills (G19) | Stays at `Text ready` until the research. No button. | No dead UI. |
 | Columbo's assumption (`/new` first) | Treated as true: G1 is P0. Check: count the first runs on `/new` against the agent page in the logs after a week. | — |
 
@@ -215,3 +215,9 @@ There are 5 P0s. People who start on `/new` see no run at all (G1). A media file
 - A Skills button (G19).
 - Hidden first lines (G11).
 - The separate Undo build route (G17).
+- The blocking problem row for a changed file with no text (G18).
+- The problem row for several sound tracks (G20).
+
+## Eraser's ruling
+
+Every id has been ruled on. G18 and G20 were simplified (applied above), and every other id is KEEP. G9 keeps the rule: drop `Ask it` when a Talk button already sits next to the done line.
