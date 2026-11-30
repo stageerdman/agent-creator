@@ -108,7 +108,9 @@ export async function mountAgentPage({ doc = document, fetch = window.fetch.bind
   const instructions = (prompt && prompt.text) || (a.draft && a.draft.instructions) || '';
 
   // Profile: the three words, from the real capability map (P12). Not awaited: a build can take a while.
-  mountCapabilities({ doc, host: $('#profile'), fetch, base, name: nameOf(a), demo });
+  // 1.5: each line moves between rows, kept on this Mac (localStorage 'levels.<id>'); in demo nothing is kept.
+  mountCapabilities({ doc, host: $('#profile'), fetch, base, name: nameOf(a), demo,
+    levels: { store: demo ? {} : store, key: 'levels.' + id, name: () => nameOf(a), reduced } });
 
   // DNA: instructions → made from → RAG files → quality. An empty part says so in plain words.
   const ds = dnaSections({ instructions, dna: a.dna || [], knowledge });

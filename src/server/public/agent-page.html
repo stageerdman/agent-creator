@@ -50,7 +50,15 @@
   /* P12: each row's hint, its lines and the files behind them. Quiet, no colour, no motion. */
   .levels .hint { margin: 0 0 4px; font-size: 12px; color: var(--quiet); }
   .levels .lines { margin: 0; padding: 0; list-style: none; } .levels .lines li { overflow-wrap: anywhere; }
-  .levels .from { font-size: 12px; color: var(--quiet); }
+  .levels .from, .levels .yours { font-size: 12px; color: var(--quiet); }
+  /* 1.5: a line is a chip; at rest it reads as text. Its menu is a small popover under it. */
+  .levels li { position: relative; }
+  .chip { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; text-decoration: underline 1px transparent; text-underline-offset: 4px; }
+  .chip:hover { text-decoration-color: var(--line); }
+  .level-menu { position: absolute; left: 0; top: 100%; z-index: 3; margin-top: 4px; padding: 4px; min-width: 200px; border-radius: 9px; background: #1d2420; border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+  .level-menu button { display: block; width: 100%; text-align: left; font: 13px/1 var(--font); color: var(--text); background: none; border: 0; border-radius: 6px; padding: 8px 10px; min-height: 28px; cursor: pointer; }
+  .level-menu button:hover, .level-menu button:focus-visible { background: rgba(232,239,224,.08); outline: none; }
+  .level-note { margin: 4px 10px 6px; font-size: 12px; color: var(--quiet); }
   .building { margin: 0 0 8px; color: var(--quiet); }
   /* Quality (quality-view.js): plain on purpose. No colour, no motion; reasons first, the number last and small. */
   .quality { font-size: 13px; }

@@ -1,7 +1,19 @@
 // The capability map on screen: updates/2026-11-30 CAPABILITY-ON-SCREEN.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { capabilityView, streamCapabilities, mountCapabilities, capabilityKeeper } from './capability-view.js';
+import { capabilityView, streamCapabilities, mountCapabilities, capabilityKeeper, applyLevels, ownLevel } from './capability-view.js';
+
+test('1.5 applyLevels: a moved line goes to the end of its new row, marked yours; gone from the map it stays; own level changes nothing', () => {
+  const map = { good: [{ text: 'VAT', from: ['vat.md'] }, { text: 'Tax', from: [] }], medium: [{ text: 'Payroll', from: [] }], notTrained: [] };
+  const out = applyLevels(map, { VAT: 'medium' });
+  assert.deepEqual(out.good.map(i => i.text), ['Tax']);
+  assert.deepEqual(out.medium, [{ text: 'Payroll', from: [] }, { text: 'VAT', from: ['vat.md'], yours: true }]);
+  assert.deepEqual(applyLevels({ good: [], medium: [], notTrained: [] }, { VAT: 'notTrained' }).notTrained, [{ text: 'VAT', from: [], yours: true }], 'hand edits win over a rebuilt map');
+  assert.deepEqual(applyLevels(map, { Tax: 'good', Bad: 'nonsense' }), { good: map.good, medium: map.medium, notTrained: [] });
+  assert.deepEqual(applyLevels(null, {}), { good: [], medium: [], notTrained: [] });
+  assert.equal(ownLevel(map, 'Payroll'), 'medium'); assert.equal(ownLevel(map, 'x'), null);
+  assert.equal(capabilityView(out, 'Mira').rows[1].lines[1].yours, true);
+});
 
 const map = {
   good: [{ text: 'Dutch VAT for freelancers', from: ['kb/vat.md', 'notes/vat.md', 'kb/vat.md'] }],
