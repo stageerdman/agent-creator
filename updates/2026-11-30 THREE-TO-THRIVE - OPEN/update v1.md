@@ -1,0 +1,223 @@
+# Three to Thrive: files become text, problems stop at a gate, then the workflow goes on
+
+Feature `f-three-to-thrive`. Research: `Reports/three-to-thrive-transformers.md`
+(Elon). How people will use it: `Reports/three-to-thrive-behaviours.md`
+(Columbo). Screens: `design-jony.md` in this folder (Jony), cuts:
+`cuts-eraser.md` (Eraser).
+
+## Goal
+
+The user gives an agent a pile of audio, video, PDF and text files. Each file
+becomes text on this Mac, with no AI tokens. Every file gets one of three
+marks: **ok**, **doubtful** (a copy exists but looks bad) or **failed** (no
+copy). If any file is not ok, the workflow stops at **the gate**, shows each
+problem with its reason and the start of its text, and waits. After the
+problems are dealt with, **Continue** goes on:
+
+| Workflow | After the files are text |
+|---|---|
+| **Knowledge** | merge into `knowledge.md` → embeddings (today's `knowledgeBuilder.build`) |
+| **Instructions** | make the instructions the way we do today (persona / instructions builders) |
+| **Skills** | stops at "text ready". How a skill is made from a source waits for Elon's skills research (not in this roadmap) |
+
+All three share **one transform step and one gate**. One way to do each
+thing: the gate looks and works the same in every workflow.
+
+## Where we start
+
+- `src/creator/sourceText/extract.mjs` turns bytes into text. Audio and video
+  throw `CantExtract("media")` today (mark `text: "media"`).
+- PDFs are read by `unpdf` with all pages merged, so a scanned PDF either
+  fails as `empty` or comes through as a few stray characters.
+- Copies live at `sources/<path>.txt` (`memory.mjs`); `markFiles`
+  (`fileMarks.mjs`) puts the `text` mark on each file.
+- Knowledge is built on each Add (`dna-view.js` → `POST /knowledge/build`),
+  one file after another. A file that gave no text says `gave no text`, and
+  the build quietly goes on without it.
+- Long work already streams over SSE (`post-stream.js`, quality and capability
+  builds).
+
+## Design (decided)
+
+### Marks
+
+One field, as today: `file.text` is `"ok"` or a reason. A new
+`src/creator/sourceText/marks.mjs` says which reasons are which:
+
+| Level | Reasons | Copy saved? |
+|---|---|---|
+| failed | `no-transcriber`, `unreadable-media`, `no-audio`, `transcribe-timeout`, `empty`, `scanned-pdf`, `unreadable-pdf`, `binary` | no |
+| doubtful | `little-speech`, `low-confidence`, `partly-scanned`, `garbled-pdf`, `bad-encoding` | yes |
+
+`levelOf(reason)` → `"ok" | "doubtful" | "failed"`. `whyOf(reason)` → one
+plain line for the screen (the words are Jony's; the module holds them so the
+server, the Sketcher and the screen say the same thing). `no-transcriber` is
+one problem for the whole run, not one per file.
+
+### Transformers
+
+- `src/creator/sourceText/transcribe.mjs`: one `parakeet-mlx transcribe` call
+  per file, JSON output, `--local-attention`. Binary from env
+  `AGENT_CREATOR_PARAKEET`, else `/Users/stage/dev/transcriber/.venv/bin/parakeet-mlx`;
+  `PATH` gets `/opt/homebrew/bin`. Duration from `ffprobe` first (for the
+  timeout and the time estimate). **A file is judged by whether its JSON file
+  exists, never by the exit code.** Output: Markdown with a header line
+  (`# <name> — transcript`, duration, model) and one `[mm:ss]` stamp per
+  paragraph. Returns `{ text, verdict }`.
+- One transcription at a time for the whole app (MLX takes the whole GPU): a
+  single queue, shared by all agents and all workflows.
+- `pdfText` reads pages one by one (`mergePages: false`), judges each page,
+  joins them with a blank line, returns `{ text, verdict }`.
+- Text files pass through. One new check: `bad-encoding` (> 1 % `�`).
+- The name the user sees and exports is `<name>_transcript.md` for audio and
+  video and `<name>.md` for PDF. The copy on disk stays `sources/<path>.txt`.
+
+### Running a workflow
+
+`POST /api/agents/:id/workflows/:name` (`knowledge` | `instructions` |
+`skills`), answered as an SSE stream:
+
+```
+plan     { files: [{ path, name, kind, durationSec? }], toDo, alreadyText }
+file     { path, step: "waiting" | "reading" | "transcribing" | "done",
+           level?, reason?, elapsedSec?, etaSec? }
+problems { problems: [Problem] }            ← the gate; the stream ends here
+step     { name: "merging" | "embedding" | "instructions", done?, total? }
+done     { … what the workflow's builder returns today }
+error    { message }
+```
+
+- A file that already has a copy and an `ok` mark is not read again. So
+  **Continue is the same call again**: it skips what is done, re-checks the
+  decisions and goes on. No second "continue" route.
+- `etaSec` = `durationSec ÷ speed`. The speed factor comes from Phase 1 and is
+  updated from the last real runs on this Mac.
+- `GET /api/agents/:id/workflows/:name` → the run as it is now (`running`
+  with each file's step, `stopped` with the problems, `done`, or `idle`). A
+  screen that opens in the middle of a run (or comes back to one) uses this
+  to rejoin it, then listens again.
+- If the app quits during a run, nothing that was finished is lost: each mark
+  and copy is saved as its file finishes. The file being transcribed starts
+  again next time.
+
+### The gate
+
+```
+Problem = { path, name, kind: "audio" | "video" | "pdf" | "text",
+            level: "doubtful" | "failed", reason, why,
+            start: "<first ~300 characters of the copy>" | null,
+            fixes: ["keep" | "leave-out" | "fix-text" | "read-with-claude", …] }
+```
+
+| Fix | For | What it does | Route |
+|---|---|---|---|
+| keep | doubtful | mark becomes `"ok"`, `kept: <reason>` stays as a note | `POST …/sources/decide { path, fix: "keep" }` |
+| leave out | both | the file leaves this workflow's feed; it stays in the agent's files | `POST …/sources/decide { path, fix: "leave-out" }` (uses `takeOut`) |
+| fix text | both | the user's text becomes the copy; mark `"ok"` | `adjustSource { text }` (exists) |
+| read with Claude | `scanned-pdf`, `partly-scanned` | Phase 5 | `POST …/sources/decide { path, fix: "read-with-claude" }` |
+
+- **Continue** is possible when no file in the workflow is still `failed` or
+  undecided `doubtful`. Until then the screen says what is left (design rule:
+  nothing blocks without a visible reason).
+- **The AI can decide too.** The Sketcher sees the problems in its prompt and
+  may answer with `<draft>{"decide": {"<path>": "keep" | "leave-out"}}`. It
+  says what it chose in one plain line. It never reads with Claude on its own
+  (that costs tokens) and never writes a copy's text. Hand edits win: a
+  decision the user made is never changed by the AI.
+
+### Read with Claude (opt-in)
+
+One `claude -p` call that reads the PDF with its Read tool and writes the
+text. Only for that file, only when the user asks. Metered as `sketcher` in
+`src/usage/` (so the Consumption tab keeps its three figures; see open
+questions). The result is checked like any PDF: `ok`, or still a problem.
+
+## Phases
+
+Each phase ends with its own tests and `npm test` green.
+
+1. **Live test run (½ day).** Run the real Parakeet CLI from a
+   `transcribe.live.test.mjs` (skipped when the venv is missing) on four
+   samples kept in `test/fixtures/three-to-thrive/`: a short mp3 with clear
+   speech, a short mp4, a silent clip, a scanned PDF. Write down the speed
+   factor, peak memory, the real JSON shape, and confidence on good versus bad
+   audio. **Set the two limits** (`little-speech` words per minute,
+   `low-confidence` mean and share) and the default speed factor in
+   `marks.mjs`. Save the real JSON outputs as fixtures for the fake.
+   *Tests: the live test passes on this Mac and records the numbers in this
+   file under Status; the fixtures exist.*
+2. **The transcribe module with a fake Parakeet.** `transcribe.mjs`,
+   `marks.mjs`, `testing/fakeParakeet.mjs` (a node script like
+   `fakeClaude.mjs`: writes a fixture JSON, writes nothing and prints "Failed
+   to load audio", hangs, or is missing). `extract.mjs` sends media there
+   instead of throwing. The single queue.
+   *Tests, hard failures first: missing binary → one `no-transcriber`; exit 0
+   with no JSON → `unreadable-media`; "does not contain any stream" →
+   `no-audio`; hang → `transcribe-timeout`; empty → `empty`; few words →
+   `little-speech`; low confidence → `low-confidence`; good → `ok` with
+   `[mm:ss]` paragraphs and the header; two files never run at once.*
+3. **The PDF page check.** `pdfText` per page, `scanned-pdf`,
+   `partly-scanned`, `garbled-pdf`; `bad-encoding` for text.
+   *Tests: small PDF fixtures (text, scanned, half scanned, cid junk); a
+   Windows-1250 text file; existing extract tests still pass.*
+4. **The gate (backend).** The workflow route and its stream, `GET` for the
+   run as it is now, `Problem`s, `sources/decide`, Continue as the same call,
+   the Sketcher's `decide` key. Knowledge and Instructions wired to their
+   builders; Skills stops at "text ready".
+   *Tests (server end to end with the fake Parakeet and fake embedder): a
+   clean run goes all the way to `done`; one failed file stops at `problems`
+   and nothing is merged or embedded; keep / leave out / fix text each clear
+   their problem; Continue skips files that are done; `GET` mid-run shows
+   each file's step; a restart keeps the finished marks; the AI's `decide`
+   is applied and never overrides a user decision.*
+5. **Read with Claude.** The opt-in fix for scanned PDFs.
+   *Tests with the fake Claude: the call happens only on the user's fix, it
+   is metered, a good result clears the problem, a bad one stays a problem
+   with its reason; a CLI failure leaves the file as it was with a plain
+   line.*
+6. **UX: starting a workflow.** As `design-jony.md` says: where each of the
+   three starts, what the user sees before the first file is read (how many
+   files, which need transcribing, a rough time for the audio).
+   *Tests: DOM tests for the start in each workflow; the plan figures match
+   the `plan` event.*
+7. **UX: progress.** Per file (waiting, reading, transcribing with time
+   left, done with its mark) and overall, built for an hour of audio. Leaving
+   the screen and coming back rejoins the run.
+   *Tests: DOM tests driven by a fake stream; time left counts down and never
+   goes below zero; reopening mid-run shows the same states from `GET`; Reduce
+   Motion; offscreen headless browser check that what the eye sees matches
+   (design rule: checks look at what the eye sees).*
+8. **UX: problems and the gate.** Each problem with its mark, reason and the
+   start of its text; the four fixes; what is left before Continue; the AI's
+   decisions shown as its own line.
+   *Tests: each fix in the DOM calls its route and clears the row; Continue
+   is disabled with a visible reason until all are dealt with; failed files
+   offer no Keep; Read with Claude shows only for scanned PDFs; keyboard path
+   through the gate.*
+9. **Ship.** `npm test` green, Start still opens the newest app, the Mac app
+   rebuilt and installed, feature updated.
+
+## Not doing (from the research)
+
+Claude polish of transcripts, Whisper, word timings, speakers, .docx, local
+OCR, a separate video step. Each comes back only if a real file shows the
+need.
+
+## Open questions
+
+- Should Instructions and Skills stop at the gate like Knowledge, or only
+  show the marks? **Assumption in this plan: the same gate for all three**
+  (a scanned PDF gives an empty instruction just as it gives an empty
+  knowledge file).
+- Read with Claude: metered as `sketcher` (no change to the Consumption tab)
+  or a new `transform` source (the tab gets a fourth figure)?
+- Should the AI decide alone, or only suggest? This plan lets it keep or
+  leave out, never spend tokens and never touch a user's decision.
+- Big batches: a whole course folder (40 hours of video) is a long run. Is a
+  rough time shown before starting enough, or should the user be able to
+  start only part of it?
+
+## Status
+
+- [ ] Phase 1  - [ ] Phase 2  - [ ] Phase 3  - [ ] Phase 4  - [ ] Phase 5
+- [ ] Phase 6  - [ ] Phase 7  - [ ] Phase 8  - [ ] Phase 9
