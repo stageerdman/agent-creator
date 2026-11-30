@@ -32,8 +32,9 @@ async function one(kind, launch, created, draft) {
   });
   const edit = await page.$eval('#edit', e => ({ href: e.getAttribute('href'), hidden: e.hidden }));
   ok(!edit.hidden && edit.href === `/new?agent=${encodeURIComponent(created)}`, `C9 ${kind}: Edit (top right) goes back to the build screen`, JSON.stringify(edit));
-  const labels = await page.$$eval('#profile-list dt', d => d.map(x => x.textContent));
-  ok(labels.join('|') === 'Good at|Medium|Not trained for', `G1 ${kind}: Profile shows the three words`, labels.join('|'));
+  await page.waitForSelector('#profile dt', { timeout: 8000 });   // drawn from the capability map, after the page
+  const labels = await page.$$eval('#profile dt', d => d.map(x => x.textContent));
+  ok(labels.join('|') === 'Good at|Medium|Not trained for', `P12 ${kind}: Profile shows the three words`, labels.join('|'));
   ok(await page.$eval('#name', e => e.textContent) === 'Tax Helper', `G1 ${kind}: name on the page`);
   await page.click('#tab-dna');
   const h2 = await page.$$eval('#dna:not([hidden]) h2', d => d.map(x => x.textContent));

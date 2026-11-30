@@ -5,19 +5,10 @@ import { parseEvents } from './left-side.js';
 import { renderMarkdown } from './markdown.js';
 import { lightOnce } from './new-agent.js';
 import { mountQuality } from './quality-view.js';
+import { mountCapabilities } from './capability-view.js';
 
 const uniq = list => [...new Set(list.filter(Boolean))];
-const topicOf = path => { const s = String(path || ''), i = s.indexOf('/'); return i > 0 ? s.slice(0, i) : ''; };
 const live = files => (files || []).filter(f => f && f.state !== 'removed');
-
-/* G1. The three words. Good at: skills that have files behind them. Medium: what it only knows
-   (Knowledge, by folder or file name) and skills with no files yet. Not trained for: the rest. */
-export function profileLevels({ skills = [], knowledge = [] } = {}) {
-  const good = skills.filter(s => s.fileCount > 0).map(s => s.name);
-  const thin = skills.filter(s => !(s.fileCount > 0)).map(s => s.name);
-  const known = live(knowledge).map(f => topicOf(f.path) || f.name);
-  return { good: uniq(good), medium: uniq([...known, ...thin]), not: 'Anything outside these' };
-}
 
 /* G2. The DNA, in this order: instructions → made from → RAG files (→ quality, drawn by quality-view.js). */
 export function dnaSections({ instructions = '', dna = [], knowledge = [] } = {}) {
@@ -100,20 +91,14 @@ export async function mountAgentPage({ doc = document, fetch = window.fetch.bind
   const edit = $('#edit'); edit.href = editHref(id); edit.hidden = demo;
 
   // The material, read once. In demo there is no server: the row's own files are all there is.
-  const [prompt, knowledge, skills] = demo ? [null, [], []] : await Promise.all([
+  const [prompt, knowledge] = demo ? [null, []] : await Promise.all([
     getJson(fetch, base + '/system-prompt', null),
     getJson(fetch, base + '/sections/knowledge/files', { files: [] }).then(k => (k && k.files) || []),
-    getJson(fetch, base + '/skills', { skills: [] }).then(s => (s && s.skills) || []),
   ]);
   const instructions = (prompt && prompt.text) || (a.draft && a.draft.instructions) || '';
 
-  // Profile: the three words.
-  const lv = profileLevels({ skills, knowledge });
-  const row = (label, value) => { const d = el('div', 'row'); d.append(el('dt', '', label), el('dd', '', value)); return d; };
-  $('#profile-list').replaceChildren(
-    row('Good at', lv.good.join(', ') || 'Nothing yet'),
-    row('Medium', lv.medium.join(', ') || 'Nothing yet'),
-    row('Not trained for', lv.not));
+  // Profile: the three words, from the real capability map (P12). Not awaited: a build can take a while.
+  mountCapabilities({ doc, host: $('#profile'), fetch, base, name: nameOf(a), demo });
 
   // DNA: instructions → made from → RAG files → quality. An empty part says so in plain words.
   const ds = dnaSections({ instructions, dna: a.dna || [], knowledge });

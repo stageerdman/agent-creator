@@ -20,10 +20,13 @@ Edit (top right) → `/new?agent=<id>` → build screen with that agent.
 1. Back (top left), **Edit** (top right; hidden in demo).
 2. Face (the agent's logo), name, description.
 3. Switch: **Profile | DNA** (tabs; arrow keys move between them).
-4. Profile: `Good at` · `Medium` · `Not trained for`.
-   - Good at: skills that have files.
-   - Medium: Knowledge topics (folder, or file name) and skills with no files yet.
-   - Not trained for: "Anything outside these".
+4. Profile: `Good at` · `Medium` · `Not trained for`, from the real capability map (P12,
+   `GET /api/agents/:id/capabilities`; drawn by `capability-view.js`).
+   - Each row has a quiet hint about the material: "plenty in the material" · "some in the material" · "not in the material yet".
+   - Each line names the files it rests on: `Tax returns · from tax.md, rates.pdf`.
+   - An empty row: "Nothing here yet." (Not trained for: "Nothing missing that we know of.").
+   - Map stale or missing → the page starts the build itself and shows "Mapping what [Name] will be good at…" above the rows until it lands. A failed build keeps the old map.
+   - Plain: no colour, no motion.
 5. DNA, in this order: **Instructions** (markdown) → **Made from** (DNA files) → **RAG files** (Knowledge) → **Quality** ("n of m files learned").
 6. Talk (the primary action): log + one text box. Enter sends, Shift+Enter is a new line.
 

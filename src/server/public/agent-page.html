@@ -38,6 +38,11 @@
   h2 { margin: 0 0 6px; font-size: 13px; font-weight: 500; color: var(--quiet); }
   .names { margin: 0; padding: 0; list-style: none; } .names li { overflow-wrap: anywhere; }
   .none { margin: 0; color: var(--quiet); }
+  /* P12: each row's hint, its lines and the files behind them. Quiet, no colour, no motion. */
+  .levels .hint { margin: 0 0 4px; font-size: 12px; color: var(--quiet); }
+  .levels .lines { margin: 0; padding: 0; list-style: none; } .levels .lines li { overflow-wrap: anywhere; }
+  .levels .from { font-size: 12px; color: var(--quiet); }
+  .building { margin: 0 0 8px; color: var(--quiet); }
   /* Quality (quality-view.js): plain on purpose. No colour, no motion; reasons first, the number last and small. */
   .quality { font-size: 13px; }
   .quality p, .quality h3 { margin: 0; }
@@ -100,7 +105,7 @@
       <button id="tab-profile" role="tab" aria-controls="profile" aria-selected="true">Profile</button>
       <button id="tab-dna" role="tab" aria-controls="dna" aria-selected="false" tabindex="-1">DNA</button>
     </div>
-    <section id="profile" role="tabpanel" aria-labelledby="tab-profile"><dl id="profile-list"></dl></section>
+    <section id="profile" role="tabpanel" aria-labelledby="tab-profile" aria-live="polite"></section>
     <section id="dna" role="tabpanel" aria-labelledby="tab-dna" hidden></section>
     <p id="not-yet" hidden>Not created yet. Edit it to finish, then talk to it here.</p>
     <section id="talk" aria-label="Talk" hidden>

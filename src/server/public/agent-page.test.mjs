@@ -1,19 +1,8 @@
 // The agent page's pure rules: design/agent-page.md.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { profileLevels, dnaSections, usedLine, whereFrom, editHref, canTalk, streamTalk,
+import { dnaSections, usedLine, whereFrom, editHref, canTalk, streamTalk,
   hasAnswered, talkPlaceholder, isoDay, firstWordsText, firstWordsState, keepFirstWords, mountAgentPage } from './agent-page.js';
-
-test('G1. three words: skills with files are Good at; Knowledge and empty skills are Medium', () => {
-  const lv = profileLevels({
-    skills: [{ name: 'Tax returns', fileCount: 3 }, { name: 'Invoices', fileCount: 0 }],
-    knowledge: [{ name: 'a.pdf', path: 'law/a.pdf' }, { name: 'b.pdf', path: 'law/b.pdf' }, { name: 'c.txt', path: 'c.txt' }, { name: 'gone', path: 'x/gone', state: 'removed' }],
-  });
-  assert.deepEqual(lv.good, ['Tax returns']);
-  assert.deepEqual(lv.medium, ['law', 'c.txt', 'Invoices']);
-  assert.equal(lv.not, 'Anything outside these');
-  assert.deepEqual(profileLevels().good, []);
-});
 
 test('G2. DNA in order: instructions, made from, RAG files (quality is quality-view.js)', () => {
   const ds = dnaSections({
@@ -125,7 +114,7 @@ function fakeDoc() {
   const doc = { activeElement: null, defaultView: { setTimeout: () => 0 }, title: '',
     createElement: t => new Node(t), createTextNode: t => Object.assign(new Node('#text'), { _text: String(t) }), createDocumentFragment: () => new Node('#frag'),
     querySelector: s => byId.get(s.replace(/^#/, '')) || null };
-  for (const id of ['name', 'desc', 'edit', 'profile-list', 'dna', 'tab-profile', 'tab-dna', 'profile', 'talk', 'talk-log', 'talk-form', 'talk-box', 'talk-err', 'not-yet']) {
+  for (const id of ['name', 'desc', 'edit', 'dna', 'tab-profile', 'tab-dna', 'profile', 'talk', 'talk-log', 'talk-form', 'talk-box', 'talk-err', 'not-yet']) {
     const n = new Node(id === 'talk-box' ? 'textarea' : 'div'); n.setAttribute('id', id); root.append(n);
   }
   return doc;
@@ -195,6 +184,19 @@ test('M5. after a reload: one mark, still, above the same first answer; reduced 
   await send(d2, 'hi');
   assert.equal(marks(d2).length, 1, 'Reduce Motion: the mark is still there');
   assert.ok(!marks(d2)[0].classList.contains('lit'), 'Reduce Motion: no glow');
+});
+
+test('P12. the Profile draws the real capability map: three rows, each line with its files', async () => {
+  const map = { good: [{ text: 'Tax returns', from: ['law/tax.md'] }], medium: [], notTrained: [{ text: 'Payroll', from: [] }] };
+  const fetch = async url => String(url).endsWith('/capabilities') ? Response.json({ map, stale: false }) : new Response('null', { status: 404 });
+  const doc = fakeDoc();
+  await mountAgentPage({ doc, a: clara([]), store: {}, fetch });
+  await new Promise(r => setTimeout(r, 0));   // the map is drawn without holding up the page
+  const profile = doc.querySelector('#profile'), text = profile.textContent;
+  assert.equal(profile.querySelectorAll('.row').length, 3);
+  assert.match(text, /Good at.*Tax returns · from tax\.md/);
+  assert.match(text, /Medium.*Nothing here yet\./);
+  assert.match(text, /Not trained for.*Payroll/);
 });
 
 test('W6. an agent with answers from before this shipped never gets a mark', async () => {
