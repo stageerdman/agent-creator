@@ -75,17 +75,34 @@ export function createSourceMemory({ store, readOriginal = readFile }) {
     return clean;
   }
 
-  // An original that can't be read now (moved, no access) gets no mark,
-  // so the next change tries again.
-  async function copyOne(id, file, traceId) {
-    let bytes;
+  async function readBytes(id, file, traceId) {
     try {
-      bytes = await readOriginal(file.source);
+      return await readOriginal(file.source);
     } catch (error) {
       log.warn("copySources", "original not readable, will retry", { id, path: file.path, error, traceId });
       return null;
     }
-    return keepText(id, file.path, bytes);
+  }
+
+  // An original that can't be read now (moved, no access) gets no mark,
+  // so the next change tries again.
+  async function copyOne(id, file, traceId) {
+    const bytes = await readBytes(id, file, traceId);
+    return bytes && keepText(id, file.path, bytes);
+  }
+
+  // A run's read of a new version (G18): one that gives no text must not
+  // cost the text the agent already has. The old copy, its mark and its
+  // embedding stay; `stale` says why the new version wasn't taken. → the mark.
+  async function settle(id, path, { text, mark }, seen) {
+    const old = await store.readText(id, sourceCopyOf(path));
+    if (text === undefined && old) {
+      const files = await markFiles(store, id, new Map([[path, { stale: mark, seen }]]));
+      return files.find((file) => file.path === path)?.text;
+    }
+    await keepOutcome(id, path, { text, mark });
+    await markFiles(store, id, new Map([[path, { ...freshMark(mark, seen), stale: undefined }]]));
+    return mark;
   }
 
   return {
@@ -123,16 +140,12 @@ export function createSourceMemory({ store, readOriginal = readFile }) {
     // original's size:mtime, so a later change is noticed. → the mark, or
     // null when the original can't be read now.
     async copyOriginal(id, file, { seen, traceId } = {}) {
-      const mark = await copyOne(id, file, traceId);
-      if (mark) await markFiles(store, id, new Map([[file.path, freshMark(mark, seen)]]));
-      return mark;
+      const bytes = await readBytes(id, file, traceId);
+      return bytes && settle(id, file.path, await outcomeOf(file.path, bytes), seen);
     },
 
-    // A transform made elsewhere (the transcriber): { text?, mark, seen? }. → files.
-    async saveOutcome(id, path, { text, mark, seen }) {
-      await keepOutcome(id, path, { text, mark });
-      return markFiles(store, id, new Map([[path, freshMark(mark, seen)]]));
-    },
+    // A transform made elsewhere (the transcriber): { text?, mark, seen? }. → the mark.
+    saveOutcome: (id, path, { text, mark, seen }) => settle(id, path, { text, mark }, seen),
 
     readCopy: (id, path) => store.readText(id, sourceCopyOf(path)),
 

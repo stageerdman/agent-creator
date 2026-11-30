@@ -68,6 +68,30 @@ test("putSource keeps uploaded content for a listed file, and refuses an unknown
   await assert.rejects(agents.putSource(id, "nope.md", Buffer.from("x")), { kind: "not-found" });
 });
 
+test("a changed original that gives no text keeps the old copy with a quiet note, until a readable version comes (G18)", async () => {
+  const { id } = await store.createAgent();
+  const disk = fakeDisk({ "/d/a.md": "alpha" });
+  const memory = createSourceMemory({ store, readOriginal: disk.readOriginal });
+  await store.saveDraft(id, { files: [{ path: "a.md", source: "/d/a.md", feeds: ["rag"] }] });
+  const fileOf = async () => (await store.loadAgent(id)).files[0];
+  await memory.copyOriginal(id, await fileOf(), { seen: "1" });
+  await store.saveDraft(id, { files: [{ ...(await fileOf()), embed: "done" }] });
+
+  disk.files.set("/d/a.md", Buffer.from("x\0y"));
+  assert.equal(await memory.copyOriginal(id, await fileOf(), { seen: "2" }), "ok");
+  assert.equal(await memory.readCopy(id, "a.md"), "alpha");
+  const held = await fileOf();
+  assert.deepEqual([held.text, held.stale, held.seen, held.embed], ["ok", "binary", "2", "done"], "old text, still embedded, no new read");
+
+  await memory.saveOutcome(id, "a.md", { mark: "transcribe-failed", seen: "3" });
+  assert.equal((await fileOf()).stale, "transcribe-failed", "the transcriber's failures hold the old copy too");
+
+  disk.files.set("/d/a.md", Buffer.from("beta"));
+  assert.equal(await memory.copyOriginal(id, await fileOf(), { seen: "4" }), "ok");
+  assert.equal(await memory.readCopy(id, "a.md"), "beta");
+  assert.equal((await fileOf()).stale, undefined);
+});
+
 test("uploaded audio keeps its bytes as the original for the run; forgetting the file removes them", async () => {
   const { id } = await store.createAgent();
   const memory = createSourceMemory({ store });
