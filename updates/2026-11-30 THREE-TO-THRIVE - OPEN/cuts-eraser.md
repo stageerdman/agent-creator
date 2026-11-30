@@ -70,13 +70,18 @@ roadmap. When both are in, I check them and sign `Reports/three-to-thrive-ux-sig
 
 ## Re-check
 
+30 Nov: Jony accepted E1–E7 as written (his task c4210cc2, queued). He adds one detail to E5: the feed's target
+(which workflow, which agent) counts as a "decision", so dropping the same files on another agent still builds.
+That's right, and it costs no step. Columbo accepted R1–R5 (in task b96de32c) and commits after Jony, so the § numbers match.
+Neither is committed yet. The ticks below wait for their hashes.
+
 | ID | In the design? | Where |
 |---|---|---|
-| E1 | | |
-| E2 | | |
-| E3 | | |
-| E4 | | |
-| E5 | | |
-| E6 | | |
-| E7 | | |
-| R1–R5 | | |
+| E1 | accepted, not committed | |
+| E2 | accepted, not committed | |
+| E3 | accepted, not committed | |
+| E4 | accepted, not committed | |
+| E5 | accepted (+ target counts as a decision), not committed | |
+| E6 | accepted, not committed | |
+| E7 | accepted, not committed | |
+| R1–R5 | accepted by Columbo, not committed | |
