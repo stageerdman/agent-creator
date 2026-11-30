@@ -2,8 +2,8 @@
  * onEvent(event, data) returns a value to end the stream with it; `error` throws. */
 import { parseEvents } from './left-side.js';
 
-export async function postStream({ fetch, url, label, onEvent }) {
-  const r = await fetch(url, { method: 'POST' });
+export async function postStream({ fetch, url, label, onEvent, body }) {   // body: sent as JSON when given
+  const r = await fetch(url, body === undefined ? { method: 'POST' } : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   if (!r.ok || !r.body) throw new Error(`${label}: status ${r.status}`);
   const rd = r.body.getReader(), dec = new TextDecoder();
   let buf = '';

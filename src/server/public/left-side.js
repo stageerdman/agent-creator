@@ -7,6 +7,7 @@ import { MENU_W, FLY_MS, spotOf, wanderAt, wanderParams, fieldLayout, dotLook, f
 import { nameOf } from './agent-list.js';
 import { renderMarkdown } from './markdown.js';
 import { capabilityView, capabilityNodes, capabilityKeeper } from './capability-view.js';
+import { mountFolderCard } from './folder-card.js';
 import { handOver, nameArrives, nameTyped, oneMoment, lightOnce, keepUnsent, takeUnsent } from './new-agent.js';
 
 export const SIT_MS = FLY_MS - 180;   // 600: the mark answers this long after the first flyer leaves
@@ -185,7 +186,7 @@ export const answerHold = reduced => reduced ? ANSWER_MS : RISE_MS;
    onQueued() when the message waits in line behind a turn still thinking.
    → Sketcher's whole answer. Throws on any failure (no answer counts as one); a stopped turn
    throws with kind 'cancelled'. */
-export async function streamChat({ fetch, id, message, onText = () => {}, onChange = () => {}, onAllocate = () => {}, onReady = () => {}, onQueued = () => {} }) {
+export async function streamChat({ fetch, id, message, onText = () => {}, onChange = () => {}, onAllocate = () => {}, onReady = () => {}, onQueued = () => {}, onCard = () => {} }) {
   const r = await fetch(`/api/agents/${encodeURIComponent(id)}/chat`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ message }) });
   if (!r.ok || !r.body) throw new Error(`chat: status ${r.status}`);
   const rd = r.body.getReader(), dec = new TextDecoder();
@@ -198,6 +199,7 @@ export async function streamChat({ fetch, id, message, onText = () => {}, onChan
       if (event === 'queued') onQueued();
       else if (event === 'delta' && data && data.text) onText(text += data.text);
       else if (event === 'files' || event === 'draft') onChange(event);
+      else if (event === 'card' && data && data.card) onCard(data.card);
       else if (event === 'allocate' && data && data.file) onAllocate({ file: data.file, section: data.section || 'none' });
       else if (event === 'done' && data && data.say) { if (data.say !== text) onText(text = data.say); }   // the final text is the truth
       else if (event === 'error') throw Object.assign(new Error(`chat: ${(data && (data.error || data.kind)) || 'error'}`), { kind: data && data.kind });
@@ -301,6 +303,7 @@ export function mountLeftSide({ doc = document, reduced = false, store = localSt
     nameArrives(store, id, { after: name, atStart: true });   // an agent that loads named never lights later
     const unsent = takeUnsent(store, id); if (unsent) box.value = giveBack(box.value, [unsent]);   // W4: back on Edit
     log.replaceChildren(); for (const m of a.chat || []) { const you = m.who === 'you'; line(you ? 'you' : 'sketcher', m.text, !you); }   // the talk so far, after a reload too: same renderer as live
+    if (a.folderCard && a.folderCard.state === 'asking') folderCards.restore(a.folderCard);   // only a question still open comes back
     known = new Map(files.map(f => [f.id, f.state]));
     const res = gatheredFiles(files); prev = { shown: res.shown, live: res.live };
     flown = new Set(files.filter(f => f.state === 'processed').map(f => f.id));
@@ -382,6 +385,12 @@ export function mountLeftSide({ doc = document, reduced = false, store = localSt
     if (after && after.isConnected) after.after(el); else log.append(el);
     log.scrollTop = log.scrollHeight; return el;
   };
+  // The folder card (§T2): each scanned batch refreshes the agent at most once a second (new dots in the
+  // field); the saved answer refreshes it and the menu (its Folders section).
+  let filesPull = 0;
+  const folderCards = mountFolderCard({ doc, win, log, getId: () => id,
+    onFiles: () => { if (!filesPull) filesPull = win.setTimeout(() => { filesPull = 0; pull(); }, 1000); },
+    onDone: () => { win.clearTimeout(filesPull); filesPull = 0; pull(); Promise.resolve(reloadMenu()).catch(() => {}); } });
   // The box glows (CSS :focus-within); each arrival breathes twice, typing stills it. Reduce Motion: 'still'.
   panel.classList.toggle('still', reduced);
   box.addEventListener('focus', () => { form.classList.remove('breath'); if (!reduced) { void form.offsetWidth; form.classList.add('breath'); } });
@@ -465,8 +474,9 @@ export function mountLeftSide({ doc = document, reduced = false, store = localSt
       const onChange = ev => { if (t.reply) answer(t.reply); pull(); if (ev === 'files') Promise.resolve(reloadMenu()).catch(() => {}); };
       const onAllocate = a => { if (t.reply) answer(t.reply); sortFile(a); };
       const onQueued = () => { if (!t.reply) mine.classList.add('queued'); };
+      const onCard = card => folderCards.show(card, card.from === 'user' ? mine : t.reply || mine);   // a typed path: under the user's line
       let ready = false;
-      await streamChat({ fetch: win.fetch.bind(win), id, message, onText, onChange, onAllocate, onQueued, onReady: () => { ready = true; } });
+      await streamChat({ fetch: win.fetch.bind(win), id, message, onText, onChange, onAllocate, onQueued, onCard, onReady: () => { ready = true; } });
       if (showCreate(ready, wasKept)) { await pull(); offerCreate(t.reply); }   // the card names the agent as this turn left it
     } catch (err) {
       if (flight && flight.mine === mine) drop();
@@ -503,11 +513,11 @@ export function mountLeftSide({ doc = document, reduced = false, store = localSt
 
   // The Create card: under the message whose turn said ready. Only the newest is live; once kept, none.
   function quietCards() {
-    for (const b of log.querySelectorAll('.card button')) { b.closest('.card').classList.add('quiet'); b.remove(); }
+    for (const b of log.querySelectorAll('.card.create button')) { b.closest('.card').classList.add('quiet'); b.remove(); }
   }
   function offerCreate(after) {
     quietCards();
-    const card = doc.createElement('div'); card.className = 'card';
+    const card = doc.createElement('div'); card.className = 'card create';
     const p = doc.createElement('p'); p.textContent = cardLine(name);
     const b = doc.createElement('button'); b.type = 'button'; b.textContent = 'Create';
     b.addEventListener('click', () => keep(b));
@@ -639,7 +649,7 @@ export function mountLeftSide({ doc = document, reduced = false, store = localSt
     isOpen: () => open,
     info: () => ({
       sorted: { count: sorted.count, last: sorted.last.slice() }, sorting: sorters.length, glowing: glows.size, took: tookSeen,
-      agent: id, grow, kept: wasKept, turns: turns.length, cards: log.querySelectorAll('.card button').length, shown: prev.shown, live: prev.live, applied: applied.length, flyers: flyers.length, flown: flown.size,
+      agent: id, grow, kept: wasKept, turns: turns.length, cards: log.querySelectorAll('.card.create button').length, folderAsking: folderCards.asking(), shown: prev.shown, live: prev.live, applied: applied.length, flyers: flyers.length, flown: flown.size,
       handle: { shown: !handle.hidden && handle.classList.contains('in'), blinks, blinkAt },
       panel: { open, hidden: panel.hidden }, mark: mark ? mark.info() : null,
       rect: (() => { const r = markEl.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; })(),

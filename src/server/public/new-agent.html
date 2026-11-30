@@ -251,6 +251,13 @@
   /* P12: the three rows under the card's line and button. Quiet, no colour, no motion. */
   #sketcher-log > .card { flex-wrap: wrap; }
   #sketcher-log > .card .caps { order: 2; flex-basis: 100%; font-size: 13px; }
+  /* §T2: the folder card reads top to bottom; Not now is a plain word beside Browse Folder. */
+  #sketcher-log > .card.folder { flex-direction: column; align-items: stretch; gap: 6px; }
+  #sketcher-log > .card.folder .hint { overflow-wrap: anywhere; }
+  #sketcher-log > .card.folder .fine { font-size: 12px; color: rgba(232,239,224,.56); }
+  #sketcher-log > .card.folder .row { display: flex; align-items: center; gap: 16px; margin-top: 6px; }
+  #sketcher-log > .card.folder button.plain { min-height: 40px; padding: 0 4px; background: none; color: rgba(232,239,224,.72); font-weight: 500; }
+  #sketcher-log > .card.folder button.plain:hover { color: #E8EFE0; }
   .caps dl { margin: 0; } .caps .row { display: grid; grid-template-columns: 112px 1fr; gap: 10px; padding: 6px 0; }
   .caps dt, .caps .hint, .caps .from, .caps .none, .caps .building { color: rgba(232,239,224,.56); }
   .caps dd, .caps p { margin: 0; } .caps .hint, .caps .from { font-size: 12px; }
