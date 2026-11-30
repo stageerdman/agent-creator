@@ -23,15 +23,14 @@ There are 5 P0s. People who start on `/new` see no run at all (G1). A media file
 **G1 · Drop on `/new` shows no run** *(also closes P-c and the Instructions half of G19)*
 - **Screen:** `/new`, Sketcher log.
 - **Change:** build the run card as §2.2 says. It is one `.card` in `#sketcher-log`, 320 px, posted once per drop. Later files join the same card. It holds the status line, then one line per file. The handle in the Sketcher bar shows `[n] need you` (§2.2): one click scrolls the card's first problem row to the top. One drop makes one run, whatever workflows the Sketcher picks (Knowledge and Instructions). The card shows them as one list.
-- **Wording and states:**
+- **Wording and states (6):**
   - empty: no card
-  - planned: `19 files · 12 to transcribe, about 8 min · on this Mac` · `Stop`
-  - running: `5 of 19 · about 6 min left` · `Stop`
+  - running: `0 of 19 · about 8 min · on this Mac`, which counts up to `5 of 19 · about 6 min left · on this Mac` · `Stop`. This replaces the separate "planned" state (Eraser).
   - waiting: `Waiting for [Name]'s files · then about 8 min` · `Stop`
-  - problem: `2 need you · 17 have text` · `Continue`, with the problem rows at the top
-  - error: `Paused · 5 of 19 have text · [plain server line]` · `Continue`
-  - resumed: on opening `/new`, a GET on the workflow status redraws the card in its state, and Paused is never restarted
+  - gate: `2 need you · 17 have text` · `Continue`, with the problem rows at the top. Continue stays `aria-disabled` until every row is decided (§4.5). It never leaves a row out quietly.
+  - paused: `Paused · 5 of 19 have text` · `Continue`. After an error, a plain server line follows. This is the same state G10 builds; the separate "error" state is merged into it (Eraser).
   - done: `Done · 19 files`, then the Sketcher's turn goes on
+- Opening `/new` again redraws the card from a GET (see G25 and G10). This isn't a state of its own.
 - **Sketcher:** it doesn't talk about a file's contents until that file has text. See G12.
 
 **G2 · Media picked with Add has no path**
@@ -40,7 +39,7 @@ There are 5 P0s. People who start on `/new` see no run at all (G1). A media file
 - **States:**
   - picked: the row appears as `Waiting`, and the run line starts
   - running, problem, done: as for a drop
-  - error, in a plain browser only, over 50 MB: the row says `Too big to send from a browser · Add it in the app` · `Remove`
+  - error, in a plain browser only, over 50 MB: the row says `Too big to send from a browser · Add it in the app` · `Leave out` (one verb for one act, Eraser). If the app can be opened from a link, "Add it in the app" is that link
 - **Removed:** the separate "Add saves, then one run" path for media. There is one path now.
 
 **G25 · Leaving or reloading the agent page stops the run (new)**
@@ -64,12 +63,13 @@ There are 5 P0s. People who start on `/new` see no run at all (G1). A media file
   - pressed: the line says `Stopping…` and the button goes
   - then: `Paused · k of n have text` · `Continue`
   - the file being transcribed starts again on Continue (§3.3)
-  - error, if the stop call fails: the line stays as it was, and the button comes back
+  - error, if the stop call fails: the line says `Couldn't stop · Try again`, and the run keeps going (Eraser: nothing goes silently)
+  - no confirm: Continue already undoes a Stop
 - Build this together with G25 and G10, as one server change: the run owns its controller, and the status is worked out from the files.
 
 **G7 · A 70-minute video against the 50 MB limit (check)**
 - **Change:** the 50 MB cap applies only to bytes sent from a browser (G2). Files known by their path are never capped.
-- **Check:** before ship, run one real 1.5–2 GB Zoom video and one 90-minute m4a through the app, and time them.
+- **Check:** before ship, run one real 1.5–2 GB Zoom video, one 90-minute m4a and one 0-byte or broken video through the app, and time them.
 - **States:** the same as for any file. Wording if it goes past the estimate: as §3.2.
 - **Must be true:** no file ever ends up without a row that says why.
 
@@ -80,18 +80,20 @@ There are 5 P0s. People who start on `/new` see no run at all (G1). A media file
 - **Change:** one system notification, sent only when the app isn't in front, at two moments:
   - at the gate: `[Agent name] needs you · 2 files`
   - done: `[Agent name] is ready · 19 files`
-- Clicking it opens the agent page (or `/new`) with the first problem row at the top. It plays no sound. Nothing is sent for running or for Paused (the user caused it). It uses the default macOS permission prompt the first time.
+- Clicking it opens the run (the agent page's RAG files part, or the `/new` card). At the gate it scrolls to the first problem row. It plays no sound. Nothing is sent for running or for Paused (the user caused it).
+- **Permission:** asked once, with the system prompt alone, at the first run whose estimate is 10 minutes or more. Never asked at app start, never again after a no, and no setting (Eraser).
+- **Plain browser only:** where there is no notification, the tab title shows `Done · [Agent name]` or `2 need you · [Agent name]`. It isn't built twice.
 - **Removed:** dock badge, sound, setting. The in-app handle `[n] need you` stays as the only in-app count.
 
 **G4 · Word, .pages, .epub are refused**
 - **Change:**
   - `.docx`, `.odt`, `.rtf` and `.epub` are read as text on this Mac (unzip and read the text, no AI). Same row, same run, no new wording.
-  - `.pages`: use the preview PDF inside the package. If there is none, the row says `Couldn't read this Pages file · Export it as PDF` · `Leave out`.
+  - `.pages`: use the preview PDF inside the package. If there is none, show a left-out line (not a problem row): `Couldn't read this Pages file · left out · Export it as PDF and drop it here`.
   - Every other file type that can't be read yet (ppt, key, xls…) no longer shows "Not now". The row says `Can't read .key files yet · still on this Mac`, as a left-out line.
 - **States:**
-  - running: `Reading…`
+  - running: `Reading…`, only if reading takes more than about 1 s
   - done: `Text ready`
-  - error (broken file): problem row `Couldn't open it` · `Leave out`
+  - error (broken file): left-out line `Couldn't open it · left out`. It doesn't count toward `need you`, because a button that is the only option isn't a choice (Eraser).
 
 **G5 · Read with Claude: cost and privacy** *(decides Q1)*
 - **Change:** it is metered as the Sketcher. It uses the same Claude account and is not a new source. On the scanned PDF problem row, the fix keeps its one word, `Read with Claude`. Under the row's reason, in `--quiet`, there is one line: `Sends the pages to Claude. Uses your Claude plan.`
