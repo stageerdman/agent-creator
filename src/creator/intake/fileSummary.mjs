@@ -8,7 +8,9 @@
 import { FEEDS } from "../files.mjs";
 import { extensionOf } from "./kinds.mjs";
 
-export const FULL_LIST_LIMIT = 150;
+// Up to this many rows (files, or folders once the DNA is big), so the block
+// stays small whatever the number of files; the full list comes from "list".
+export const FULL_LIST_LIMIT = 40;
 const TYPES_SHOWN = 6;
 
 export function fileSummary(files, limit = FULL_LIST_LIMIT) {
@@ -25,13 +27,17 @@ function fileRow(file) {
   return `- ${file.path} → ${routed.length ? routed.join(" + ") : "not routed yet"}`;
 }
 
-// By parent folder; still too many folders → by top folder.
+// By parent folder; still too many folders → by top folder; still too many →
+// the biggest ones, and one line for the rest.
 function folderRows(files, limit) {
   const byParent = groupBy(files, parentOf);
-  const groups = byParent.size <= limit ? byParent : groupBy(files, topOf);
+  const groups = [...(byParent.size <= limit ? byParent : groupBy(files, topOf))];
+  const shown = groups.length <= limit ? groups : groups.sort((a, b) => b[1].length - a[1].length).slice(0, limit);
+  const hidden = groups.slice(shown.length);
   return [
-    `${files.length} files, too many to list one by one: by folder. Sort them with "rules" (by type or folder), not one path at a time.`,
-    ...[...groups].map(([folder, members]) => folderRow(folder, members)),
+    `${files.length} files, too many to list one by one: by folder. Sort them with "rules" (by type or folder), not one path at a time; use "list" to see paths.`,
+    ...shown.map(([folder, members]) => folderRow(folder, members)),
+    ...(hidden.length ? [`- ${hidden.length} more folders (${hidden.reduce((sum, [, members]) => sum + members.length, 0)} files); use "list" to see them.`] : []),
   ];
 }
 

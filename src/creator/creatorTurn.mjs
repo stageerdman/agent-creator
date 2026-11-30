@@ -6,6 +6,7 @@ import { buildCreatorPrompt, buildTurnMessage } from "./creatorPrompt.mjs";
 import { saysReady } from "./creatorReply.mjs";
 import { askWithBlock } from "./askWithBlock.mjs";
 import { askedReads, readAsked, readMessage } from "./sketcher/readAsked.mjs";
+import { TOOL_KEYS } from "./sketcher/sketcherTools.mjs";
 import { createLogger } from "../log/logger.mjs";
 
 const log = createLogger("creatorTurn");
@@ -35,8 +36,19 @@ export async function creatorTurn(
       return replay();
     })
     : await replay();
-  const answer = await readStep(reply, { files, readCopy, ask, onSay });
-  return { ...answer, ready: saysReady(answer.patch) };
+  const answer = await readStep({ ...reply, patch: knownKeys(reply.patch, traceId) }, { files, readCopy, ask, onSay });
+  const patch = knownKeys(answer.patch, traceId);
+  return { ...answer, patch, ready: saysReady(patch) };
+}
+
+// Only the registry's keys reach the app; any other is dropped with a log line.
+function knownKeys(patch, traceId) {
+  if (!patch) return patch;
+  const unknown = Object.keys(patch).filter((key) => !TOOL_KEYS.includes(key));
+  if (!unknown.length) return patch;
+  log.warn("knownKeys", "unknown draft block keys ignored", { traceId, keys: unknown });
+  const kept = Object.fromEntries(Object.entries(patch).filter(([key]) => TOOL_KEYS.includes(key)));
+  return Object.keys(kept).length ? kept : null;
 }
 
 // F15: when the block asks to "read" files, one more step of the same

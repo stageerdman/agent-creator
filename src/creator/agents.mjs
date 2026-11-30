@@ -4,7 +4,6 @@
 import { applyPatch, isDraft, isEmpty, trackHandEdits, trackHandLines } from "./draft.mjs";
 import { dnaOf } from "./files.mjs";
 import { sortFiles } from "./intake/rules.mjs";
-import { askedPaths, scanAsked } from "./intake/scanAsked.mjs";
 import { createMaterial } from "./agentMaterial.mjs";
 import { createTexts } from "./agentTexts.mjs";
 import { creatorTurn } from "./creatorTurn.mjs";
@@ -104,8 +103,6 @@ export function createAgents({
       { message, draft: before.draft, handEdited: before.handEdited, handLines: before.handLines, files: before.files, capabilities, sessionId, chat: before.chat, systemPrompt: prompt.text },
       { engine, onSay, signal, traceId, readCopy: (path) => memory.readCopy(id, path), agentId: id },
     );
-    const paths = askedPaths(turn.patch?.paths, home);
-    const scanned = await scanAsked(paths, { scan: (roots, options) => material.scan(id, roots, options), onFiles, signal, traceId });
     signal.throwIfAborted();
     const latest = await store.loadAgent(id);
     const { draft, changed } = applyPatch(latest.draft, turn.patch);
@@ -117,7 +114,7 @@ export function createAgents({
     const files = sorted.changed.length ? await memory.copySources(id, { traceId }) : sorted.files;
     // A kept agent is never "ready to create" again, nor is an empty draft.
     const ready = turn.ready === true && draft.status !== "saved" && !isEmpty(draft);
-    const intake = paths.length || sorted.rules.length ? { added: scanned.added.length, skipped: scanned.skipped, rules: sorted.rules } : null;
+    const intake = sorted.rules.length ? { added: 0, skipped: [], rules: sorted.rules } : null;
     return { say: turn.say, draft, changed, files, filesChanged: sorted.changed, intake, sessionId: turn.sessionId, ready };
   };
 

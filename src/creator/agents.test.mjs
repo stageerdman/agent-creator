@@ -126,6 +126,14 @@ test("creatorTurn streams without the block, trusts the final result, resumes th
   assert.match(engine.calls[0].message, /^<turn_context>[^]*<current_draft[^]*The user says:\na coach$/);
 });
 
+test("creatorTurn drops draft block keys the registry doesn't know", async () => {
+  const engine = scriptedEngine([""], { text: 'ok <draft>{"name":"Tina","paths":["~/x"],"shout":1}</draft>' });
+  const turn = await creatorTurn({ message: "x", draft: emptyDraft(), handEdited: [] }, { engine });
+  assert.deepEqual(turn.patch, { name: "Tina" });
+  const only = scriptedEngine([""], { text: 'ok <draft>{"shout":1}</draft>' });
+  assert.equal((await creatorTurn({ message: "x", draft: emptyDraft(), handEdited: [] }, { engine: only })).patch, null);
+});
+
 test("creatorTurn lets engine errors out with their kind", async () => {
   const engine = { askAgent: async () => Promise.reject(new ClaudeCliError("not-installed", "no claude")) };
   await assert.rejects(creatorTurn({ message: "x", draft: emptyDraft(), handEdited: [] }, { engine }), { kind: "not-installed" });
@@ -269,27 +277,20 @@ test("agents: dropped files join the DNA list, the creator routes them by path",
   assert.deepEqual((await agents.get(id)).files.map((f) => f.feeds), [["rag"], ["instructions"]]);
 });
 
-test("agents: paths asked in chat are scanned in, then rules sort them; a bad path is reported", async () => {
+test("agents: the old \"paths\" key reads nothing in; rules still sort the files there are", async () => {
   const root = await mkdtemp(join(home, "books-"));
   await writeFile(join(root, "notes.md"), "# notes");
-  await writeFile(join(root, "talk.mp4"), "video");
-  const missing = join(home, "no-such-folder");
-  const block = { paths: [root, missing], rules: [{ to: "rag", files: { types: ["md"] }, only: true }] };
-  const engine = scriptedEngine([`Reading them. <draft>${JSON.stringify(block)}</draft>`]);
+  const block = { paths: [root], rules: [{ to: "rag", files: { types: ["md"] }, only: true }] };
+  const engine = scriptedEngine([`Sorting. <draft>${JSON.stringify(block)}</draft>`]);
   const agents = createAgents({ store: await freshStore(), engine, random: () => 0 });
   const { id } = await agents.create();
+  await agents.addFiles(id, [{ path: "a.md", size: 1 }, { path: "b.mp4", size: 1 }]);
   const batches = [];
-  const turn = await agents.chat(id, `take ${root}`, { onFiles: (files) => batches.push(files) });
+  const turn = await agents.chat(id, "sort them", { onFiles: (files) => batches.push(files) });
 
-  const folder = root.split("/").at(-1);
-  assert.deepEqual(batches.flat().map((f) => f.path).sort(), [`${folder}/notes.md`, `${folder}/talk.mp4`]);
-  assert.equal(turn.intake.added, 2);
-  assert.equal(turn.intake.skipped.length, 1);
-  assert.equal(turn.intake.skipped[0].path, missing);
+  assert.deepEqual(batches, []);
   assert.deepEqual(turn.intake.rules, [{ to: "rag", picked: 1, only: true }]);
-  const feeds = Object.fromEntries((await agents.get(id)).files.map((f) => [f.path, f.feeds]));
-  assert.deepEqual(feeds[`${folder}/notes.md`], ["rag"]);
-  assert.ok(!feeds[`${folder}/talk.mp4`].includes("rag"));
+  assert.deepEqual((await agents.get(id)).files.map((f) => f.path), ["a.md", "b.mp4"]);
 });
 
 test("agents: a turn with no paths and no rules has no intake", async () => {
