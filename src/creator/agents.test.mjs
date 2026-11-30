@@ -139,7 +139,7 @@ test("agents: a chat turn applies the patch, autosaves it and keeps the session"
   assert.deepEqual(turn.changed, ["name", "persona"]);
   assert.equal(turn.say, "Sketched.");
   const chat = [{ who: "you", text: "a loud coach" }, { who: "sketcher", text: "Sketched." }];
-  assert.deepEqual(await agents.get(id), { id, isDraft: true, draft: turn.draft, sessionId: "sess-1", files: [], chat, talk: [], description: "You are loud.", descriptionAuto: "You are loud.", dna: [] });
+  assert.deepEqual(await agents.get(id), { id, isDraft: true, draft: turn.draft, sessionId: "sess-1", files: [], chat, talk: [], look: null, description: "You are loud.", descriptionAuto: "You are loud.", dna: [] });
 });
 
 test("agents: the next chat turn resumes the saved Sketcher session", async () => {

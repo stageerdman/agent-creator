@@ -251,6 +251,18 @@ test("talk: earlier lines go in the message; a missing agent is 404, an empty me
   assert.deepEqual((await json("GET", `/api/agents/${await newAgent()}`)).talk, []);
 });
 
+test("look: the chosen face and traits are kept with the agent; a bad look is 400 and keeps the old one", async () => {
+  const id = await newAgent();
+  assert.equal((await json("GET", `/api/agents/${id}`)).look, null);
+  const look = { seed: "Marcus-2", traits: { warmth: 0.8, edge: 0.2, calm: 0.5, curiosity: 1 } };
+  assert.deepEqual(await json("PUT", `/api/agents/${id}/look`, look), look);
+  assert.equal((await call("PUT", `/api/agents/${id}/look`, { seed: "x", traits: { warmth: 2 } })).status, 400);
+  const saved = await json("GET", `/api/agents/${id}`);
+  assert.deepEqual(saved.look, look);
+  assert.equal(saved.draft.status, "draft", "a look never touches the draft");
+  assert.equal((await call("PUT", "/api/agents/0123456789ab/look", look)).status, 404);
+});
+
 test("Keep sets saved; a later hand edit sets it back to draft", async () => {
   const id = await newAgent();
   await json("PUT", `/api/agents/${id}/draft`, { name: "Kept one" });

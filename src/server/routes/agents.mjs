@@ -72,6 +72,10 @@ export function agentRoutes(agents) {
     "POST /api/agents/:id/leave": async (req, res, { params }) =>
       sendJson(res, 200, await agents.leave(params.id, await readJson(req))),
 
+    // The Identity panel's pick. Body { seed, traits: { key: 0..1 } } → the look kept.
+    "PUT /api/agents/:id/look": async (req, res, { params }) =>
+      sendJson(res, 200, await agents.setLook(params.id, await readJson(req))),
+
     // The Keep button.
     "POST /api/agents/:id/save": async (_req, res, { params }) => sendJson(res, 200, await agents.keep(params.id)),
   };
