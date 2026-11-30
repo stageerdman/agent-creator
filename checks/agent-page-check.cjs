@@ -45,21 +45,49 @@ async function one(kind, launch, created, draft) {
   const before = (await api('GET', `/api/agents/${created}`)).talk.length;
   await page.fill('#talk-box', ASK);
   await page.press('#talk-box', 'Enter');
-  await page.waitForSelector('#talk-log .agent:last-child .used', { timeout: 8000 });
-  const r = await page.$eval('#talk-log', l => { const a = l.querySelector('.agent:last-child'); return { you: [...l.querySelectorAll('.you')].pop()?.textContent, strong: a.querySelectorAll('strong').length, code: a.querySelectorAll('code').length, ol: a.querySelectorAll('ol').length, text: a.querySelector('.md').textContent, used: a.querySelector('.used').textContent }; });
+  await page.waitForFunction(() => { const a = document.querySelector('#talk-log .agent:last-child'); return a && !a.classList.contains('wait') && a.querySelector('.md strong'); }, null, { timeout: 8000 });
+  await page.waitForTimeout(200);   // the footer goes in right after the last words
+  const r = await page.$eval('#talk-log', l => { const a = l.querySelector('.agent:last-child'); return { you: [...l.querySelectorAll('.you')].pop()?.textContent, strong: a.querySelectorAll('strong').length, code: a.querySelectorAll('code').length, ol: a.querySelectorAll('ol').length, text: a.querySelector('.md').textContent, used: [...a.querySelectorAll('.used:not(.own)')].map(u => u.textContent) }; });
   ok(talks.length === 1 && talks[0] === 200, `G4 ${kind}: the real talk route answered`, JSON.stringify(talks));
   ok(r.you === ASK, `G4 ${kind}: your line shows`);
   ok(r.strong === 1 && r.code === 1 && r.ol === 1 && !r.text.includes('**') && !r.text.includes('<used>'), `F14 ${kind}: the answer is formatted markdown, the block never shows`, JSON.stringify(r));
-  ok(r.used === 'Used · knowledge.md', `F14 ${kind}: a quiet line says what it used (only names it was given)`, r.used);
+  // This agent was given no files, so neither name may show: the server keeps only what the agent has
+  // (agents.test.mjs 'G4/F14'), and nothing used → no line (agent-page.test.mjs usedLine).
+  ok(r.used.length === 0, `F14 ${kind}: it never claims a file it was not given (no "Used ·" line)`, JSON.stringify(r.used));
   const kept = (await api('GET', `/api/agents/${created}`)).talk;
   ok(kept.length === before + 2 && kept.at(-1).who === 'agent', `G4 ${kind}: the talk is saved with the agent`, String(kept.length));
   await page.reload();
-  await page.waitForSelector('#talk-log .agent .used', { timeout: 8000 });
+  await page.waitForSelector('#talk-log .agent .md', { timeout: 8000 });
   ok(await page.$$eval('#talk-log .agent', d => d.length) === kept.filter(t => t.who === 'agent').length, `G4 ${kind}: after a reload the talk is still there`);
 
+  // A draft never opens on its page: it goes straight on to agent design (agent-page.html, designHref).
   await page.goto(`${base}/agents/${encodeURIComponent(draft)}`);
+  await page.waitForURL(u => u.pathname === '/new' && u.searchParams.get('agent') === draft, { timeout: 8000 }).catch(() => {});
+  const at = new URL(page.url());
+  ok(at.pathname === '/new' && at.searchParams.get('agent') === draft, `G4 ${kind}: a draft opens in agent design (/new?agent=…), never with a talk box`, page.url());
+
+  // L3: Delete, last in DNA. Cancel and Esc change nothing; Delete goes Home and the agent is gone.
+  const doomed = (await api('POST', '/api/agents')).id;
+  await api('PUT', `/api/agents/${doomed}/draft`, { name: 'Test One' });
+  await api('POST', `/api/agents/${doomed}/save`);
+  await page.goto(`${base}/agents/${encodeURIComponent(doomed)}`);
   await page.waitForSelector('#views:not([hidden])', { timeout: 8000 });
-  ok(await page.isVisible('#not-yet') && !(await page.isVisible('#talk')), `G4 ${kind}: a draft says "Not created yet" and has no talk box`);
+  await page.click('#tab-dna');
+  await page.waitForSelector('#dna .part.delete .act', { timeout: 8000 });
+  ok(await page.$eval('#dna > .part:last-child .act', b => b.textContent) === 'Delete Test One…', `L3 ${kind}: one quiet "Delete Test One…", last in DNA`);
+  await page.click('#dna .part.delete .act');
+  const sheet = await page.$eval('#delete-panel', p => ({ h: p.querySelector('h2').textContent, notes: [...p.querySelectorAll('.note:not(.err)')].map(n => n.textContent), btns: [...p.querySelectorAll('.actions button')].map(b => b.textContent), focus: document.activeElement.textContent }));
+  ok(sheet.h === 'Delete Test One?' && sheet.notes.join('|') === 'Your files on this Mac aren’t touched.|This can’t be undone.' && sheet.btns.join('|') === 'Cancel|Delete Test One' && sheet.focus === 'Cancel', `L3 ${kind}: the sheet in the build notes' words, Cancel has focus`, JSON.stringify(sheet));
+  await page.keyboard.press('Escape');
+  ok(!(await page.$('#delete-panel')) && await page.isVisible('#dna'), `L3 ${kind}: Esc changes nothing`);
+  await page.click('#dna .part.delete .act'); await page.click('#delete-panel .act:not(.danger)');
+  ok(!(await page.$('#delete-panel')) && (await fetch(`${base}/api/agents/${doomed}`)).ok, `L3 ${kind}: Cancel changes nothing`);
+  await page.click('#dna .part.delete .act'); await page.click('#delete-panel .act.danger');
+  await page.waitForURL(u => u.pathname === '/', { timeout: 8000 }).catch(() => {});
+  ok(new URL(page.url()).pathname === '/' && (await fetch(`${base}/api/agents/${doomed}`)).status === 404, `L3 ${kind}: Delete goes Home and the agent is gone`, page.url());
+  await page.reload();
+  await page.waitForTimeout(500);
+  ok(!(await page.content()).includes('Test One'), `L3 ${kind}: after a reload it isn't on the home`);
 
   ok(errors.length === 0, `${kind}: no page errors`, errors.slice(0, 3).join(' | '));
   // Last, on purpose: its 404 is the point.

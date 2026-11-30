@@ -12,6 +12,7 @@ import { knowHost } from './know-view.js';
 import { demoFetch, previewMark } from './mock-data.js';
 import { mountShare } from './share-view.js';
 import { mountPastTalks } from './chat-history-mock.js';
+import { mountDelete } from './delete-agent.js';
 
 const uniq = list => [...new Set(list.filter(Boolean))];
 const live = files => (files || []).filter(f => f && f.state !== 'removed');
@@ -89,8 +90,9 @@ export async function streamTalk({ fetch, id, message, onText = () => {} }) {
 const getJson = async (fetch, url, fallback) => { try { const r = await fetch(url); return r.ok ? await r.json() : fallback; } catch { return fallback; } };
 
 /* Fills the page for agent a. demo: a home mock row (no server behind it). */
-export async function mountAgentPage({ doc = document, fetch = window.fetch.bind(window), a, demo = false, reduced = false, store = localStorage, onRename = () => {} }) {
+export async function mountAgentPage({ doc = document, fetch = window.fetch.bind(window), a, demo = false, reduced = false, store = localStorage, onRename = () => {}, go = url => location.assign(url) }) {
   const $ = s => doc.querySelector(s), el = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  let del = null;
   const id = a.id, base = `/api/agents/${encodeURIComponent(id)}`;
   doc.title = nameOf(a) + ' · Agent Creator';
   // 1.2/1.3: the name and the description, edited in place (not in demo: no server behind it).
@@ -101,7 +103,7 @@ export async function mountAgentPage({ doc = document, fetch = window.fetch.bind
     const desc = inlineField({ doc, node: $('#desc'), label: 'Description', value: (a.draft && a.draft.description) || '', auto: plainLine(a.descriptionAuto),
       empty: invite(nameOf(a)), max: 140, count: 120, save: t => putDraft({ description: t }) });
     inlineField({ doc, node: $('#name'), label: 'Name', value: nameOf(a), required: true, save: t => putDraft({ name: t }),
-      onSaved: n => { a.draft = { ...a.draft, name: n }; doc.title = n + ' · Agent Creator'; desc.set({ empty: invite(n) }); onRename(a); } });
+      onSaved: n => { a.draft = { ...a.draft, name: n }; doc.title = n + ' · Agent Creator'; desc.set({ empty: invite(n) }); if (del) del.rename(); onRename(a); } });
   }
   const edit = $('#edit'); edit.href = editHref(id); edit.hidden = demo;
   // Share (FULL-UX 3.1-3.3, P6 export): only a created agent, in demo too. A mock: no file, no request.
@@ -142,6 +144,8 @@ export async function mountAgentPage({ doc = document, fetch = window.fetch.bind
     dnaApi = await mountDna({ doc, host: $('#dna'), fetch, base, name: () => nameOf(a), instructions,
       parts: (prompt && Array.isArray(prompt.parts) && prompt.parts) || [], dna: a.dna || [], reduced });
     quality = dnaApi.quality;
+    // L3 (UJ12): the one way to delete it, last in DNA. Only a created agent; never in demo.
+    if (canTalk(a)) del = mountDelete({ doc, host: $('#dna'), header: $('header'), views: $('#views'), id, name: () => nameOf(a), fetch, go });
   }
   mountQuality({ doc, host: quality, fetch, base, name: nameOf(a), demo });   // not awaited: a build can take a while
 

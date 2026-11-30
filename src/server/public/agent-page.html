@@ -151,6 +151,10 @@
   @media (prefers-reduced-motion: reduce) { .panel { animation: none; } }
   .act { font: 13px var(--font); color: var(--quiet); background: none; border: 0; padding: 6px 0; min-height: 32px; cursor: pointer; }
   .act:hover { color: var(--text); } .act.main { color: var(--fly); }
+  /* L3: Delete sits last in DNA, quiet; only its own confirm is red. */
+  #dna > .part.delete { margin-top: 40px; }
+  .act.danger { color: #F2A08C; } .act.danger:hover { color: #FFB8A6; }
+  .panel .note.err { color: #F2A08C; }
   /* Identity 2.1-2.3: the face opens its own look. */
   #logo.can-open { cursor: pointer; border-radius: 50%; }
   #logo, .look canvas { transition: filter 200ms ease-out, transform 200ms ease-out, opacity 100ms ease-out; }
