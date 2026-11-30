@@ -11,6 +11,7 @@ import { mountDna } from './dna-view.js';
 import { knowHost } from './know-view.js';
 import { demoFetch, previewMark } from './mock-data.js';
 import { mountShare } from './share-view.js';
+import { mountPastTalks } from './chat-history-mock.js';
 
 const uniq = list => [...new Set(list.filter(Boolean))];
 const live = files => (files || []).filter(f => f && f.state !== 'removed');
@@ -162,6 +163,7 @@ export async function mountAgentPage({ doc = document, fetch = window.fetch.bind
   const talk = $('#talk'), log = $('#talk-log'), form = $('#talk-form'), box = $('#talk-box');
   if (!canTalk(a) || demo) { talk.hidden = true; $('#not-yet').hidden = demo || canTalk(a); return; }
   talk.hidden = false; $('#not-yet').hidden = true;
+  mountPastTalks({ doc, talk, log, form, box, current: a.talk, reduced });   // P9 (mock), FULL-UX 4.1-4.3
   let answered = hasAnswered(a.talk);
   const first = firstWordsState(store, id, a.talk);
   let firstDue = first.mode === 'due';

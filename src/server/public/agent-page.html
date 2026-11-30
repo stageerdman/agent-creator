@@ -72,8 +72,8 @@
   #not-yet { margin: 32px 0 0; text-align: center; color: var(--quiet); }
   /* Talk: the log, then the box, held at the bottom of the window. */
   #talk { margin-top: 36px; }
-  #talk-log > div { margin-top: 14px; overflow-wrap: anywhere; }
-  #talk-log .you { color: var(--quiet); white-space: pre-wrap; }
+  #talk-log > div, .past-log > div { margin-top: 14px; overflow-wrap: anywhere; }
+  #talk-log .you, .past-log .you { color: var(--quiet); white-space: pre-wrap; }
   #talk-log .wait .md { color: var(--quiet); }
   .used { margin: 4px 0 0; font-size: 12px; color: var(--quiet); }
   /* Where from: the passages an answer stood on, closed until asked for. */
@@ -180,6 +180,7 @@
   .past-item:hover { background: rgba(232,239,224,.05); }
   .past-item .when, .past-item .hit { display: block; font-size: 12px; color: var(--quiet); }
   .past-item mark { background: none; color: var(--fly); }
+  .past .note { margin: 14px 0 0; font-size: 12px; color: var(--quiet); } .past .preview { margin-top: 12px; }
   #talk-log .glow { animation: know-lit 600ms ease-out both; }
   @media (prefers-reduced-motion: reduce) { #talk-log .glow { animation: none; } }
 </style>
