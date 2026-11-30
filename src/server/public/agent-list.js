@@ -10,7 +10,8 @@ export const plainLine = s => String(s || '')
   .replace(/^\s{0,3}(#{1,6}|>|[-*+]|\d+[.)])\s+/gm, '')
   .replace(/(\*\*|__|\*|_|~~|`+)(\S(?:.*?\S)?)\1/g, '$2')
   .replace(/\s+/g, ' ').trim();
-export const descOf = a => plainLine(a && a.draft && a.draft.description);
+/* 1.1: the server works the line out once (hand-written, else the automatic one) as a.description. */
+export const descOf = a => plainLine(a && (a.description != null ? a.description : a.draft && a.draft.description));
 export const isLearning = a => !!(a && a.draft && a.draft.status === 'learning');
 /* A draft (the server's isDraft, else its draft status) always opens in agent design, never in chat or view. */
 export const isDraft = a => !!a && (a.isDraft === true || (a.isDraft == null && !!a.draft && a.draft.status === 'draft'));

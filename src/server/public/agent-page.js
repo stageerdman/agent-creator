@@ -1,6 +1,7 @@
 /* agent-page.js: an agent's own page. Who it is (Profile), what it is made of (DNA), and Talk.
  * Spec: design/agent-page.md. Pure rules first (tested in agent-page.test.mjs), then the page. */
-import { nameOf, descOf, designHref } from './agent-list.js';
+import { nameOf, descOf, plainLine, designHref } from './agent-list.js';
+import { inlineField } from './inline-field.js';
 import { parseEvents } from './left-side.js';
 import { renderMarkdown } from './markdown.js';
 import { lightOnce } from './new-agent.js';
@@ -83,11 +84,20 @@ export async function streamTalk({ fetch, id, message, onText = () => {} }) {
 const getJson = async (fetch, url, fallback) => { try { const r = await fetch(url); return r.ok ? await r.json() : fallback; } catch { return fallback; } };
 
 /* Fills the page for agent a. demo: a home mock row (no server behind it). */
-export async function mountAgentPage({ doc = document, fetch = window.fetch.bind(window), a, demo = false, reduced = false, store = localStorage }) {
+export async function mountAgentPage({ doc = document, fetch = window.fetch.bind(window), a, demo = false, reduced = false, store = localStorage, onRename = () => {} }) {
   const $ = s => doc.querySelector(s), el = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const id = a.id, base = `/api/agents/${encodeURIComponent(id)}`;
-  $('#name').textContent = nameOf(a); $('#desc').textContent = descOf(a);
   doc.title = nameOf(a) + ' · Agent Creator';
+  // 1.2/1.3: the name and the description, edited in place (not in demo: no server behind it).
+  if (demo) { $('#name').textContent = nameOf(a); $('#desc').textContent = descOf(a); }
+  else {
+    const putDraft = async patch => { const r = await fetch(base + '/draft?keep=1', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(patch) }); if (!r.ok) throw new Error('draft: ' + r.status); return r.json().catch(() => null); };
+    const invite = n => `Add a line about ${n}`;
+    const desc = inlineField({ doc, node: $('#desc'), label: 'Description', value: (a.draft && a.draft.description) || '', auto: plainLine(a.descriptionAuto),
+      empty: invite(nameOf(a)), max: 140, count: 120, save: t => putDraft({ description: t }) });
+    inlineField({ doc, node: $('#name'), label: 'Name', value: nameOf(a), required: true, save: t => putDraft({ name: t }),
+      onSaved: n => { a.draft = { ...a.draft, name: n }; doc.title = n + ' · Agent Creator'; desc.set({ empty: invite(n) }); onRename(a); } });
+  }
   const edit = $('#edit'); edit.href = editHref(id); edit.hidden = demo;
 
   // The material, read once. In demo there is no server: the row's own files are all there is.
@@ -123,7 +133,7 @@ export async function mountAgentPage({ doc = document, fetch = window.fetch.bind
   });
   pick(0);
 
-  // Talk: only a created agent. A draft gets one plain line; Edit (top right) is the way to finish it.
+  // Talk: only a created agent. A draft gets one plain line; Sketcher (top right) is the way to finish it.
   const talk = $('#talk'), log = $('#talk-log'), form = $('#talk-form'), box = $('#talk-box');
   if (!canTalk(a) || demo) { talk.hidden = true; $('#not-yet').hidden = demo || canTalk(a); return; }
   talk.hidden = false; $('#not-yet').hidden = true;

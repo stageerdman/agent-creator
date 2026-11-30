@@ -26,6 +26,15 @@
   h1 { margin: 0; font-size: 34px; font-weight: 500; letter-spacing: .02em; overflow-wrap: anywhere; }
   .logo { display: block; width: 112px; height: 112px; margin: 0 auto 16px; }
   #desc { margin: 8px 0 0; color: var(--quiet); overflow-wrap: anywhere; }
+  /* Inline fields (inline-field.js): at rest the same text; hover shows a text cursor and a 1px underline. */
+  .field { cursor: text; text-decoration: underline 1px transparent; text-underline-offset: 4px; }
+  .field:hover, .field[contenteditable] { text-decoration-color: var(--line); }
+  .field[contenteditable] { outline: none; }
+  .field[contenteditable]:focus-visible { outline: 2px solid var(--fly); }
+  .field.quiet { color: var(--quiet); }
+  .field[contenteditable]:empty::before { content: attr(data-placeholder); color: var(--quiet); pointer-events: none; }
+  .field-note { margin: 4px 0 0; font-size: 12px; color: var(--quiet); }
+  .field-note.err { color: #F2A08C; }
   /* One quiet switch: Profile | DNA. */
   .switch { display: flex; width: max-content; margin: 28px auto 20px; padding: 2px; border-radius: 9px; background: rgba(232,239,224,.06); }
   .switch button { font: 13px/1 var(--font); color: var(--quiet); background: none; border: 0; border-radius: 7px; padding: 8px 18px; min-height: 32px; cursor: pointer; }
@@ -97,7 +106,7 @@
 </head>
 <body>
 <a class="top back" href="/">← Agents</a>
-<a class="top" id="edit" href="/new" hidden>Edit</a>
+<a class="top" id="edit" href="/new" hidden>Sketcher</a>
 <main>
   <header aria-live="polite"><canvas class="logo" id="logo" aria-hidden="true" hidden></canvas><h1 id="name"></h1><p id="desc"></p></header>
   <div id="views" hidden>
@@ -107,7 +116,7 @@
     </div>
     <section id="profile" role="tabpanel" aria-labelledby="tab-profile" aria-live="polite"></section>
     <section id="dna" role="tabpanel" aria-labelledby="tab-dna" hidden></section>
-    <p id="not-yet" hidden>Not created yet. Edit it to finish, then talk to it here.</p>
+    <p id="not-yet" hidden>Not created yet. Open the Sketcher to finish, then talk to it here.</p>
     <section id="talk" aria-label="Talk" hidden>
       <div id="talk-log" aria-live="polite"></div>
       <form id="talk-form"><textarea id="talk-box" rows="1" aria-label="Message"></textarea><p id="talk-err" role="alert" hidden>It couldn’t answer. Press Enter to try again.</p></form>
@@ -123,10 +132,14 @@ const mq = matchMedia('(prefers-reduced-motion: reduce)');
 let reduced = mq.matches, busy = true;
 mq.addEventListener('change', e => { reduced = e.matches; busy = true; });
 // The agent's face: the same Fireflies DNA cluster as its row on the home, just bigger.
-function face(a) {
+// A rename draws it again, at rest (all lit, no gathering): one loop, the newest face.
+let logo = null;
+function face(a, again = false) {
   const cv = document.getElementById('logo'); cv.hidden = false;
-  const logo = createDna(cv, { name: nameOf(a), files: faceFiles(a, demo != null) });   // M3: the same face as on /new (learned files only)
+  logo = createDna(cv, { name: nameOf(a), files: faceFiles(a, demo != null) });   // M3: the same face as on /new (learned files only)
   window.dnaLogos = [{ id: a.id, name: nameOf(a), logo }];   // read-only, for checks
+  busy = true;
+  if (again) return;
   cv.addEventListener('pointerenter', () => { logo.notice(reduced); busy = true; });
   let last = performance.now();
   const frame = t => { const dt = Math.min(.05, (t - last) / 1000); last = t; if (!reduced || busy) busy = logo.draw(t, dt, reduced); requestAnimationFrame(frame); };
@@ -141,7 +154,7 @@ try {
   if (demo != null) { const r = await fetch('/mock/home/' + encodeURIComponent(demo)); a = r.ok ? (await r.json()).find(x => x.id === id) : null; }
   else { const r = await fetch('/api/agents/' + encodeURIComponent(id)); a = r.ok ? await r.json() : null; }
   if (a && demo == null && isDraft(a)) location.replace(designHref(a.id));   // a draft only ever opens in agent design
-  else if (a) { face(a); await mountAgentPage({ a, demo: demo != null, reduced: mq.matches }); document.getElementById('views').hidden = false;
+  else if (a) { face(a); await mountAgentPage({ a, demo: demo != null, reduced: mq.matches, onRename: x => face(x, true) }); document.getElementById('views').hidden = false;
     if (!document.getElementById('talk').hidden) document.getElementById('talk-box').focus({ preventScroll: true }); }   // M4: type at once
   else show('This agent isn’t here', 'It may have been removed.');
 } catch (e) { console.error('agent page:', e); show('Couldn’t open this agent', 'Go back and try again.'); }

@@ -1,6 +1,7 @@
 // The agent page's pure rules: design/agent-page.md.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { nameOf } from './agent-list.js';
 import { dnaSections, usedLine, whereFrom, editHref, canTalk, streamTalk,
   hasAnswered, talkPlaceholder, isoDay, firstWordsText, firstWordsState, keepFirstWords, mountAgentPage } from './agent-page.js';
 
@@ -197,6 +198,28 @@ test('P12. the Profile draws the real capability map: three rows, each line with
   assert.match(text, /Good at.*Tax returns · from tax\.md/);
   assert.match(text, /Medium.*Nothing here yet\./);
   assert.match(text, /Not trained for.*Payroll/);
+});
+
+test('1.1–1.3. name and description in place: PUT draft?keep=1, title and face follow a rename; demo stays plain', async () => {
+  const puts = [];
+  const fetch = async (url, o = {}) => { if (o.method === 'PUT') { puts.push([url, JSON.parse(o.body)]); return Response.json({ ok: true }); } return new Response('null', { status: 404 }); };
+  const doc = fakeDoc(); let renamed = null;
+  const a = { ...clara([]), description: 'Reads tax law.', descriptionAuto: 'Reads tax law.' };
+  a.draft.description = '';
+  await mountAgentPage({ doc, a, store: {}, fetch, onRename: x => { renamed = nameOf(x); } });
+  const name = doc.querySelector('#name'), desc = doc.querySelector('#desc');
+  assert.equal(name.textContent, 'Clara'); assert.equal(name.getAttribute('aria-label'), 'Name');
+  assert.equal(desc.textContent, 'Reads tax law.', 'the automatic line, same look');
+  await name.fire('click'); name.textContent = 'Mira'; await name.fire('keydown', { key: 'Enter' });
+  assert.deepEqual(puts[0], ['/api/agents/c1/draft?keep=1', { name: 'Mira' }]);
+  assert.equal(doc.title, 'Mira · Agent Creator'); assert.equal(renamed, 'Mira');
+  await desc.fire('click'); assert.equal(desc.getAttribute('data-placeholder'), 'Reads tax law.');
+  desc.textContent = 'My own line.'; await desc.fire('blur');
+  assert.deepEqual(puts[1], ['/api/agents/c1/draft?keep=1', { description: 'My own line.' }]);
+
+  const d2 = fakeDoc();
+  await mountAgentPage({ doc: d2, a: clara([]), demo: true, store: {}, fetch });
+  assert.equal(d2.querySelector('#name').getAttribute('role'), null, 'demo: plain text');
 });
 
 test('W6. an agent with answers from before this shipped never gets a mark', async () => {
