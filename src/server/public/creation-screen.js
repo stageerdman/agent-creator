@@ -256,7 +256,7 @@ async function call(method, url, body) {
   return data;
 }
 
-export function mountCreation({ doc = document, reduced = false, onDna = null, onRename = null } = {}) {   // onRename(agent): a hand rename saved
+export function mountCreation({ doc = document, reduced = false, onDna = null, onRename = null } = {}) {   // onRename(agent): a hand rename was saved
   const $ = s => doc.querySelector(s);
   const body = doc.body, win = doc.defaultView;
   const field = createField($('#flies'), () => reduced);

@@ -1,5 +1,7 @@
 // Browser check for the arc after Create (updates/2026-11-30 CREATING-A-SOUL, 02-merlin-magic.md).
 // Usage: node checks/creating-a-soul-check.cjs http://localhost:3505 [chrome|webkit|both]
+// In a fresh checkout, first: npm install --no-save playwright-core
+// If a run loses its browser midway, rerun it. That's the browser, not the arc.
 // Start the real server with only the CLI faked, on a scratch home:
 //   AGENT_CREATOR_HOME=<scratch folder> PORT=3505 node checks/mock-engine-server.mjs
 // Sketcher's fake answer is the words typed, so '{"name":"Clara","ready":true}' names it and asks to Create.
@@ -106,6 +108,30 @@ async function run(kind, launch, reduced) {
   await page.waitForSelector('#handle.in', { timeout: 8000 });
   await page.waitForTimeout(2200);
   ok(new URL(page.url()).pathname === '/new', `W2 ${tag}: a refresh mid-moment stays on /new, calm`, page.url());
+
+  // E1: a name typed by hand never lights, even when the next turn brings the same name.
+  const id3 = await fresh();
+  await page.goto(`${base}/new?agent=${encodeURIComponent(id3)}`);
+  await page.waitForSelector('#handle.in', { timeout: 8000 });
+  await page.waitForSelector('#menu:not([inert])', { timeout: 8000 });
+  await page.evaluate(() => {
+    window.__lit = 0; const n = document.getElementById('name');
+    new MutationObserver(() => { if (n.classList.contains('lit')) window.__lit++; }).observe(n, { attributes: true, attributeFilter: ['class'] });
+  });
+  await page.click('#name');
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
+  await page.keyboard.type('Clara');
+  const saved = page.waitForResponse(r => r.url().endsWith('/draft') && r.request().method() === 'PUT', { timeout: 4000 });
+  await page.keyboard.press('Enter');
+  await saved;
+  await page.waitForTimeout(100);
+  await page.click('#handle');
+  await page.fill('#sketcher-box', '{"name":"Clara","ready":true}');
+  await page.press('#sketcher-box', 'Enter');
+  await page.waitForSelector('#sketcher-log .card button', { timeout: 10000 });
+  await page.waitForTimeout(600);
+  const e1 = await page.evaluate(() => ({ name: document.getElementById('name').textContent, lit: window.__lit }));
+  ok(e1.name === 'Clara' && e1.lit === 0, `E1 ${tag}: a hand rename to Clara never lights`, JSON.stringify(e1));
 
   ok(errors.length === 0, `${tag}: no page errors`, errors.slice(0, 3).join(' | '));
   await browser.close();

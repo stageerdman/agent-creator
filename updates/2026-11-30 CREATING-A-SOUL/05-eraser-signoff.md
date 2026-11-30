@@ -1,20 +1,22 @@
 # CREATING-A-SOUL: sign-off (integration, Columbo as captain)
 
-**APPROVED.** Eraser returned the build with E1–E3 (`04-eraser-review.md`). The captain
-landed the three fixes during integration (`a19b464`) instead of a second build round,
-because each was small and had a clear test.
+**APPROVED.** Eraser returned the build with E1–E3 (`04-eraser-review.md`). The same three
+fixes were made twice in parallel: by the captain (`a19b464`) and on main (`59381fd`,
+`88a78be`). On merging, main's version was kept for all code and tests, because it is the
+fuller one (shared helpers and a browser step for E1). The captain's copy was dropped.
 
 ## Fixes, each checked
 
 - [x] **E1 · A hand rename never lights the name.** `creation-screen.js` calls `onRename`
-  after the save; `/new` passes it to `left-side`'s `renamed()`, which sets
-  `left.named.<id>` with no light and keeps its `name` in step (so the Sketcher
-  placeholder follows too). Tests: `new-agent.test.mjs` "E1. …" (2 tests).
-- [x] **E2 · One flash in the settle.** A `handing` flag in `left-side.js` stops the
-  whole-flash timer and `closePanel`'s flash once the hand-over starts. The whole flag is
-  still saved. Test: `new-agent.test.mjs` "E2. …".
-- [x] **E3 · One agent, one face.** Home rows draw from `gatheredFiles(a.dna).prefix`, like
-  `/new` and the agent page; a demo row keeps all its files. Test: `new-agent.test.mjs` "E3. …".
+  after the save; `/new` passes it to `left-side`'s `renamed()`, which uses
+  `nameTyped()` to set `left.named.<id>` with no light and keeps its `name` in step.
+  Test: `new-agent.test.mjs` "E1. …", plus the E1 step in `checks/creating-a-soul-check.cjs`.
+- [x] **E2 · One flash in the settle.** `oneMoment()` in `left-side.js`: from the ok save on,
+  `flashSide()` stays quiet, so the hand-over's flash is the only one; a load ends the
+  moment. Test: `new-agent.test.mjs` "E2. …".
+- [x] **E3 · One agent, one face.** Home and the agent page both draw with
+  `faceFiles(a, demo != null)` (the learned prefix, like `/new`; a demo row keeps all its
+  files). Test: `new-agent.test.mjs` "E3. …".
 
 ## How it was checked
 

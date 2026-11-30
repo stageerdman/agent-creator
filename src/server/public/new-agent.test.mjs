@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { afterCreate, agentHref, handOver, nameArrives, lightOnce, keepUnsent, takeUnsent, PANEL_AT, FACE_AT, HAND_AT, HAND_AT_STILL, LIT_MS } from './new-agent.js';
+import { faceFiles, gatheredFiles, WHOLE_WAIT } from './left-side.js';
+import { afterCreate, agentHref, handOver, nameArrives, nameTyped, oneMoment, lightOnce, keepUnsent, takeUnsent, PANEL_AT, FACE_AT, HAND_AT, HAND_AT_STILL, LIT_MS } from './new-agent.js';
 
 const run = reduced => {
   const at = [], calls = { close: 0, notice: 0, go: [] };
@@ -81,45 +82,58 @@ test('M1. lightOnce adds .lit and takes it off at its end; Reduce Motion never l
   assert.ok(!cls.has('lit'));
 });
 
-test('E1. a hand rename from Untitled, then a turn brings the same name: no light', () => {
+test('E1. a hand rename from Untitled, then a turn brings the same name: no light', async () => {
   const s = {};
-  // left-side.renamed(): the person typed Clara by hand and it saved
-  assert.equal(nameArrives(s, 'a', { after: 'Clara', atStart: true }), false);
-  // the next refresh during a Sketcher turn (were name still Untitled on that side)
-  assert.equal(nameArrives(s, 'a', { before: 'Untitled', after: 'Clara', viaTurn: true }), false, 'the person’s own name never lights');
-});
-
-test('E1. the hand rename reaches left-side: creation-screen calls onRename after the save, /new wires it', async () => {
-  const cs = await readFile(new URL('./creation-screen.js', import.meta.url), 'utf8');
-  const left = await readFile(new URL('./left-side.js', import.meta.url), 'utf8');
-  const html = await readFile(new URL('./new-agent.html', import.meta.url), 'utf8');
-  assert.match(cs, /call\('PUT', base\(\) \+ 'draft', \{ name: want \}\);[^\n]*if \(onRename\) onRename\(agent\)/, 'only after the PUT succeeds');
-  const fn = left.slice(left.indexOf('function renamed('), left.indexOf('const area ='));
-  assert.match(fn, /nameArrives\(store, id, \{ after: nm, atStart: true \}\)/, 'remembered, never lit');
-  assert.ok(!/lightOnce/.test(fn));
-  assert.match(fn, /name = nm/, 'left-side keeps its name in step');
-  assert.match(html, /onRename: a => left && left\.renamed\(a\)/);
-});
-
-test('E2. once the hand-over starts, no other flash plays on /new', async () => {
+  assert.equal(nameTyped(s, 'a', 'Untitled'), false, 'not a real name: the moment stays');
+  assert.equal(s['left.named.a'], undefined);
+  assert.equal(nameTyped(s, 'a', 'Clara'), true);
+  assert.equal(s['left.named.a'], '1', 'used up, with no light');
+  // the turn's refresh, even if left-side's name were still Untitled
+  assert.equal(nameArrives(s, 'a', { before: 'Untitled', after: 'Clara', viaTurn: true }), false, 'no .lit');
   const src = await readFile(new URL('./left-side.js', import.meta.url), 'utf8');
-  const keep = src.slice(src.indexOf('async function keep('));
-  assert.ok(keep.indexOf('handing = true') >= 0 && keep.indexOf('handing = true') < keep.indexOf('handOver('), 'flag set before the plan runs');
-  assert.match(src, /else if \(!handing\) mark\.notice\(reduced\); \}, WHOLE_WAIT\)/, 'the whole flash is held back');
-  assert.match(src, /if \(mark && !handing && closeFlash\(/, 'and the close look-back too');
-  const start = src.slice(src.indexOf('function start('), src.indexOf('/* ---- the handle ---- */'));
-  assert.match(start, /handing = false/, 'a new agent starts clean');
-  // with the flag the only notice left is handOver's own: exactly one
-  assert.equal(run(false).calls.notice, 1);
+  const fn = src.slice(src.indexOf('function renamed('), src.indexOf('const area ='));
+  assert.ok(/nameTyped\(store, id/.test(fn) && /name = nm;/.test(fn) && !/lightOnce/.test(fn), 'renamed keeps the name in step and never lights');
+  assert.ok(/onDna, renamed,/.test(src));
+  const cs = await readFile(new URL('./creation-screen.js', import.meta.url), 'utf8');
+  assert.ok(/'draft', \{ name: want \}\);[^\n]*if \(onRename\) onRename\(agent\);/.test(cs), 'the creation screen tells left-side after a saved rename');
+  const html = await readFile(new URL('./new-agent.html', import.meta.url), 'utf8');
+  assert.ok(/onRename: a => left && left\.renamed\(a\)/.test(html));
 });
 
-test('E3. Home rows draw the same face as the agent page (learned files; a demo row keeps all)', async () => {
-  const home = await readFile(new URL('./agent-home.html', import.meta.url), 'utf8');
-  const page = await readFile(new URL('./agent-page.html', import.meta.url), 'utf8');
-  const rule = "files: demo != null ? a.dna || [] : gatheredFiles(a.dna || []).prefix";
-  assert.ok(home.includes(rule), 'Home');
-  assert.ok(page.includes(rule), 'agent page');
-  assert.match(home, /import \{ gatheredFiles \} from '\.\/left-side\.js'/);
+test('E2. a file reaches processed 300 ms after an ok save: notice() still plays exactly once', async () => {
+  // left-side's own pieces: the whole-flash timer (WHOLE_WAIT after the last setMark) goes through the gate.
+  const moment = oneMoment(), q = [], calls = { notice: 0 };
+  const later = (fn, ms) => q.push({ fn, ms });
+  const flashSide = () => { if (!moment.quiet()) calls.notice++; };
+  moment.begin();
+  handOver({ id: 'a', later, closePanel: () => {}, notice: () => calls.notice++, go: () => {} });
+  later(() => flashSide(), 300 + WHOLE_WAIT);   // the last file whole at 300 ms → its flash at 1500 ms
+  later(() => flashSide(), 400 + 220);           // a look-back at the panel's close
+  q.sort((x, y) => x.ms - y.ms).forEach(x => x.fn());
+  assert.equal(calls.notice, 1, 'one moment, one flash');
+  moment.end(); flashSide(); assert.equal(calls.notice, 2, 'a load ends the moment');
+  const src = await readFile(new URL('./left-side.js', import.meta.url), 'utf8');
+  assert.equal(src.match(/mark\.notice\(/g).length, 2, 'only flashSide and the hand-over flash the mark');
+  assert.ok(/const flashSide = \(\) => \{ if \(mark && !moment\.quiet\(\)\) mark\.notice\(reduced\); \};/.test(src));
+  const keep = src.slice(src.indexOf('async function keep('));
+  assert.ok(keep.indexOf('moment.begin()') > 0 && keep.indexOf('moment.begin()') < keep.indexOf('handOver('), 'the gate shuts before the hand-over');
+  assert.ok(/drop\(\); moment\.end\(\);/.test(src), 'a load opens it again');
+});
+
+test('E3. one waiting and one removed file: the same dots on Home and on its page', async () => {
+  const a = { id: 'x', dna: [
+    { id: 'p', state: 'processed', sizeBytes: 900, addedAt: '2026-11-30T10:00:00Z' },
+    { id: 'w', state: 'unprocessed', sizeBytes: 900, addedAt: '2026-11-30T10:01:00Z' },
+    { id: 'r', state: 'removed', sizeBytes: 900, addedAt: '2026-11-30T10:02:00Z' },
+  ] };
+  assert.deepEqual(faceFiles(a).map(f => f.id), gatheredFiles(a.dna).prefix.map(f => f.id), 'the rule /new uses');
+  assert.ok(!faceFiles(a).some(f => f.id === 'r' || f.id === 'w'), 'no waiting, no removed');
+  assert.equal(faceFiles(a, true).length, 3, 'a demo row keeps all its files');
+  assert.deepEqual(faceFiles({}), []);
+  for (const page of ['./agent-home.html', './agent-page.html']) {
+    const html = await readFile(new URL(page, import.meta.url), 'utf8');
+    assert.ok(/files: faceFiles\(a, demo != null\)/.test(html), page + ' draws its face with faceFiles');
+  }
 });
 
 test('W4. unsent Sketcher words are kept at Create and given back once on Edit', () => {
