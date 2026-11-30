@@ -121,16 +121,21 @@ const until = async (page, test, ms) => { const t0 = Date.now(); while (Date.now
     const dropTargets = [...document.querySelectorAll('[ondrop], [ondragover], .drop, .dropzone, [class*=drop i], [id*=drop i]')].length;
     const pick = document.querySelector('#pick'), span = pick.querySelector('span');
     const fileInputs = [...document.querySelectorAll('input[type=file]')].map(i => ({ dir: i.webkitdirectory, hidden: i.hidden }));
-    return { controls, tabbable, words, dropTargets, fileInputs, canvases: document.querySelectorAll('canvas').length, logo: !!document.querySelector('#logo'),
+    // The quiet Home button (home-button.js) is the one way out; its house icon is part of it.
+    return { controls, tabbable, words, dropTargets, fileInputs, canvases: [...document.querySelectorAll('canvas')].map(c => c.id).sort(), logo: !!document.querySelector('#logo'),
       sizeControls: document.querySelectorAll('input[type=range], select, [name*=size i], [id*=size i]').length,
-      label: pick.getAttribute('aria-label'), spanColor: getComputedStyle(span).color, imgs: [...document.querySelectorAll('img, svg')].filter(e => !e.closest('#menu')).length };   // the menu's icons are hidden until the split
+      label: pick.getAttribute('aria-label'), spanColor: getComputedStyle(span).color,
+      imgs: [...document.querySelectorAll('img, svg')].filter(e => !e.closest('#menu') && !e.closest('#home') && vis(e)).length };   // the menu's icons are hidden until the split
   });
-  ok(look.controls.length === 1 && look.controls[0] === 'pick', '1. exactly one control on screen: the middle', JSON.stringify(look.controls));
-  ok(look.tabbable.length === 1 && look.tabbable[0] === 'pick', '1. one Tab stop', JSON.stringify(look.tabbable));
+  const notHome = list => list.filter(x => x !== 'home');
+  ok(notHome(look.controls).length === 1 && notHome(look.controls)[0] === 'pick' && look.controls.length <= 2, '1. exactly one control on screen: the middle (and the quiet Home button)', JSON.stringify(look.controls));
+  ok(notHome(look.tabbable).length === 1 && notHome(look.tabbable)[0] === 'pick' && look.tabbable.length <= 2, '1. one Tab stop (and the quiet Home button)', JSON.stringify(look.tabbable));
   ok(look.fileInputs.length === 1 && look.fileInputs[0].dir && look.fileInputs[0].hidden, '1. one folder picker (webkitdirectory), never shown', JSON.stringify(look.fileInputs));
   ok(look.dropTargets === 0, '1. no second drop target (drop works anywhere on the page)');
   ok(look.sizeControls === 0, '1. no size controls');
-  ok(look.imgs === 0 && look.canvases === 2 && !look.logo, '1. nothing drawn but the ring and the field (no logo, no icon)', look.canvases + ' canvases, ' + look.imgs + ' img/svg');
+  // Each canvas is a shipped feature: flies = the ring, field = the field, mark = the Left Side likeness,
+  // sky = a sorted file flying into its section. Anything else is clutter.
+  ok(look.imgs === 0 && JSON.stringify(look.canvases) === JSON.stringify(['field', 'flies', 'mark', 'sky']) && !look.logo, '1. nothing drawn but the ring, the field, the likeness and the sorting sky (no logo, no icon)', JSON.stringify(look.canvases) + ', ' + look.imgs + ' img/svg');
   ok(look.words.length === 1 && look.words[0].text === 'Select Folder' && look.words[0].op <= .24, '1. one faint word at rest: Select Folder at .24', JSON.stringify(look.words));
   ok(look.label === 'Select Folder', '1. the middle is named "Select Folder" for VoiceOver');
 
@@ -253,7 +258,7 @@ const until = async (page, test, ms) => { const t0 = Date.now(); while (Date.now
     // Esc from the creation screen goes home, and the new agent is there
     await r.p.keyboard.press('Escape'); await r.p.waitForURL(u => new URL(u).pathname === '/', { timeout: 4000 }).catch(() => {});
     ok(new URL(r.p.url()).pathname === '/', `7. ${how}: Esc goes home`, r.p.url());
-    if (!readOnly && r.id) { await r.p.waitForTimeout(800); const top = await r.p.evaluate(() => document.querySelector('#rows a.row')?.getAttribute('href')); ok(top === '/agents/' + r.id, `7. ${how}: the new agent is at the top of home`, String(top)); }
+    if (!readOnly && r.id) { await r.p.waitForTimeout(800); const top = await r.p.evaluate(() => document.querySelector('#rows a.row')?.getAttribute('href')); ok(top === '/agents/' + r.id || top === '/new?agent=' + encodeURIComponent(r.id), `7. ${how}: the new agent is at the top of home (a draft opens in agent design)`, String(top)); }
     await r.p.close();
   }
 
