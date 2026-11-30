@@ -83,7 +83,7 @@ export function createQualityBuilder({ store, engine, memory, now = () => new Da
     const { draft } = await store.loadAgent(id);
     const current = await currentOf(id, draft, files);
     if (!current.parts.length) throw new BadInput("No source with text yet: add files the agent uses first.");
-    const ask = (input, tag) => askWithBlock(engine, input, tag, { traceId });
+    const ask = (input, tag) => askWithBlock(engine, input, tag, { traceId, meter: { source: "sketcher", agentId: id } });
     const batches = batchesOf(needsScore(current.saved, current.parts, current.agentFingerprint), USEFULNESS_BATCH);
     const personaDue = current.personaFingerprint !== null && current.saved?.persona?.fingerprint !== current.personaFingerprint;
     const total = batches.length + (personaDue ? 1 : 0);

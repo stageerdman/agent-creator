@@ -71,8 +71,10 @@ export function createTalk({ store, engine, memory, knowledge, book }) {
     // → { say, used: [{ kind, name }], sources: [{ file, passage }], talkId }
     // (no sources = the agent's own view). Never resumed: each call gets the
     // newest system prompt, with the earlier talk in the message. `talkId`
-    // picks the talk (default: the open one, or a new one).
-    async talk(id, message, { talkId, onSay, signal, traceId } = {}) {
+    // picks the talk (default: the open one, or a new one). `from` says
+    // where the user talks from, for token usage: "test-ground" (the build
+    // screen) or "conversations" (the agent's own page).
+    async talk(id, message, { talkId, onSay, signal, traceId, from = "conversations" } = {}) {
       const record = await canTalk(id);
       const earlier = talkId ? (await book.read(id, talkId)).lines : await book.openLines(id);
       const systemPrompt = await store.readText(id, "system-prompt.md");
@@ -84,7 +86,7 @@ export function createTalk({ store, engine, memory, knowledge, book }) {
         message: buildTalkMessage({ message, talk: earlier.slice(-TALK_CONTEXT) }),
         systemPrompt: buildTalkPrompt({ systemPrompt, draft: record.draft, context, skills, files, excerpts }),
       };
-      const reply = await askWithBlock(engine, input, "used", { onSay, signal, traceId });
+      const reply = await askWithBlock(engine, input, "used", { onSay, signal, traceId, meter: { source: from, agentId: id } });
       const used = usedOf(reply.patch, { skills, files, excerpts });
       const sources = sourcesOf(reply.patch, excerpts);
       const kept = await book.append(id, [{ who: "you", text: message }, { who: "agent", text: reply.say, used, sources }], { talkId });

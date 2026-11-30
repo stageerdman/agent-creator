@@ -5,10 +5,11 @@
 import { splitReply, streamFilter } from "./creatorReply.mjs";
 
 // → { say, patch | null, sessionId }. Engine errors pass through untouched,
-// so their `kind` reaches the caller.
-export async function askWithBlock(engine, input, tag, { onSay = () => {}, signal, traceId } = {}) {
+// so their `kind` reaches the caller. `meter` ({ source, agentId }) tags the
+// call for token usage (src/usage/meteredEngine.mjs).
+export async function askWithBlock(engine, input, tag, { onSay = () => {}, signal, traceId, meter } = {}) {
   const filter = streamFilter(tag);
-  const reply = await engine.askAgent(input, { onDelta: (text) => emit(onSay, filter.push(text)), signal, traceId });
+  const reply = await engine.askAgent(input, { onDelta: (text) => emit(onSay, filter.push(text)), signal, traceId, meter });
   emit(onSay, filter.flush());
   const { say, patch } = splitReply(reply.text, tag);
   return { say, patch, sessionId: reply.sessionId };

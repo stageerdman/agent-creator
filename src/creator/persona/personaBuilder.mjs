@@ -61,7 +61,7 @@ export function createPersonaBuilder({ store, engine, memory, forget, cap }) {
         message: buildPersonaMessage({ sources, cut, draft: record.draft, handEdited: record.handEdited, handLines: record.handLines }),
         systemPrompt: buildPersonaPrompt(),
       };
-      const reply = await askWithBlock(engine, input, PERSONA_TAG, { onSay, signal, traceId });
+      const reply = await askWithBlock(engine, input, PERSONA_TAG, { onSay, signal, traceId, meter: { source: "sketcher", agentId: id } });
       const generated = readGenerated(reply.patch);
       // Written before anything turns green: a failed write bakes nothing.
       if (generated.context) await store.writeText(id, CONTEXT_FILE, generated.context);

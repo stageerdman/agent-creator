@@ -11,19 +11,28 @@ function talkIdOf({ talkId }) {
   return talkId;
 }
 
+// Where the user talks from, for token usage: the build screen's test
+// ground or the agent's own page (default).
+const TALK_FROM = ["test-ground", "conversations"];
+function fromOf({ from = "conversations" }) {
+  if (!TALK_FROM.includes(from)) throw new BadRequest(`\`from\` must be one of: ${TALK_FROM.join(", ")}.`);
+  return from;
+}
+
 export function talkRoutes(agents) {
   return {
-    // Body { message, talkId? }. SSE: delta* → done { say, used: [{ kind, name }],
+    // Body { message, talkId?, from? }. SSE: delta* → done { say, used: [{ kind, name }],
     // sources: [{ file, passage }], talkId } | error. The talk becomes the open one.
     "POST /api/agents/:id/talk": async (req, res, { params, traceId }) => {
       const body = await readJson(req);
       const message = requireMessage(body);
       const talkId = talkIdOf(body);
+      const from = fromOf(body);
       await agents.canTalk(params.id); // 404 / 400 (not created yet) before the stream opens
       if (talkId) await agents.readTalk(params.id, talkId); // 404 before the stream opens
       await streamEvents(res, traceId, async ({ send, signal }) => {
         const onSay = (text) => send("delta", { text });
-        send("done", await agents.talk(params.id, message, { talkId, onSay, signal, traceId }));
+        send("done", await agents.talk(params.id, message, { talkId, onSay, signal, traceId, from }));
       });
     },
 

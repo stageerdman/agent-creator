@@ -37,7 +37,7 @@ export function createCapabilityBuilder({ store, engine, memory, cap, now = () =
     const { sources, cut } = packSources(parts, cap);
     const used = sources.map((source) => source.path);
     const input = { message: buildCapabilityMessage({ sources, cut }), systemPrompt: buildCapabilityPrompt() };
-    const reply = await askWithBlock(engine, input, CAPABILITY_TAG, { onSay, traceId });
+    const reply = await askWithBlock(engine, input, CAPABILITY_TAG, { onSay, traceId, meter: { source: "sketcher", agentId: id } });
     const map = { ...readMap(reply.patch, used), sources: used, builtAt: now().toISOString() };
     await store.writeText(id, CAPABILITY_FILE, JSON.stringify({ ...map, fingerprint: fingerprintOf(parts) }, null, 2));
     log.info("buildCapabilities", "map built", { id, used: used.length, cut: cut.length, skipped: skipped.length, traceId });

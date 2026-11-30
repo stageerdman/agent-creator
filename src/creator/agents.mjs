@@ -102,7 +102,7 @@ export function createAgents({
     const sessionId = (before.promptId ?? DEFAULT_PROMPT_ID) === prompt.id ? before.sessionId : null;
     const turn = await creatorTurn(
       { message, draft: before.draft, handEdited: before.handEdited, handLines: before.handLines, files: before.files, capabilities, sessionId, chat: before.chat, systemPrompt: prompt.text },
-      { engine, onSay, signal, traceId, readCopy: (path) => memory.readCopy(id, path) },
+      { engine, onSay, signal, traceId, readCopy: (path) => memory.readCopy(id, path), agentId: id },
     );
     const paths = askedPaths(turn.patch?.paths, home);
     const scanned = await scanAsked(paths, { scan: (roots, options) => material.scan(id, roots, options), onFiles, signal, traceId });

@@ -1,6 +1,9 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { readdir, readFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createAgentStore } from "../creator/index.mjs";
 import { askAgent, checkCli } from "../engine/index.mjs";
 import { fakeSpawn } from "../engine/testing/fakeSpawn.mjs";
 import { createApp } from "./app.mjs";
@@ -12,7 +15,9 @@ const engine = {
   askAgent: (input, options) => askAgent(input, { ...options, spawn: fakeSpawn(scenario) }),
   checkCli: () => checkCli({ binary: "claude", spawn: fakeSpawn("version") }),
 };
-const server = createApp(engine).listen(0);
+// A temp home, so the usage these calls record never lands in the real one.
+const store = createAgentStore({ home: await mkdtemp(join(tmpdir(), "app-")) });
+const server = createApp(engine, { store }).listen(0);
 const base = `http://localhost:${server.address().port}`;
 after(() => server.close());
 
@@ -26,7 +31,9 @@ test("POST /api/ask streams deltas then done with the session id", async () => {
   const events = parseSse(await response.text());
   assert.deepEqual(events.map((e) => e.event), ["delta", "delta", "done"]);
   assert.equal(events.map((e) => e.data.text).slice(0, 2).join(""), "Echo: hi");
-  assert.deepEqual(events[2].data, { text: "Echo: hi", sessionId: "sess-1", contextTokens: 15, contextWindow: 200000 });
+  assert.deepEqual(events[2].data, {
+    text: "Echo: hi", sessionId: "sess-1", contextTokens: 15, contextWindow: 200000, usage: { inputTokens: 13, outputTokens: 2 },
+  });
 });
 
 test("POST /api/ask turns a CLI failure into an error event with its kind", async () => {

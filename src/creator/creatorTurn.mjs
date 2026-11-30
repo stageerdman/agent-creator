@@ -18,13 +18,13 @@ const log = createLogger("creatorTurn");
 // longer has), a fresh session gets the saved `chat` replayed in full.
 export async function creatorTurn(
   { message, draft, handEdited, handLines, files, capabilities, sessionId, chat = [], systemPrompt = buildCreatorPrompt() },
-  { engine, onSay = () => {}, signal, traceId, readCopy },
+  { engine, onSay = () => {}, signal, traceId, readCopy, agentId },
 ) {
   const turn = { message, draft, handEdited, handLines, files, capabilities };
   let said = false;
   const ask = (input) =>
     askWithBlock(engine, { ...input, systemPrompt }, "draft", {
-      onSay: (text) => { said = true; onSay(text); }, signal, traceId,
+      onSay: (text) => { said = true; onSay(text); }, signal, traceId, meter: { source: "sketcher", agentId },
     });
   const replay = () => ask({ message: buildTurnMessage({ ...turn, earlier: chat }) });
 
