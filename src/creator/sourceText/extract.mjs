@@ -1,32 +1,28 @@
-// A file's bytes → its plain text. PDFs through unpdf (pdf.js inside); any
-// other file is read as UTF-8 and refused when it is binary. One job: no
-// disk, no store, so the same rule serves scans and page uploads.
+// A file's bytes → its plain text and a verdict ("ok" or a doubtful reason
+// from marks.mjs). PDFs page by page (pdfText.mjs); any other file is read
+// as UTF-8 and refused when it is binary. One job: no disk, no store, so the
+// same rule serves scans and page uploads. Audio and video are not read
+// here: their words need the transcriber (transcribe.mjs).
 
-import { extractText } from "unpdf";
 import { CantExtract } from "../errors.mjs";
 import { isMedia } from "../intake/kinds.mjs";
+import { LIMITS, PENDING } from "./marks.mjs";
+import { pdfText } from "./pdfText.mjs";
 
 const isPdf = (name, bytes) => /\.pdf$/i.test(name) || bytes.subarray(0, 5).toString("latin1") === "%PDF-";
 
-// → text (never empty), or throws CantExtract with reason "media" | "binary" | "empty" | "unreadable-pdf".
-// Audio and video say "media": their words need a transcript, not a read.
-export async function extractPlainText(name, bytes) {
-  if (isMedia(name)) throw new CantExtract(name, "media");
-  const text = isPdf(name, bytes) ? await pdfText(name, bytes) : utf8Text(name, bytes);
-  if (!text.trim()) throw new CantExtract(name, "empty");
-  return text;
-}
-
-async function pdfText(name, bytes) {
-  try {
-    const { text } = await extractText(new Uint8Array(bytes), { mergePages: true });
-    return text;
-  } catch (error) {
-    throw new CantExtract(name, "unreadable-pdf", error);
-  }
+// → { text (never empty), verdict }, or throws CantExtract with a reason
+// ("media" = not transcribed yet, "binary", "empty", "scanned-pdf", "unreadable-pdf").
+export async function extractText(name, bytes) {
+  if (isMedia(name)) throw new CantExtract(name, PENDING);
+  const result = isPdf(name, bytes) ? await pdfText(name, bytes) : utf8Text(name, bytes);
+  if (!result.text.trim()) throw new CantExtract(name, "empty");
+  return result;
 }
 
 function utf8Text(name, bytes) {
   if (bytes.includes(0)) throw new CantExtract(name, "binary");
-  return bytes.toString("utf8").replace(/^﻿/, "");
+  const text = bytes.toString("utf8").replace(/^﻿/, "");
+  const badShare = (text.match(/�/g) ?? []).length / Math.max(1, text.length);
+  return { text, verdict: badShare > LIMITS.badEncodingShare ? "bad-encoding" : "ok" };
 }

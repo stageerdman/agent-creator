@@ -1,14 +1,14 @@
 // The agent's own copy of every file it uses: plain text kept at
 // `sources/<path>.txt` in its folder, so nothing depends on the original
 // staying where it was. Each file records how its copy went in `text`:
-// "ok", or the reason it has none ("media", "binary", "empty", "unreadable-pdf").
+// "ok" or a reason from marks.mjs (a doubtful one keeps its copy).
 
 import { readFile } from "node:fs/promises";
 import { BadInput, CantExtract, NotFound } from "../errors.mjs";
 import { markFiles } from "../fileMarks.mjs";
 import { normalPath } from "../files.mjs";
 import { createLogger } from "../../log/logger.mjs";
-import { extractPlainText } from "./extract.mjs";
+import { extractText } from "./extract.mjs";
 
 const log = createLogger("sourceMemory");
 
@@ -25,11 +25,13 @@ const needsCopy = (file) => isUsed(file) && !file.text && file.source;
 
 // `readOriginal(absolutePath)` → bytes; passed in so tests need no real files.
 export function createSourceMemory({ store, readOriginal = readFile }) {
-  // Writes the copy, → the `text` mark. Only CantExtract becomes a mark.
+  // Writes the copy, → the `text` mark: "ok", a doubtful reason (copy kept)
+  // or a failed one (no copy). Only CantExtract becomes a mark.
   async function keepText(id, path, bytes) {
     try {
-      await store.writeText(id, sourceCopyOf(path), await extractPlainText(path, bytes));
-      return "ok";
+      const { text, verdict } = await extractText(path, bytes);
+      await store.writeText(id, sourceCopyOf(path), text);
+      return verdict;
     } catch (error) {
       if (!(error instanceof CantExtract)) throw error;
       return error.reason;
