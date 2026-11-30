@@ -270,6 +270,24 @@
     #menu, #note, #name, #menu .swarm, #menu .row, #menu section.open .row, i.d { transition: none; }
     i.d, i.d::after { animation: none; }
   }
+  /* F14: talk to the created agent over its DNA. Barely there until the pointer or the keyboard finds it;
+     the answer floats over the likeness, dark-shadowed so it stays readable over a lit mark. */
+  #dna-talk, #dna-say { position: fixed; z-index: 3; left: calc((100% - 380px) / 2); transform: translateX(-50%); width: min(440px, calc(100% - 380px - 48px)); box-sizing: border-box; }
+  #dna-talk { bottom: 76px; margin: 0; }
+  #dna-talk[hidden], #dna-say[hidden] { display: none; }
+  #dna-talk-box { box-sizing: border-box; width: 100%; height: 36px; padding: 0 12px; border: 1px solid rgba(232,239,224,.08); border-radius: 10px;
+    background: transparent; color: #E8EFE0; font: 400 14px/1 var(--font); opacity: .35; transition: opacity 180ms ease, border-color 180ms ease; }
+  #dna-talk-box::placeholder { color: rgba(232,239,224,.6); }
+  #dna-talk-box:hover, #dna-talk-box:focus { opacity: 1; outline: none; border-color: rgba(216,242,106,.38); }
+  #dna-say { bottom: 124px; max-height: 40vh; overflow-y: auto; margin: 0; color: rgba(232,239,224,.86); font: 400 14px/1.5 var(--font);
+    text-shadow: 0 1px 2px rgba(0,0,0,.8), 0 0 12px rgba(0,0,0,.6); }
+  #dna-say.wait { color: rgba(232,239,224,.55); }
+  #dna-say .md > * { margin: 0; } #dna-say .md > * + * { margin-top: 6px; }
+  #dna-say .used { margin: 6px 0 0; font-size: 12px; color: rgba(232,239,224,.55); }
+  #dna-say .used:empty { display: none; }
+  #menu .star.lit .sk-name { animation: word-lit 1020ms ease-in 1; }
+  @media (max-width: 639px) { #dna-talk, #dna-say { left: 50%; width: calc(100% - 32px); } }
+  @media (prefers-reduced-motion: reduce) { #dna-talk-box { transition: none; } #menu .star.lit .sk-name { animation: none; } }
   .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
 </style>
 </head>
@@ -292,6 +310,8 @@
   <p id="status" class="vh" role="status"></p>
   <input id="folder" type="file" webkitdirectory multiple hidden tabindex="-1">
 </main>
+<div id="dna-say" aria-live="polite" hidden><div class="md"></div><p class="used"></p></div>
+<form id="dna-talk" hidden><input id="dna-talk-box" type="text" aria-label="Talk to the agent" autocomplete="off" enterkeyhint="send"></form>
 <aside id="menu" aria-label="Agent" inert>
   <header><h1 id="name" contenteditable="plaintext-only" spellcheck="false" title="Rename" aria-label="Agent name"></h1></header>
   <section data-section="system-prompt" aria-labelledby="h-sp">
@@ -339,12 +359,16 @@ import { createIntake, httpApi, entriesOfFiles, entriesOfDrop } from '/file-inta
 import { mountCreation } from '/creation-screen.js';
 import { mountLeftSide } from '/left-side.js';
 import { mountHome, pendingFields } from '/home-button.js';
+import { mountDnaTalk } from '/dna-talk.js';
 
 const $ = s => document.querySelector(s);
 const pick = $('#pick'), input = $('#folder');
 const rmq = matchMedia('(prefers-reduced-motion: reduce)');
-let left = null;
-const screen = mountCreation({ reduced: rmq.matches, onDna: (a, o) => left && left.onDna(a, o), onRename: a => left && left.renamed(a) });
+let left = null, talk = null;
+const screen = mountCreation({ reduced: rmq.matches, onDna: (a, o) => { if (left) left.onDna(a, o); if (talk) talk.set(a); }, onRename: a => left && left.renamed(a) });
+talk = mountDnaTalk({ reduced: rmq.matches, sections: () => screen.info().sections });
+rmq.addEventListener('change', e => talk.setReduced(e.matches));
+window.dnaTalk = { info: () => talk.info() };   // read-only, for checks
 left = mountLeftSide({
   reduced: rmq.matches,
   fetchAgent: id => fetch(`/api/agents/${encodeURIComponent(id)}`).then(r => r.ok ? r.json() : null),
