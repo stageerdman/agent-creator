@@ -29,4 +29,7 @@ test('mock seeds: four traits, three import samples (valid, clash on the first n
   const t = pastTalks();
   assert.ok(t.length >= 8 && t.length <= 15);
   assert.equal(t[0].title, 'The job offer'); assert.equal(t[0].lines[0].who, 'you');
+  for (const x of t) { assert.ok(x.lines.length >= 4 && x.lines.length <= 10, x.title); assert.notEqual(x.title, 'New chat'); }
+  const walk = t.filter(x => x.lines.some(l => /walk away/i.test(l.text)));
+  assert.equal(walk.length, 1); assert.ok(!/walk away/i.test(walk[0].title));
 });
