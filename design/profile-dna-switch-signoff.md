@@ -163,11 +163,11 @@ like, shorten it to the outcome lines. It isn't required for sign-off.
 
 | Cut | Fixed in (commit) | Checked | Note |
 |---|---|---|---|
-| D1 One file, one row, one Remove | | ☐ | |
-| D2 No Swap | | ☐ | |
-| D3 Single click edits the instructions | | ☐ | |
-| D4 Dim is a state | | ☐ | |
-| D5 agent-page.md agrees | | ☐ | |
-| D6 Magic doc marked | | ☐ | |
+| D1 One file, one row, one Remove | integration commit (Columbo) | ☑ applied | 2.3 At rest (Made from = non-Knowledge files), ★2 lights wherever the row is, Phase 2 done-when, §7 `dnaSections()` |
+| D2 No Swap | integration commit (Columbo) | ☑ applied | 2.4 Swap verb/rows/route gone, W5 via Add…, ★4 dropped, §4 and §6 updated, server route noted unused |
+| D3 Single click edits the instructions | integration commit (Columbo) | ☑ applied | 2.1 single click, "tapped" dropped, assumption replaced, §5 step count |
+| D4 Dim is a state | integration commit (Columbo) | ☑ applied | §0, 2.4 Removed row (40 % at once), ★3 row dropped, Phase 3 check |
+| D5 agent-page.md agrees | integration commit (Columbo) | ☑ applied | Top line "profile-dna-switch.md wins", Edit → Sketcher, draft line, Quality → quality-view.js; agent-page.js:126 comment assigned to Rauno in §7 |
+| D6 Magic doc marked | integration commit (Columbo) | ☑ applied | Superseded note at the top of profile-dna-magic.md |
 
-**Verdict:** RETURNED. It will be signed here once D1–D6 are checked.
+**Verdict:** D1–D6 applied word for word by the captain at integration (Jony's round did not reach them). Each row above was checked against the cut's own text. O1 (shorten §5) was left out, as it is optional. **Ready for Rauno.** If Eraser finds a gap when re-reading, it goes back as one small fix; no cut is open now.

@@ -1,5 +1,9 @@
 # Profile and DNA: the layer magic (Merlin)
 
+> **Superseded where it differs by `design/profile-dna-switch.md`.** Dropped: the Use switch (it became Remove + Undo),
+> ★4 Swap (it became Add… + Remove), the timed 300 ms dim (it is a 40 % state now), and the `dim ones are simply not used ·
+> they stay on this Mac` line. Merlin's text below stays as his record; build from the final doc.
+
 Merlin, 30 Nov 2026. Built on `Reports/profile-dna-switch-behaviours.md` (Columbo) and
 `design/agent-page.md`. For Jony (`design/profile-dna-switch.md`, Phase 3), then Eraser,
 then Rauno.
