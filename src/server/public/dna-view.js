@@ -5,6 +5,7 @@ import { inlineField } from './inline-field.js';
 import { fileRow } from './file-row.js';
 import { renderMarkdown } from './markdown.js';
 import { lightOnce } from './new-agent.js';
+import { mountRun } from './run-view.js';
 
 const norm = s => String(s || '').replace(/[*_`#>\-\[\]()]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
 const base = p => String(p || '').split('/').pop();
@@ -117,23 +118,28 @@ export async function mountDna({ doc = document, host, fetch, base: url, name, i
   const rag = fileList('None in Knowledge', addLine);
   for (const s of sources) rag.add(ragRow(s.path, s.name, s.size));
   addBtn.addEventListener('click', () => input.click());
+  // The Knowledge workflow (design-jony.md §3–4): its status line under the title, its state on these rows.
+  const runLine = el('p');
+  const drop = path => { const r = rowFor(path); if (!r) return; rows.delete(r.path); r.li.remove(); rag.sync(); };
+  const run = mountRun({ doc, fetch, url, line: runLine, list: rag.ul, rowFor, win,
+    addRow: f => { const r = ragRow(f.path, f.name); rag.add(r); return r; },
+    onDone: ({ out }) => out.forEach(drop) });
   input.addEventListener('change', async () => {
     const picked = [...(input.files || [])]; input.value = '';
-    // All rows show at once (Learning…); they are learned one after the other, so builds never overlap.
+    // All rows show at once; each file is saved, then one run reads them all. A file that can't be saved goes.
     const added = picked.map(file => { const r = ragRow(file.name, file.name, file.size); rag.add(r); return { file, r }; });
-    for (const { file, r } of added) {
-      const ok = await r.add(async () => {
+    await Promise.all(added.map(async ({ file, r }) => {
+      try {
         await call('POST', '/sections/knowledge/files', { files: [{ path: file.name, size: file.size }] });
-        const put = await call('PUT', '/sources?path=' + encodeURIComponent(file.name), undefined, file);
-        await call('POST', '/knowledge/build');
-        return { text: put && put.text };
-      });
-      if (!ok) { rows.delete(r.path); rag.sync(); }
-    }
+        await call('PUT', '/sources?path=' + encodeURIComponent(file.name), undefined, file);
+      } catch { drop(r.path); }
+    }));
+    if (added.some(({ r }) => rows.has(r.path))) run.start();
   });
 
   const quality = el('div', 'quality');
-  host.replaceChildren(...[insPart, skillsPart, part('Made from', ...made.nodes), part('RAG files', ...rag.nodes), part('Quality', quality)].filter(Boolean));
+  host.replaceChildren(...[insPart, skillsPart, part('Made from', ...made.nodes), part('RAG files', runLine, ...rag.nodes), part('Quality', quality)].filter(Boolean));
   made.sync(); rag.sync();
+  run.resume().catch(() => null);
   return { rowFor, quality };
 }
