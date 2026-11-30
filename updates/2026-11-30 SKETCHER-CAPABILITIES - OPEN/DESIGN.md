@@ -66,7 +66,7 @@ Nothing new is invented where the chat already has a part.
 |------|-----------|---------|
 | **Sketcher line** | `.sketcher.md` in `#sketcher-log` (markdown) | every tool's reply |
 | **Wait line** | `.sketcher.wait` "Sketching…" with its answering flash on each event | every tool while it runs in a turn |
-| **Note line** | `.note` (today: "Stopped"), plain, small, dim | read, analyse, T9 change notes, quiet facts |
+| **Note line** | `.note` (today: "Stopped"), plain, small, dim | read, analyse, T7 "Left out of the instructions", T9 change notes (no receipts: the folder card line is the receipt, E1) |
 | **Error line** | `.sketcher.err`, plain | a tool's failure the user must know |
 | **Card** | `.card` = one `<p>` + one button; goes `.quiet` (button removed) when answered or superseded | T2 ask, T5 ask/run, T6 stop |
 | **File row** | `file-row.js` (Remove → Taking out… → removed + Undo) | Folders list (T2 · D), per-step lists (T9). **The only Undo** for take back and drop (E2, E3) |
@@ -464,7 +464,6 @@ today; the Sketcher may say it in words.
   5, the first 5 show, then a closed `<details>` "and {n} more" holds the
   rest (the same pattern as T5's "Which files"). Counts first, names on
   demand.
-
 - One button. Fixing is not a second button: it happens in the Knowledge
   section (§T9 swap/Remove) or in words to the Sketcher. Each fixed or
   removed file leaves the card's list live; when the list is empty, the
@@ -548,7 +547,8 @@ the Sketcher asks in words first.
 
 See a folder? · Sketcher suggests {path}. · Only the folder you pick. What
 Sketcher reads is sent to Claude to work on. · Browse Folder · Not now ·
-Choosing… · Already sees {folder} · You can take it back under Folders. ·
+Choosing… · {folder} · {n} files (the card line; "{n} files…" while
+scanning) · Already sees {folder} · You can take it back under Folders. ·
 Folders · Take back · Taking back… · taken back · what it learned stays in
 Knowledge · Read {file} · first N pages · Looked at {n} files in {folder} ·
 Ran a small check on … · read-only, nothing kept · Transcribe {n} …, about
