@@ -11,7 +11,8 @@ import { createLogger, newTraceId } from "../log/logger.mjs";
 
 const log = createLogger("engine");
 
-// Resolves to the AgentReply { text, sessionId, contextTokens, contextWindow };
+// Resolves to the AgentReply { text, sessionId, contextTokens, contextWindow,
+// usage: { inputTokens, outputTokens } | null };
 // `onDelta(text)` fires for each streamed piece as it arrives. Pass the
 // returned sessionId back as `resumeSessionId` to continue the conversation.
 export async function askAgent(
@@ -32,8 +33,8 @@ export async function askAgent(
     const { code, stderr } = await runCliProcess({ binary, args, onLine, signal, spawn });
     if (code !== 0 || !result || result.isError) throw failure(stderr, result?.text);
     log.info("askAgent", "done", { traceId, sessionId: result.sessionId, contextTokens: result.contextTokens });
-    const { text, sessionId, contextTokens, contextWindow } = result;
-    return { text, sessionId, contextTokens, contextWindow };
+    const { text, sessionId, contextTokens, contextWindow, usage } = result;
+    return { text, sessionId, contextTokens, contextWindow, usage };
   } catch (error) {
     log.error("askAgent", "failed", { traceId, error });
     throw error;

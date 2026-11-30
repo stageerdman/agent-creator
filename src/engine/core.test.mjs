@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildClaudeArgs } from "./claudeArgs.mjs";
-import { parseStreamLine, extractContextUsage } from "./streamEvents.mjs";
+import { parseStreamLine, extractContextUsage, extractTokenUsage } from "./streamEvents.mjs";
 import { resolveBinary } from "./resolveBinary.mjs";
 
 const base = { systemPrompt: "sys", message: "hello" };
@@ -70,7 +70,17 @@ test("stream: the result event carries text, session id, error flag and usage", 
   };
   assert.deepEqual(parseStreamLine(JSON.stringify(result)), {
     kind: "result", text: "Hello!", sessionId: "abc", isError: false, contextTokens: 122, contextWindow: 200000,
+    usage: { inputTokens: 115, outputTokens: 7 },
   });
+});
+
+test("token usage: prompt counts cached tokens; no usage object is null, not zero", () => {
+  assert.equal(extractTokenUsage({}), null);
+  assert.deepEqual(extractTokenUsage({ usage: { output_tokens: 3 } }), { inputTokens: 0, outputTokens: 3 });
+  assert.deepEqual(
+    extractTokenUsage({ usage: { input_tokens: 1, cache_creation_input_tokens: 2, cache_read_input_tokens: 4, output_tokens: 8 } }),
+    { inputTokens: 7, outputTokens: 8 },
+  );
 });
 
 test("usage: missing fields count as 0 (older CLI)", () => {

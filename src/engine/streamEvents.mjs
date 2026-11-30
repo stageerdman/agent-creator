@@ -33,6 +33,20 @@ export function readResult(event) {
     isError: event.is_error === true,
     contextTokens,
     contextWindow,
+    usage: extractTokenUsage(event),
+  };
+}
+
+// What this one call cost: the whole prompt the model read (fresh + both
+// cache splits) and what it wrote. null when the CLI reported no usage, so
+// the caller can tell "unknown" from "zero" and estimate instead.
+export function extractTokenUsage(event) {
+  const usage = event.usage;
+  if (!usage || typeof usage !== "object") return null;
+  const count = (key) => (Number.isFinite(usage[key]) ? usage[key] : 0);
+  return {
+    inputTokens: count("input_tokens") + count("cache_creation_input_tokens") + count("cache_read_input_tokens"),
+    outputTokens: count("output_tokens"),
   };
 }
 

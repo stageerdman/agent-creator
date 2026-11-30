@@ -12,7 +12,7 @@ import { createLogger, newTraceId } from "../log/logger.mjs";
 
 const log = createLogger("engine");
 
-// Resolves to { text, sessionId }.
+// Resolves to { text, sessionId, usage: { inputTokens, outputTokens } | null }.
 export async function runClaude(
   { message, systemPrompt = "", resumeSessionId, model, effort },
   { signal, traceId = newTraceId(), binary = resolveBinary("claude"), spawn } = {},
@@ -27,7 +27,7 @@ export async function runClaude(
     const result = readResult(parseJson(lines.join("\n")));
     if (result.isError || !result.text) throw failure("", result.text);
     log.info("runClaude", "done", { traceId, sessionId: result.sessionId });
-    return { text: result.text, sessionId: result.sessionId };
+    return { text: result.text, sessionId: result.sessionId, usage: result.usage };
   } catch (error) {
     log.error("runClaude", "failed", { traceId, error });
     throw error;

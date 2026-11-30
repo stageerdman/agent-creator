@@ -12,7 +12,10 @@ test("askAgent streams deltas, then resolves with the result event", async () =>
     { spawn: fakeSpawn("stream-ok"), onDelta: (text) => deltas.push(text) },
   );
   assert.deepEqual(deltas, ["Echo: ", "--- starts with dashes"]);
-  assert.deepEqual(reply, { text: "Echo: --- starts with dashes", sessionId: "sess-1", contextTokens: 15, contextWindow: 200000 });
+  assert.deepEqual(reply, {
+    text: "Echo: --- starts with dashes", sessionId: "sess-1", contextTokens: 15, contextWindow: 200000,
+    usage: { inputTokens: 13, outputTokens: 2 },
+  });
 });
 
 test("askAgent: non-zero exit reports stderr", async () => {
@@ -43,7 +46,9 @@ test("askAgent: aborting kills a hung CLI and rejects as cancelled", async () =>
 });
 
 test("runClaude returns text and session id", async () => {
-  assert.deepEqual(await runClaude({ message: "x" }, { spawn: fakeSpawn("once-ok") }), { text: "Echo: x", sessionId: "sess-1" });
+  assert.deepEqual(await runClaude({ message: "x" }, { spawn: fakeSpawn("once-ok") }), {
+    text: "Echo: x", sessionId: "sess-1", usage: { inputTokens: 13, outputTokens: 2 },
+  });
 });
 
 test("runClaude: unparseable output is bad-output", async () => {
