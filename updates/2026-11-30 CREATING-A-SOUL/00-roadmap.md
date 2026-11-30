@@ -106,6 +106,9 @@ flight, send and thinking fireflies, the Create card. Only what happens
   item marked in, and this folder is renamed without ` - OPEN`. Then the
   feature can be set to shipped.
 
+**Status (30 Nov):** all four phases done. E1–E3 landed in `a19b464`;
+`05-eraser-signoff.md` says APPROVED; folder closed.
+
 ## Files in this folder
 
 - `00-roadmap.md`: this file (Columbo)
