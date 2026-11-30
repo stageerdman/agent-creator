@@ -15,21 +15,26 @@ export const nextState = (state, event) => (NEXT[state] && NEXT[state][event]) |
 /* path: the file's key; name: what shows. where: 'Knowledge' or the agent's name, for the Undo line.
  * remove() / restore() → Promise; restore may resolve to { text }: 'ok', or why the file gave no text.
  * learn: putting back means learning again (RAG), so the row says Learning…. light(node): the one flash. */
-export function fileRow({ doc = document, path, name = path, where, remove, restore, learn = false, light = () => {} }) {
+/* words: the row's own words for another kind of row (the Folders rows, §T2 · D): { verb, verbLabel, taking,
+ * out(result of remove) → the removed line, undoLabel, count (the note at rest), title (the name's tooltip) }. */
+export function fileRow({ doc = document, path, name = path, where, remove, restore, learn = false, light = () => {}, words = {} }) {
   const el = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const w = { verb: 'Remove', verbLabel: 'Remove ' + name, taking: 'Taking out…', undoLabel: 'Undo taking out ' + name,
+    out: () => ` taken out of ${where} · still on this Mac · `, count: '', title: '', ...words };
   const li = el('li', 'file-row'); li.setAttribute('data-path', path);
-  let state = 'rest', note = '', err = false, btn = null, label = null;
+  let state = 'rest', note = '', err = false, btn = null, label = null, removed = null;
 
   const verb = (text, aria, kind) => { const b = el('button', 'row-verb', text); b.type = 'button'; b.setAttribute('aria-label', aria); b.addEventListener('click', () => act(kind)); return b; };
   const draw = () => {
     li.setAttribute('data-state', state);
     label = el('span', 'row-name', name); btn = null;
+    if (w.title) label.setAttribute('title', w.title);
     const line = text => { const s = el('span', 'row-note' + (err ? ' err' : ''), text); if (err) s.setAttribute('role', 'alert'); return s; };
-    if (state === 'rest') { btn = verb('Remove', 'Remove ' + name, 'remove'); li.replaceChildren(label, ...(note ? [line(note)] : []), btn); }
-    else if (state === 'taking') li.replaceChildren(label, el('span', 'row-note', 'Taking out…'));
+    if (state === 'rest') { btn = verb(w.verb, w.verbLabel, 'remove'); li.replaceChildren(label, ...(w.count ? [el('span', 'row-note', w.count)] : []), ...(note ? [line(note)] : []), btn); }
+    else if (state === 'taking') li.replaceChildren(label, el('span', 'row-note', w.taking));
     else if (state === 'putting') li.replaceChildren(label, el('span', 'row-note', learn ? 'Learning…' : 'Putting back…'));
-    else { label.classList.add('out'); btn = verb('Undo', 'Undo taking out ' + name, 'undo');
-      li.replaceChildren(label, el('span', 'row-note', ` taken out of ${where} · still on this Mac · `), btn, ...(note ? [line(' ' + note)] : [])); }
+    else { label.classList.add('out'); btn = verb('Undo', w.undoLabel, 'undo');
+      li.replaceChildren(label, el('span', 'row-note', w.out(removed)), btn, ...(note ? [line(' ' + note)] : [])); }
   };
   const go = (event, text = '', bad = false) => { state = nextState(state, event); note = text; err = bad; draw(); };
   const focus = () => { if (btn && btn.focus) btn.focus(); };
@@ -38,7 +43,7 @@ export function fileRow({ doc = document, path, name = path, where, remove, rest
   async function act(kind) {
     if (state !== (kind === 'remove' ? 'rest' : 'removed')) return;
     go(kind);
-    try { const r = await (kind === 'remove' ? remove() : restore()); if (kind === 'remove') go('ok'); else learned(r); }
+    try { const r = await (kind === 'remove' ? remove() : restore()); if (kind === 'remove') { removed = r; go('ok'); } else learned(r); }
     catch { go('fail', FAILED, true); }
     focus();
   }

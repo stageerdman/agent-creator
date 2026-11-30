@@ -258,6 +258,14 @@
   #sketcher-log > .card.folder .row { display: flex; align-items: center; gap: 16px; margin-top: 6px; }
   #sketcher-log > .card.folder button.plain { min-height: 40px; padding: 0 4px; background: none; color: rgba(232,239,224,.72); font-weight: 500; }
   #sketcher-log > .card.folder button.plain:hover { color: #E8EFE0; }
+  /* §T2 · D: the Folders rows, file-row's look (agent-page.html). */
+  #menu .folders { margin: 8px 0 0; padding: 0; list-style: none; }
+  #menu .file-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; min-height: 24px; font-size: 14px; }
+  #menu .row-name { overflow-wrap: anywhere; } #menu .row-name.out { opacity: .4; }
+  #menu .row-note { font-size: 12px; color: rgba(232,239,224,.72); } #menu .row-note.err { color: #F2A08C; }
+  #menu .row-verb { margin-left: auto; font: 12px var(--font); color: rgba(232,239,224,.72); background: none; border: 0; padding: 2px 0; cursor: pointer; }
+  #menu .row-verb:hover { color: #E8EFE0; } #menu .row-verb:focus-visible { outline: 2px solid var(--fly); outline-offset: 2px; }
+  #menu .file-row[data-state="removed"] .row-verb { margin-left: 0; }
   .caps dl { margin: 0; } .caps .row { display: grid; grid-template-columns: 112px 1fr; gap: 10px; padding: 6px 0; }
   .caps dt, .caps .hint, .caps .from, .caps .none, .caps .building { color: rgba(232,239,224,.56); }
   .caps dd, .caps p { margin: 0; } .caps .hint, .caps .from { font-size: 12px; }
@@ -348,6 +356,10 @@
     <div class="head"><h2 id="h-sk">Skills</h2></div>
     <div class="stars"></div>
     <p class="line"></p>
+  </section>
+  <section data-section="folders" aria-labelledby="h-fo" hidden>
+    <div class="head"><h2 id="h-fo">Folders</h2></div>
+    <ul class="folders"></ul>
   </section>
 </aside>
 <p id="note" role="status"><span></span><button type="button" hidden>Undo</button></p>

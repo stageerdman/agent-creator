@@ -24,6 +24,7 @@
 import { BATCH, chunks, entriesOfDrop } from './file-intake.js';
 import { FLY, WAKE, hash, rng, inQuad, outQuad, inOutQuad, clampR, dnaSprite } from './firefly-orbit.js';
 import { nameOf } from './agent-list.js';
+import { mountFoldersSection } from './folders-section.js';
 
 export const MENU_W = 380;        // the menu's width, css px; the field is the rest of the window
 export const FIELD_CAP = 3000;    // fireflies drawn at most
