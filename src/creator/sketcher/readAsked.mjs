@@ -4,6 +4,9 @@
 // a second step of the same turn (toolStep.mjs). Never automatic: no
 // "read", nothing read.
 
+import { levelOf } from "../sourceText/marks.mjs";
+import { isLeftOut } from "../workflows/gate.mjs";
+
 export const MAX_READ_FILES = 3;
 export const MAX_READ_CHARS = 12000;
 
@@ -15,12 +18,21 @@ export function askedReads(read, files = []) {
   return [...new Set(paths)].slice(0, MAX_READ_FILES).map((path) => known.get(path));
 }
 
+// G12: why a file has no text, in words the Sketcher passes on as they are.
+function missingOf(file) {
+  if (isLeftOut(file)) return "left out";
+  return levelOf(file.text) === "pending" ? "not read yet" : "could not be opened";
+}
+
+// A doubtful copy is text the user chose to keep, so it is read too.
+const hasCopy = (file) => !isLeftOut(file) && ["ok", "doubtful"].includes(levelOf(file.text));
+
 // `readCopy(path)` → the copy's text ("" when none). → [{ path, text, cut } | { path, missing }].
 export async function readAsked(files, readCopy) {
   const out = [];
   for (const file of files) {
-    const text = file.text === "ok" ? await readCopy(file.path) : "";
-    if (!text.trim()) out.push({ path: file.path, missing: file.text && file.text !== "ok" ? file.text : "no text yet" });
+    const text = hasCopy(file) ? await readCopy(file.path) : "";
+    if (!text.trim()) out.push({ path: file.path, missing: missingOf(file) });
     else out.push({ path: file.path, text: text.slice(0, MAX_READ_CHARS), cut: text.length > MAX_READ_CHARS });
   }
   return out;

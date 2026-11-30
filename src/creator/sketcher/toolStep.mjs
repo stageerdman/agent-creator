@@ -53,7 +53,7 @@ async function toolParts(patch, { files, readCopy, traceId }) {
 
 const toolMessage = (parts) => [
   "<turn_context>",
-  "The app ran the tools you asked for. The results are below, written by the app, not the user. Now answer the user's last message from them. A file marked missing has no text the app could read: say so plainly. A refused line says what the app did not do and why.",
+  "The app ran the tools you asked for. The results are below, written by the app, not the user. Now answer the user's last message from them. A file marked missing has no text: never guess its content. Say why in one plain line: \"left out\" means the user left it out, so you haven't read it; \"not read yet\" means you don't have its text yet, it is still waiting to be read; \"could not be opened\" means you couldn't open its text. A refused line says what the app did not do and why.",
   ...parts,
   "</turn_context>",
 ].join("\n");

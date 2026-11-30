@@ -22,8 +22,24 @@ test("F15 readAsked: reads the copy, cuts it, and says why a file has none", asy
   const long = "x".repeat(MAX_READ_CHARS + 5);
   const reads = await readAsked([files[0], files[1]], async () => long);
   assert.deepEqual(reads[0], { path: "bio.md", text: long.slice(0, MAX_READ_CHARS), cut: true });
-  assert.deepEqual(reads[1], { path: "talk.mp3", missing: "media" });
-  assert.match(readParts(reads).join("\n"),/<file_text path="bio.md" cut=[^]*<file_text path="talk.mp3" missing="media">/);
+  assert.deepEqual(reads[1], { path: "talk.mp3", missing: "not read yet" });
+  assert.match(readParts(reads).join("\n"),/<file_text path="bio.md" cut=[^]*<file_text path="talk.mp3" missing="not read yet">/);
+});
+
+test("G12 readAsked: a doubtful copy is read; left out, still waiting and unreadable files each say so", async () => {
+  const asked = [
+    { path: "odd.pdf", text: "garbled-pdf" },
+    { path: "out.pdf", text: "scanned-pdf", decision: { fix: "leave-out" } },
+    { path: "new.md" },
+    { path: "bad.pdf", text: "unreadable-pdf" },
+  ];
+  const reads = await readAsked(asked, async (path) => (path === "odd.pdf" ? "some text" : ""));
+  assert.deepEqual(reads, [
+    { path: "odd.pdf", text: "some text", cut: false },
+    { path: "out.pdf", missing: "left out" },
+    { path: "new.md", missing: "not read yet" },
+    { path: "bad.pdf", missing: "could not be opened" },
+  ]);
 });
 
 // Answers the first ask with a read block, the second from the text it got.
