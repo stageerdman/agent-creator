@@ -104,7 +104,9 @@ many came in, how many can't be read and why.
 *Design:* `DESIGN.md` § T2 (mapping part).
 *Tests:* the first dots land within 500 ms of the pick on a 10,000-file
 folder and the page never freezes; the visible lit dot count never passes
-the cap (pixel check in headless browser); a folder already granted adds
+the cap (pixel check in headless browser); folder dots in the field stay
+within their total (`FOLDER_DOTS` 240, ≤ 120 per folder; three
+10,000-file folders → ≤ 240, pixel check); a folder already granted adds
 no duplicates; unreadable files counted and shown as such; Reduce Motion:
 dots turn on, nothing flies; the Sketcher's line matches the counts.
 

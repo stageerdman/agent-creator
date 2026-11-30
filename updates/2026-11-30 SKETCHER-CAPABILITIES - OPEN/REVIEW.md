@@ -47,13 +47,13 @@ owns the rework in `DESIGN.md`.
 
 | # | Where | Problem | Fix | Done |
 |---|-------|---------|-----|------|
-| E1 | §T2 B "granted", §T2 C, §0 Note line, Checks 4 | **The same fact twice.** The quiet card reads "Courses · 212 files", and right under it the receipt note reads "Courses · 212 files · 40 videos need a transcript…". That's two lines for one fact. | **Merge them.** The quiet card's line *is* the receipt. It grows live in place ("Courses · 1,200 files…"), and the non-zero reasons and the first-grant "· You can take it back under Folders." go on that line. Drop the separate receipt note line, and drop "receipts" from the Note line's *Used by*. Check 4 becomes card line = Sketcher's counts = Folders row. | ☐ |
-| E2 | §0 Undo line row vs §T2 D | **Two Undo buttons for take back.** §0 gives the `#note` Undo line to take back. §T2 D (and `file-row.js`) also puts Undo in the row's removed state. | **Undo lives in the row only.** Take "take back" off `#note`'s *Used by*. | ☐ |
-| E3 | §T9 drop by chat, pick some, §0 Undo line | **Two Undos for a chat drop.** A chat drop shows the `#note` Undo *and* the row's removed state with its own Undo. A pick adds one `#note` Undo on top of the row states. `#note` also goes away after 6 s (`NOTE_FOR`). | **One Undo per file, in its row.** A chat drop or pick uses the same Remove call, and the chat gets one plain note line saying what changed ("Took big-book.pdf out of Knowledge", "Instructions now use 5 files") with no button. Undo is in the rows, or said in words. No Sketcher tool uses `#note`, so take its row out of the §0 table. | ☐ |
-| E4 | §T2 B "answered in words" vs "Typed path (B7)" | **One message, two cards.** "Yes, it's in ~/Desktop/Tony" fires the app's typed-path card *and* the Sketcher's "new card with that path". The second replaces the first: one flicker and two sources of truth. | **One source.** A path in the user's words is always the typed-path card, opened by the app. The Sketcher doesn't make a second card for the same message. The "answered in words" row points to the typed-path rule. | ☐ |
-| E5 | §T2 E "How many", Checks 5 | **The field can flood.** The per-folder 120 has no visible total. The overall cap is `FIELD_CAP` = 3,000. | **One visible total for folder dots** (my suggestion: 240 across all folders, shared equally, each folder ≤ 120. Merlin may tune the number, not the rule). Say plainly that `FIELD_CAP` doesn't cover folder dots. Add to Check 5: three 10,000-file folders → folder dots in the field ≤ the total (pixel count). | ☐ |
-| E6 | §T6 problem stop | **The list floods when many files fail.** "Which ones" is a `<details>` open by default. With 300 failed files the card fills the chat. That breaks "counts first, names on demand" (insight 8), and an always-open details is a toggle nobody needs. | **Plain names up to 5**, with no details. Past 5, show the first 5 and then a closed `<details>` "and N more", the same pattern as T5's "Which files". Take out "OPEN by default". | ☐ |
-| E7 | §T2 E "Files that can't be read" | **Two ring looks with no meaning to the eye.** A full-alpha ring means media and a half-alpha ring means unreadable. Nobody can tell them apart on a glowing field (the half-alpha one is close to invisible), and the words already give the reason. | **One hollow ring for every file it can't use yet.** Media still turns into a dot when its transcript arrives, and the others stay rings and never fly. Reasons stay in words (card line, RAG stop). | ☐ |
+| E1 | §T2 B "granted", §T2 C, §0 Note line, Checks 4 | **The same fact twice.** The quiet card reads "Courses · 212 files", and right under it the receipt note reads "Courses · 212 files · 40 videos need a transcript…". That's two lines for one fact. | **Merge them.** The quiet card's line *is* the receipt. It grows live in place ("Courses · 1,200 files…"), and the non-zero reasons and the first-grant "· You can take it back under Folders." go on that line. Drop the separate receipt note line, and drop "receipts" from the Note line's *Used by*. Check 4 becomes card line = Sketcher's counts = Folders row. | ☑ |
+| E2 | §0 Undo line row vs §T2 D | **Two Undo buttons for take back.** §0 gives the `#note` Undo line to take back. §T2 D (and `file-row.js`) also puts Undo in the row's removed state. | **Undo lives in the row only.** Take "take back" off `#note`'s *Used by*. | ☑ |
+| E3 | §T9 drop by chat, pick some, §0 Undo line | **Two Undos for a chat drop.** A chat drop shows the `#note` Undo *and* the row's removed state with its own Undo. A pick adds one `#note` Undo on top of the row states. `#note` also goes away after 6 s (`NOTE_FOR`). | **One Undo per file, in its row.** A chat drop or pick uses the same Remove call, and the chat gets one plain note line saying what changed ("Took big-book.pdf out of Knowledge", "Instructions now use 5 files") with no button. Undo is in the rows, or said in words. No Sketcher tool uses `#note`, so take its row out of the §0 table. | ☑ |
+| E4 | §T2 B "answered in words" vs "Typed path (B7)" | **One message, two cards.** "Yes, it's in ~/Desktop/Tony" fires the app's typed-path card *and* the Sketcher's "new card with that path". The second replaces the first: one flicker and two sources of truth. | **One source.** A path in the user's words is always the typed-path card, opened by the app. The Sketcher doesn't make a second card for the same message. The "answered in words" row points to the typed-path rule. | ☑ |
+| E5 | §T2 E "How many", Checks 5 | **The field can flood.** The per-folder 120 has no visible total. The overall cap is `FIELD_CAP` = 3,000. | **One visible total for folder dots** (my suggestion: 240 across all folders, shared equally, each folder ≤ 120. Merlin may tune the number, not the rule). Say plainly that `FIELD_CAP` doesn't cover folder dots. Add to Check 5: three 10,000-file folders → folder dots in the field ≤ the total (pixel count). | ☑ |
+| E6 | §T6 problem stop | **The list floods when many files fail.** "Which ones" is a `<details>` open by default. With 300 failed files the card fills the chat. That breaks "counts first, names on demand" (insight 8), and an always-open details is a toggle nobody needs. | **Plain names up to 5**, with no details. Past 5, show the first 5 and then a closed `<details>` "and N more", the same pattern as T5's "Which files". Take out "OPEN by default". | ☑ |
+| E7 | §T2 E "Files that can't be read" | **Two ring looks with no meaning to the eye.** A full-alpha ring means media and a half-alpha ring means unreadable. Nobody can tell them apart on a glowing field (the half-alpha one is close to invisible), and the words already give the reason. | **One hollow ring for every file it can't use yet.** Media still turns into a dot when its transcript arrives, and the others stay rings and never fly. Reasons stay in words (card line, RAG stop). | ☑ |
 
 ## Kept on purpose (checked, not cut)
 
@@ -85,4 +85,20 @@ owns the rework in `DESIGN.md`.
 
 ## Re-check
 
-*(filled in when Jony's DESIGN.md changes land)*
+Applied by the captain (Columbo) at integration, in `DESIGN.md`, exactly
+as written in the fix table; PLAN.md P3 tests gained the folder-dot
+total.
+
+| # | Done | Where it landed |
+|---|------|-----------------|
+| E1 | ☑ | §T2 B "granted", §T2 C (the card line *is* the receipt), §0 Note line, Check 4 |
+| E2 | ☑ | §0: `#note` Undo row removed; file row is the only Undo |
+| E3 | ☑ | §T9: chat drop / pick → plain note line, Undo only in rows; Check 10 |
+| E4 | ☑ | §T2 B "answered in words" → typed-path rule; server refuses a second `askFolder` that turn |
+| E5 | ☑ | §T2 E: `FOLDER_DOTS` 240 shared, ≤ 120 per folder, `FIELD_CAP` stated as not covering it; Check 5; PLAN P3 |
+| E6 | ☑ | §T6: plain names up to 5, closed "and N more" after; Check 9 |
+| E7 | ☑ | §T2 E: one hollow ring for every reason; Check 6 |
+
+**Signed off: the design is clean.** One way to grant (Finder pick from
+the folder card), one way to take back (Folders), one Undo per act (the
+row), one card per message, a visible cap on folder dots.

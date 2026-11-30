@@ -52,7 +52,7 @@ something is **private** (a new folder), **costly** (transcription) or
   only; dropping *one* file is its Remove row (the Sketcher uses the same
   call). One end state either way (§T9).
 - **No labels on the field.** The fireflies confirm; words inform (insight
-  5). Folder names live in the receipt line and the Folders list.
+  5). Folder names live in the folder card's line and the Folders list.
 - **No new wait state.** Every tool runs inside a turn, so the existing
   "Sketching…" line covers it. Transcription is the one job that outlives a
   turn, and it lives on its own card.
@@ -66,14 +66,16 @@ Nothing new is invented where the chat already has a part.
 |------|-----------|---------|
 | **Sketcher line** | `.sketcher.md` in `#sketcher-log` (markdown) | every tool's reply |
 | **Wait line** | `.sketcher.wait` "Sketching…" with its answering flash on each event | every tool while it runs in a turn |
-| **Note line** | `.note` (today: "Stopped"), plain, small, dim | read, analyse, receipts, quiet facts |
+| **Note line** | `.note` (today: "Stopped"), plain, small, dim | read, analyse, T9 change notes, quiet facts |
 | **Error line** | `.sketcher.err`, plain | a tool's failure the user must know |
 | **Card** | `.card` = one `<p>` + one button; goes `.quiet` (button removed) when answered or superseded | T2 ask, T5 ask/run, T6 stop |
-| **Undo line** | `#note` (text + Undo, the existing one) | T9 drop by chat, take back |
-| **File row** | `file-row.js` (Remove → Taking out… → removed + Undo) | Folders list (T2 · D), per-step lists (T9) |
+| **File row** | `file-row.js` (Remove → Taking out… → removed + Undo) | Folders list (T2 · D), per-step lists (T9). **The only Undo** for take back and drop (E2, E3) |
 | **Field / mark** | `#field` (`createField`, `feed`, dim/bright/red), `#mark` (`fireflies-dna.js`, 60-dot cap) | T2 · E, T5, T6 |
 | **Sheet** | `#sheet` dialog opened from a menu section | T9 outputs |
 | **Settings list** | Settings → Sketcher → "What it can do" | every tool, from `sketcherTools.mjs` |
+
+No Sketcher tool uses the `#note` Undo line (it vanishes after 6 s and
+would be a second Undo next to the row's).
 
 **One new thing: the card gets an optional second button.** A card that
 asks a yes/no question has `[primary] [Not now]`. "Not now" is a text
@@ -118,7 +120,8 @@ may rename them but keep one event per card):
 event: card   data: { id, kind: 'folder',     hint, why }
 event: card   data: { id, kind: 'transcribe', files: [{path, seconds}], count, seconds }
 event: card   data: { id, kind: 'problems',   files: [{path, reason}] }
-event: note   data: { text }            // one quiet note line (read, analyse, receipts)
+event: note   data: { text }            // one quiet note line (read, analyse, T9 changes)
+event: card   data: { id, line }        // in-place update of a card's line (folder count, transcribe progress)
 ```
 
 Cards are answered with `POST /api/agents/:id/cards/:cardId { answer }`
@@ -189,11 +192,11 @@ Sketcher's own words above the card, never repeated on it).
 |-------|-----------|--------------|
 | asking | as above | — |
 | choosing (Finder open) | button reads "Choosing…", disabled; Not now hidden | — |
-| granted | `.quiet`: "**Courses** · 212 files" (the *picked* folder's real name and count, B8, W1) | the receipt line (C) and the fireflies (E) |
-| already seen (pick is a granted folder, or inside one) | `.quiet`: "Already sees **Courses**" | no new dots, no receipt |
+| granted | `.quiet`: the receipt line (C), "**Courses** · 212 files · …" (the *picked* folder's real name and count, B8, W1) | the fireflies (E) |
+| already seen (pick is a granted folder, or inside one) | `.quiet`: "Already sees **Courses**" | no new dots |
 | denied (Not now) | `.quiet`: "Not now" | the Sketcher gets one line ("The user said not now.") and goes on; no red, no new turn forced |
 | Finder cancelled | same as denied: "Not now" | same |
-| answered in words (B15) | `.quiet`: "Not now" if the Sketcher read it as a no; a yes in words with a path makes a **new** card with that path as hint | — |
+| answered in words (B15) | `.quiet`: "Not now" if the Sketcher read it as a no. A path in the words follows the **typed-path rule** below (the app opens the card; the Sketcher never makes a second one for the same message, E4) | — |
 | failed (dialog error, folder unreadable, grant not saved) | stays asking; one error line under it: "Couldn't open that folder. Try Browse Folder again." | nothing granted |
 | replaced (a new card asks before this one is answered) | removed | — |
 
@@ -204,7 +207,9 @@ confirm. If macOS denies, it's the **failed** row.
 **Typed path (B7).** A path the user types ("~/Desktop/Tony",
 "/Users/…") never scans. The app opens the same ask card with that path as
 the hint, under the user's line, without the Sketcher having to ask. One
-way in.
+way in, one source: in a turn where the app opened a typed-path card,
+the server refuses the Sketcher's own `askFolder` (one line back to it,
+nothing in the chat), so one message never makes two cards.
 
 **Nagging (W13).** After a no, the app refuses a new `askFolder` from the
 Sketcher for the same hint until the user brings folders up again or the
@@ -213,9 +218,11 @@ Sketcher, nothing in the chat).
 
 ### C · The receipt (P2/P3)
 
-The moment the grant is saved, one note line under the quiet card:
+The receipt **is** the quiet card's line. There is no separate note line
+(E1: one fact, one place). The moment the grant is saved, the card goes
+`.quiet` and its line reads:
 
-> Courses · 212 files · 40 videos need a transcript · 3 can't be read
+> **Courses** · 212 files · 40 videos need a transcript · 3 can't be read
 
 - Parts after the count show only when non-zero. Reasons in plain words:
   `media` → "need a transcript", `unreadable-pdf` → "are scans",
@@ -223,8 +230,8 @@ The moment the grant is saved, one note line under the quiet card:
 - The count grows live while the scan runs ("Courses · 1,200 files…",
   with the ellipsis until the scan ends, then the final line). The line
   is updated in place, at most twice a second. No spinner.
-- First grant for this agent only, the receipt ends with "· You can take
-  it back under Folders." Said once, quietly (D1).
+- First grant for this agent only, the card line ends with "· You can
+  take it back under Folders." Said once, quietly (D1).
 - The Sketcher's next words use the same counts (it gets one line with
   them, P3).
 
@@ -275,10 +282,13 @@ the scan's first batch, while it keeps scanning. Nothing waits for the
 whole folder.
 
 **How many.** Two counts, both visible caps:
-- **Field:** a granted folder draws **at most 120 dots** in the field
-  (one per file up to 120, in scan order). Files past 120 are counted in
-  the receipt, not drawn. The field never draws more than `FIELD_CAP`
-  overall.
+- **Field:** all granted folders together draw **at most 240 dots**
+  (`FOLDER_DOTS`), shared equally between folders, and one folder never
+  draws more than 120 (one per file, in scan order). One folder: 120. Two:
+  120 each. Four: 60 each. A new folder re-shares the total; extra dots
+  of older folders leave the field (a state, no fade). Files past a
+  folder's share are counted in the receipt, not drawn. `FIELD_CAP`
+  (3,000) does **not** cover folder dots; `FOLDER_DOTS` does (E5).
 - **Mark:** unchanged: learned files fly into the mark under the 60-dot
   cap; more only add glow (`fireflies-dna.js`).
 - Arrival pace: `feed()` as today, ≤ 24 dots per frame, each fading in over
@@ -291,8 +301,8 @@ field. So "the Courses folder" reads as one loose cloud; dropped files
 keep today's spread. Two folders = two clouds. Placement is deterministic
 (same folder, same place after reload).
 
-**How labelled.** No label on the canvas. The receipt line (C) and the
-Folders row name it. (The field is `aria-hidden`; the receipt is the
+**How labelled.** No label on the canvas. The card line (C) and the
+Folders row name it. (The field is `aria-hidden`; the card line is the
 accessible version.)
 
 **New looks new, briefly.** A new folder's dots arrive at wake brightness
@@ -300,21 +310,23 @@ accessible version.)
 last one lands. Then they are like any other waiting file. Reduce Motion:
 dots turn on at the waiting look, no wake, nothing moves (DNA rule).
 
-**Files that can't be read** keep their mark and look different, never
-red (red = removed):
-- `media`: a **hollow ring** (1 px stroke, firefly colour, waiting alpha),
-  no fill. It turns into a normal dot when its transcript arrives (§T5).
-- `unreadable-pdf`, `binary`, `empty`: the same hollow ring at half the
-  waiting alpha. They never fly into the mark.
-- They count toward the 120 and are named in the receipt and in the RAG
-  stop (§T6) with the same reasons (D7: one set of facts).
+**Files it can't use yet** get one look, never red (red = removed): a
+**hollow ring** (1 px stroke, firefly colour, waiting alpha), no fill.
+One ring for every reason (E7); the reason is in words only (the card
+line, the RAG stop).
+- `media`: the ring turns into a normal dot when its transcript arrives
+  (§T5).
+- `unreadable-pdf`, `binary`, `empty`: stay rings and never fly into the
+  mark.
+- Rings count toward the folder's share and are named in the receipt and
+  in the RAG stop (§T6) with the same reasons (D7: one set of facts).
 
 **Duplicates.** A file already in the DNA (same real path) is not drawn
 again. A folder inside a granted one is "Already sees" (B).
 
 **Too-big folders (W1, B12).** No block. The receipt shows the real name
 and count ("Desktop · 9,412 files") right away, and Take back is one step
-in Folders. The field still draws 120.
+in Folders. The field still draws only the folder's share (≤ 120).
 
 ---
 
@@ -438,16 +450,20 @@ today; the Sketcher may say it in words.
 ```
 ┌────────────────────────────────────────────┐
 │ 3 files couldn't be turned into text       │
-│ ▸ Which ones                               │   ← <details>, OPEN by default
-│   big-book.pdf · a scan                    │
-│   notes-2019.txt · empty                   │
-│   slides.key · can't be read               │
+│ big-book.pdf · a scan                      │   ← plain names, up to 5
+│ notes-2019.txt · empty                     │
+│ slides.key · can't be read                 │
 │ Swap them in Knowledge, or go on without   │
 │ them.                                      │
 │                                            │
 │ [ Go on without them ]                     │
 └────────────────────────────────────────────┘
 ```
+
+- **Names (E6):** up to 5 failed files are plain lines, no toggle. Past
+  5, the first 5 show, then a closed `<details>` "and {n} more" holds the
+  rest (the same pattern as T5's "Which files"). Counts first, names on
+  demand.
 
 - One button. Fixing is not a second button: it happens in the Knowledge
   section (§T9 swap/Remove) or in words to the Sketcher. Each fixed or
@@ -505,17 +521,20 @@ read (D8).
 
 **Per-step file lists.** Each section's opened swarm (`.names`) lists the
 files that step uses, each a `file-row.js` row with **Remove** = leave
-this file out of *this step only*. The Undo line says the step:
-"big-book.pdf taken out of Knowledge · still on this Mac · Undo".
+this file out of *this step only*. The row's removed state says the step:
+"~~big-book.pdf~~ · taken out of Knowledge · still on this Mac · Undo".
+That row Undo is the **only** Undo for a drop (E3).
 
 **Drop by chat** ("leave out the 2019 course"): the Sketcher makes the
-same Remove call; the same `#note` Undo line appears; the row shows the
-same removed state. One end state.
+same Remove call; the row shows the same removed state with its Undo.
+In the chat, one note line says what changed, with no button: "Took
+big-book.pdf out of Knowledge". One end state.
 
 **Pick some files for a step** ("only the live Q&A for instructions"):
-chat only. The Sketcher applies it; one note line in the chat says what
-changed: "Instructions now use 5 files" and the `#note` Undo line offers
-Undo. No picker UI (one way).
+chat only. The Sketcher applies it with the same Remove call on the
+others; one note line in the chat says what changed, with no button:
+"Instructions now use 5 files". Undo is in the rows, or said in words.
+No picker UI (one way).
 
 **The Sketcher opening an output on request** ("show me what it read from
 big-book"): it opens the same sheet. No inline file viewer in the chat.
@@ -535,9 +554,10 @@ Knowledge · Read {file} · first N pages · Looked at {n} files in {folder} ·
 Ran a small check on … · read-only, nothing kept · Transcribe {n} …, about
 {h} h? · Which files · Transcribe · Transcribing {i} of {n} · Stop ·
 Transcribed {n} · Stopped · {i} of {n} transcribed · {n} files couldn't be
-turned into text · Which ones · Go on without them · Went on without {n}
-files · All fixed · learning · Left out of the instructions: … · need a
-transcript · are scans · can't be read.
+turned into text · and {n} more · Go on without them · Went on without {n}
+files · All fixed · learning · Left out of the instructions: … · Took
+{file} out of {step} · {step} now use {n} files · taken out of {step} ·
+still on this Mac · need a transcript · are scans · can't be read.
 
 Plain labels; no theme words on facts (no magic on sources, private
 material, errors or deletion).
@@ -559,18 +579,23 @@ material, errors or deletion).
 1. Folder card: only Browse Folder and Not now; nothing read before a pick;
    Not now and Finder cancel → "Not now", no grant.
 2. Pick a different folder than the hint → the quiet card names the pick.
-3. Typed path → a card, never a scan.
-4. Receipt counts = Sketcher's counts = Folders row count.
+3. Typed path → one card (never two for one message), never a scan.
+4. Card line counts = Sketcher's counts = Folders row count; no separate
+   receipt line.
 5. 10,000-file folder: first dots ≤ 500 ms, ≤ 120 field dots for it
    (pixel count of new dots), mark never over 60 lit, page never freezes.
-6. Unreadable files drawn as hollow rings, never red, never in the mark.
+   Three 10,000-file folders → folder dots in the field ≤ 240 in total
+   (pixel count).
+6. Files it can't use yet drawn as one hollow ring, never red; only
+   media rings ever become dots.
 7. Folders section hidden at 0 grants; Take back → refused next list/read;
    learned dots stay; Undo restores.
 8. Transcribe card count/hours = files; Stop keeps finished ones; an 11th
    never runs.
-9. RAG stop lists every failed file; fixing all of them resumes on its own;
-   Go on remembers.
-10. Drop by row and by chat end in the same state.
+9. RAG stop names up to 5 failed files, the rest under a closed "and N
+   more"; fixing all of them resumes on its own; Go on remembers.
+10. Drop by row and by chat end in the same state, with exactly one Undo
+    (in the row); take back has exactly one Undo (in the row).
 11. Reduce Motion on every one of the above.
 
 ## Assumptions (simplest choice, to confirm)
@@ -578,8 +603,9 @@ material, errors or deletion).
 - The Folders section in `#menu` is the one place; it exists on every
   screen with the Sketcher (today `new-agent.html`). If the agent page
   gets a menu of its own, it shows the same section, not a second list.
-- 120 field dots per folder and an 18 % cloud radius are my numbers;
-  Merlin may tune the feel, not the caps.
+- 240 folder dots in total (`FOLDER_DOTS`), ≤ 120 per folder, and an
+  18 % cloud radius are our numbers; Merlin may tune the numbers, not the
+  rule (one visible total, shared equally).
 - Event names (`card`, `note`) and `POST …/cards/:id` are proposals for
   the backend builder.
 - Undo on Take back re-grants the same folder without Finder: it is the
