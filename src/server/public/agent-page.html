@@ -112,7 +112,7 @@
   .md a { color: var(--fly); text-underline-offset: 2px; }
   /* DNA Phase 2: file rows, skills, part notes. Plain text buttons, no chrome. */
   .file-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; min-height: 24px; }
-  .row-name { overflow-wrap: anywhere; transition: opacity 200ms ease; }
+  .row-name { overflow-wrap: anywhere; }
   .row-name.out { opacity: .4; }
   .row-name.linked { font-weight: 600; }
   .row-verb, .add, .field-note .undo { font: 12px var(--font); color: var(--quiet); background: none; border: 0; padding: 2px 0; cursor: pointer; }
@@ -131,7 +131,7 @@
   #dna.enter > .part:nth-child(4) { animation-delay: 180ms; }
   #dna.enter > .part:nth-child(5) { animation-delay: 240ms; }
   @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
-  @media (prefers-reduced-motion: reduce) { #dna.enter > .part { animation: none; } .row-name { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { #dna.enter > .part { animation: none; } }
 </style>
 </head>
 <body>
