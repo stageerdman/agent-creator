@@ -61,7 +61,8 @@ test('4.2 search filters while typing, finds a word only inside lines and marks 
 test('4.3 open a past talk: its lines like the log, its title above, no box; Back returns, glows once, focuses the box', () => {
   const { doc, log, form, box, toggle, items, timers } = setup();
   toggle().click(); items()[1].click();
-  assert.match(doc.querySelector('.talk-line').textContent, /^This talk · The job offer/);
+  assert.match(doc.querySelector('.talk-line').textContent, new RegExp(`^The job offer · ${pastTalks()[0].when}`));
+  assert.equal(toggle().hidden, false);   // from a past talk, Past talks goes back to the list
   const lines = doc.querySelector('.past-log').children;
   assert.equal(lines.length, pastTalks()[0].lines.length);
   assert.equal(lines[0].className, 'you'); assert.equal(lines[1].className, 'agent');
@@ -71,6 +72,24 @@ test('4.3 open a past talk: its lines like the log, its title above, no box; Bac
   assert.equal(log.hidden, false); assert.equal(form.hidden, false); assert.equal(doc.activeElement, box);
   const end = log.children[1]; assert.ok(end.classList.contains('glow'));
   assert.equal(timers[0].ms, 600); timers[0].f(); assert.ok(!end.classList.contains('glow'));
+});
+
+test('while the list shows there is no Past talks button; it comes back with this talk', () => {
+  const { doc, toggle, items } = setup();
+  toggle().click();
+  assert.equal(toggle().hidden, true);
+  items()[0].click();
+  assert.equal(toggle().hidden, false);
+});
+
+test('the list reads this talk from the log each time, so it finds what was just said; a waiting reply is skipped', () => {
+  const { doc, log, toggle, items, type } = setup();
+  const said = doc.createElement('div'); said.className = 'you'; said.textContent = 'Remind me about the zebra'; log.append(said);
+  const wait = doc.createElement('div'); wait.className = 'agent wait'; wait.textContent = 'quokka'; log.append(wait);
+  toggle().click(); type('zebra');
+  assert.equal(items().length, 1); assert.match(items()[0].textContent, /^This talk/);
+  type('quokka');
+  assert.equal(items().length, 0);
 });
 
 test('Esc goes back to this talk; Reduce Motion: no glow', () => {

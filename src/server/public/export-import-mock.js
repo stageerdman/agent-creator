@@ -112,12 +112,13 @@ export function mountImport({ doc = document, button, host, hide = [], samples =
     doc.addEventListener('keydown', onKey);
     pickList();
   }
-  function close() {
+  /* { focus: false }: closed because you went on elsewhere (typing in the search); focus stays where you are. */
+  function close({ focus = true } = {}) {
     if (!panel) return;
     panel.remove(); panel = null; face = null;
     doc.removeEventListener('keydown', onKey); onKey = null;
     for (const [n, h] of was) n.hidden = h;
-    button.focus();
+    if (focus) button.focus();
   }
   button.addEventListener('click', () => (panel ? close() : open()));
   return { open, close, isOpen: () => !!panel };

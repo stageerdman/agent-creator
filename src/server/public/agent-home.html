@@ -240,8 +240,10 @@ async function load() {
   render();
   // Import: one quiet line at the end of the list, the only way in. One sample clashes with the first agent here.
   const imp = $('#import'); imp.hidden = false;
-  mountImport({ button: imp, host: $('#list'), hide: [$('#rows'), $('#quiet')], createDna, reduced,
+  const importer = mountImport({ button: imp, host: $('#list'), hide: [$('#rows'), $('#quiet')], createDna, reduced,
     samples: importSamples(agents.length ? nameOf(agents[0]) : 'Marcus') });
+  // Typing in the search means looking for an agent: Import steps aside so the rows can answer.
+  $('#q').addEventListener('input', () => { if (importer.isOpen()) importer.close({ focus: false }); });
 }
 
 // Only rows on screen are drawn, so 50 agents cost what 8 do.

@@ -27,13 +27,28 @@ export function findTalks(talks, q) {
 
 export function mountPastTalks({ doc = document, talk, log, form, box, current = [], talks = pastTalks(), reduced = false, later = setTimeout } = {}) {
   const el = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-  const here = { id: 'here', title: 'This talk', when: talkTitle(current), lines: (current || []).filter(l => l && l.text).map(l => ({ who: l.who === 'agent' ? 'it' : 'you', text: l.text })) };
+  const here = { id: 'here', title: 'This talk', when: talkTitle(current), lines: [] };
+  /* This talk's lines, read from the log as it is now, so the list finds what was just said. A reply still waiting is skipped. */
+  const has = (d, c) => d.classList && d.classList.contains(c);
+  const read = () => {
+    here.lines = [];
+    for (const d of Array.from(log.children)) {
+      if (has(d, 'you')) here.lines.push({ who: 'you', text: d.textContent });
+      else if (has(d, 'agent') && !has(d, 'wait')) {
+        const md = Array.from(d.children).find(c => has(c, 'md'));
+        here.lines.push({ who: 'it', text: (md || d).textContent });
+      }
+    }
+    here.lines = here.lines.filter(l => String(l.text || '').trim());
+    here.when = talkTitle(here.lines);
+  };
   const line = el('p', 'talk-line'), label = el('span'), toggle = el('button', 'act', 'Past talks');
   toggle.type = 'button'; line.append(label, toggle);
   const view = el('div', 'past'); view.hidden = true;
   talk.prepend(line); log.after(view);   // the log is Talk's first child: the line sits right above it
   let state = 'log', onKey = null;
-  const say = t => { label.textContent = 'This talk · ' + (t || here.when); };
+  /* The line names what is showing: this talk, or the open past talk by its own title and day. No `Past talks` while the list shows. */
+  const say = t => { toggle.hidden = state === 'list'; if (t) { label.textContent = `${t.title} · ${t.when}`; return; } read(); label.textContent = 'This talk · ' + here.when; };
   say();
 
   const marked = (text, q) => {
@@ -67,7 +82,7 @@ export function mountPastTalks({ doc = document, talk, log, form, box, current =
   }
 
   function open(t) {
-    state = 'open'; view.textContent = ''; form.hidden = true; say(t.title);
+    state = 'open'; view.textContent = ''; form.hidden = true; say(t);
     const lines = el('div', 'past-log');
     for (const l of t.lines) { const d = el('div', l.who === 'it' ? 'agent' : 'you'); if (l.who === 'it') d.append(el('div', 'md', l.text)); else d.textContent = l.text; lines.append(d); }
     const foot = el('p', 'note', 'Picking up a past talk comes with chat history.');
@@ -90,7 +105,7 @@ export function mountPastTalks({ doc = document, talk, log, form, box, current =
     doc.addEventListener('keydown', onKey);
   }
 
-  toggle.addEventListener('click', () => (state === 'list' ? back() : list()));
+  toggle.addEventListener('click', () => list());   // hidden while the list shows: `This talk` and Esc are the ways back
   form.addEventListener('submit', () => { if (state !== 'log') back(); });   // sending from the list: the answer shows in this talk
   return { list, open, back, state: () => state };
 }

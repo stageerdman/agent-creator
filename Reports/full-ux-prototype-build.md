@@ -40,7 +40,7 @@ Lines you moved by hand (`yours`) never get a mark.
 **2.1 · The face opens Identity**
 1. Click the big face above the name, or Tab to it and press Enter. Its label is "Change [Name]'s look".
 2. The panel opens under the header, and Profile, DNA and Talk step aside. It shows "Preview · not kept", with the current face first and selected.
-3. Esc, or `Done`, closes it. The views come back as they were and focus returns to the face.
+3. Esc, or `Close`, closes it. The views come back as they were and focus returns to the face.
 
 **2.2 · Draw again (P7)**
 1. `Draw three more`: three new drawings of the same files appear and land one after another. The original stays first.
@@ -87,16 +87,16 @@ Lines you moved by hand (`yours`) never get a mark.
 **4.1 · The way in, inside Talk**
 1. On a created agent, open the agent page. Above the talk log, one quiet line reads `This talk · [your first words, up to 5]` (or `Today` before you've said anything) and `Past talks`.
 2. Click `Past talks`. The list takes the log's place and the message box stays. "This talk" is first, then 10 sample talks, newest first, each with a topic title and a day ("Thu" … "Nov 3"). "Preview · sample talks" sits above the list.
-3. Click "This talk", or `Past talks` again, or press Esc. The real log is back, exactly as before.
+3. While the list shows, `Past talks` is hidden (you're already there). Click "This talk" or press Esc. The real log is back, exactly as before.
 If you send a message while the list is open, the page returns to this talk and the answer shows there.
 
 **4.2 · Search**
 1. In the list, type `walk away`. It's only inside the lines of "The job offer", not in its title. That talk stays, with the matching line shown and the words marked in lime.
-2. The list filters as you type, no Enter needed. "This talk" is searched too, over its real lines.
+2. The list filters as you type, no Enter needed. "This talk" is searched too, over its real lines, read from the log each time the list opens (so what you just said is found).
 3. Type `zebra` and you get "No talk mentions ‘zebra’."
 
 **4.3 · Open a past talk**
-1. Click "The job offer". Its lines show the same way as the real log, and the line above reads `This talk · The job offer`, with "Preview · sample talk".
+1. Click "The job offer". Its lines show the same way as the real log, and the line above reads `The job offer · Thu` (its own title and day), with "Preview · sample talk".
 2. There's no box. In its place: "Picking up a past talk comes with chat history." and `Back to this talk`.
 3. `Back to this talk` brings the real log back. Its last line glows once (not with Reduce Motion), and the box gets focus. No `/api/…/talk` request is sent.
 
@@ -106,7 +106,4 @@ If you send a message while the list is open, the page returns to this talk and 
 ---
 
 ## Known edges (left as they are, on purpose or for Eraser to judge)
-- Identity and Share can't both be open: each replaces the views, but opening one doesn't close the other. Close one first.
-- "This talk" is searched over the lines the page had when it loaded. Lines sent since then aren't searched until you reload.
-- If you type in the home search while Import is open, the list filters underneath. You see the filtered list after closing Import.
 - In `agent-home.html`, the Import line and its small CSS block are the only change. They need Columbo's OK.

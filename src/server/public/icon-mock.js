@@ -1,7 +1,7 @@
 /* icon-mock.js (P7, FULL-UX 2.2): new sittings of the same face. "Draw three more" gives three fresh
  * drawings from the agent's own files: each is a createDna seeded "Name#n" that starts empty and gets the
  * files through setFiles, so its dots land one by one, 120 ms apart left to right. Reduce Motion: lit at once.
- * Nothing is kept (no backend yet). Spec: Reports/full-ux-prototype-magic.md (P7). Tested in icon-mock.test.mjs. */
+ * Nothing is kept (no backend yet). Spec: Reports/full-ux-prototype-magic.md (P7). Tested in identity-view.test.mjs. */
 
 export const STAGGER = 120;
 

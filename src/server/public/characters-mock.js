@@ -2,7 +2,7 @@
  * and becomes a CSS filter and transform on the selected drawing and the big face, so it shows while the
  * hand moves and also in a still frame (Reduce Motion). Look only: the voice never changes.
  * Warmth: warmer colours. Edge: tighter spread, more contrast. Calm: dimmer, softer. Curiosity: wider, brighter.
- * Spec: Reports/full-ux-prototype-magic.md (P11). Tested in characters-mock.test.mjs. */
+ * Spec: Reports/full-ux-prototype-magic.md (P11). Tested in identity-view.test.mjs. */
 import { TRAITS } from './mock-data.js';
 
 export const neutralTraits = () => Object.fromEntries(TRAITS.map(t => [t.key, 0.5]));

@@ -35,6 +35,15 @@ test('3.4 the line opens the panel in the list’s place, with the mark and the 
   assert.equal(doc.activeElement, button);
 });
 
+test('typing in the home search closes Import and leaves focus in the search', () => {
+  const { doc, rows, button, imp } = setup();
+  const q = doc.createElement('input'); doc.body.append(q);
+  q.addEventListener('input', () => { if (imp.isOpen()) imp.close({ focus: false }); });   // as agent-home.html wires it
+  button.click(); q.focus(); q.value = 'a'; q.dispatch('input');
+  assert.equal(imp.isOpen(), false); assert.equal(rows.hidden, false); assert.equal(button.hidden, false);
+  assert.equal(doc.activeElement, q);
+});
+
 test('3.5 valid: face lands from its files, name, soul, Travels; Add to agents only says what would happen', () => {
   const { doc, button, made, frames, pick, btn } = setup();
   button.click(); pick('Wren Calloway.agent');
