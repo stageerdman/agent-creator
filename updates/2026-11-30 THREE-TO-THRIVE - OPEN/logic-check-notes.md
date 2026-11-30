@@ -45,6 +45,30 @@ I. Fix text: PATCH /knowledge/sources text → editCopy marks "ok" → fine for 
    for instructions/skills-only files PATCH 404s (requireSource needs rag). Only matters
    once those have UI.
 
+## TESTS WRITTEN + FIXES CHECKED (2026-12-01)
+src/creator/workflows/logic-check.test.mjs: tests A, B, C, D, F, all {todo}, all fail today
+for the stated reason; npm test green. Each fix below was patched in, its test PASSED, then
+reverted (fixes are Uncle Bob's):
+- A: agentStore gets `keepOriginal(id, rel, bytes)` (textFileOf + writeAtomic, returns abs
+  path). memory.putSource: outcome = outcomeOf(clean, bytes); text = keepOutcome(...);
+  if text in ["media","scanned-pdf","partly-scanned"] → source = keepOriginal(id,
+  `originals/${clean}`, bytes); markFiles(store,id, Map[[clean,{...freshMark(text),...kept}]]).
+  (also fixes B at the root for browser PDFs; deleteAgent removes the folder so no leak;
+  takeOut/remove should delete originals/ — mention.)
+- B: gate.problemOf: `fixes: fixesOf(reason).filter((fix) => fix !== "read-with-claude" || file.source)`.
+- C: run.mjs tracked(): `statuses.set(key, { ...now, state: "stopped", problems })`.
+- D: run.mjs status becomes async: if no entry or idle → load record, files =
+  workflowFiles; paused when files.length && (some needsReading(file,null) || !isClear ||
+  record.workflows[name] !== feedFingerprint(...)). Test passes, BUT callers break: route
+  (agents.mjs:204 workflowStatus → routes/workflows.mjs GET) must await it, requireWorkflow
+  must still throw sync (else bad name → 200 not 400), run.test.mjs lines 63/144/150 + 
+  server/workflows.test.mjs 77/87/189 need await. So D fix = bigger, list those touches.
+- F: knowledge/sources.mjs sourcesOf: `.filter((s) => byPath.get(s.path).decision?.fix !== "leave-out")`
+  (cheapest; alternative per spec = takeOut on leave-out for rag). Undo leave-out then needs
+  the Problems list, not the Knowledge list — mention.
+- personaBuilder reads only text==="ok" → left-out/doubtful skipped correctly (Instructions OK).
+  Skills builder = no-op `textReady` = per spec ("Skills stops at text ready").
+
 Still to read: personaBuilder.mjs (does it skip non-ok/left-out?), transcribe.mjs,
 pdfText.mjs, tests run.test.mjs / server/workflows.test.mjs (how to build fixtures).
 Then write src/creator/workflows/logic-check.test.mjs with {todo:true} failing cases for
