@@ -169,7 +169,7 @@ It keeps its `max-height: 40vh` scroll.
 |---|---|
 | At rest | The rendered markdown, cut into **parts** (one paragraph, list item or heading block each). Each part is focusable (`tabindex=0`) for 2.3. |
 | Editing | Double-click on any part, or Enter on a focused part, opens the raw markdown for the whole block, with the caret at that part. (A single click or hover is kept for 2.3's lighting.) |
-| Saved | ⌘Enter or clicking away saves. `Saved` shows under the block. It goes back to the rendered view. |
+| Saved | ⌘Enter or clicking away saves (Enter is a new line, never a save). `Saved · Undo` shows under the block until the next edit or until the page is left. It goes back to the rendered view. Undo = `PUT` the previous text. The instructions change how the agent behaves, so this is the one field whose save gets an Undo (Eraser C3). |
 | Failed | As in §1. |
 | Empty | `No instructions yet` is the field. Click to write. |
 
@@ -180,7 +180,7 @@ Route: `PUT /api/agents/:id/system-prompt {text}`.
 Each skill is one row: its name and `· n files`. Click → it opens below in place as a multi-line inline field
 with the skill's text (`GET /api/agents/:id/skills/:skillId`). It saves with `PUT /api/agents/:id/skills/:skillId`,
 following the §1 rules. Only one skill is open at a time. No add or delete here. That's the Sketcher's job
-(Edit → /new).
+(Sketcher, top right → /new).
 
 ### 2.3 Made from: links from each part to its files
 
@@ -217,6 +217,7 @@ The list is read from `GET /api/agents/:id/knowledge/sources` (it now has `state
 | Swapped, new file gave no text (W5) | Nothing lights up. The page swaps straight back, and the line reads `[new] gave no text, so [old] is still in use`. |
 | Swap failed | `Couldn't change it. Try again.` The old row stays as it was. |
 | Empty | `None in Knowledge` |
+| **Add…** (the last line of the list, quiet, always there) | It opens the system file picker (several files allowed) → `POST /api/agents/:id/sections/knowledge/files {files:[{path,size}]}` → the new rows appear at the end with `Learning…`, then `POST …/knowledge/build`. Each new name lights once when it's learned (the same moment as ★3b). Files that gave no text say so on their row: `gave no text`. 2 steps instead of 5 through /new (Eraser C6). |
 
 Routes (all exist; Uncle Bob only for the W5 check):
 - List: `GET /api/agents/:id/knowledge/sources`
@@ -253,6 +254,9 @@ No change. Quality goes stale after a Remove or Swap, and `quality-view.js` alre
 - [ ] Swap to a file with text: the same row shows the new name, and Undo swaps back. Swap to a scanned PDF: the old
       file stays in use, with the plain line.
 - [ ] Made from: Remove + Undo works the same way.
+- [ ] Instructions: `Saved · Undo` brings back the previous text.
+- [ ] RAG `Add…`: two picked files show up at the end, `Learning…`, then lit once. The next answer can use them.
+- [ ] Top right says `Sketcher` and opens `/new?agent=<id>`. No `Edit` is left on the agent page.
 - [ ] A file name in `Used · …` opens the DNA tab at that row with focus on its Remove.
 - [ ] Every control is reachable by keyboard and named for screen readers ("Remove tax-2023.pdf").
 - [ ] A failed call never leaves a row looking changed.
@@ -317,16 +321,28 @@ Nothing is left without a goal. The only control without a direct goal (`PATCH` 
 - Remove + Undo is enough for "off" (nobody needs a file parked off for weeks). *Check:* see whether anyone asks
   for a removed file back after the Undo line is gone.
 
-## 5. Open, for Eraser
+## 5. Eraser's round 1 (provisional cuts C1–C6), applied
 
-- **Edit (top right) → /new.** Now that name, description, instructions and skills can be edited in place, Edit is
-  only for adding files and changing the agent with the Sketcher. I kept the word, because it's still the only
-  way to add material. Eraser: cut it or rename it?
-- **2.5 (Used → DNA link).** It's new. It earns its place by closing the B3 loop, but it is one more link.
+- **C1 Remove + Undo is the on/off:** kept. One pushback: Eraser asked that the file not be really removed until
+  Undo expires. I said no, because "off" has to take effect at once, so the next answer can't use the file (W1).
+  Nothing is deleted from the Mac at any point. Remove only takes it out of the embeddings, and Undo puts it back
+  and learns it again. The Undo line stays until the page is left or another row is removed (well over 6 s).
+- **C2 No photo:** kept. The face redraws when the name saves (on Enter or clicking away).
+- **C3 Inline edits:** kept, as in §1. Added `Saved · Undo` to the instructions (2.1). Enter in the instructions
+  is a new line.
+- **C4 Skills:** kept. Skills are added only through the Sketcher (Sketcher → /new).
+- **C5 Used → DNA row:** kept (2.5). One click, no new button, no flash under Reduce Motion.
+- **C6 Edit:** **renamed `Sketcher`** (top right, hidden in demo, same `/new?agent=<id>` link). Talking to the
+  Sketcher is now its only job. Adding files moved onto the page as `Add…` at the end of RAG files (2.4).
+  The draft line (`agent-page.md`) changes to: `Not created yet. Open the Sketcher to finish, then talk to it
+  here.`
+
+**Step counts** (Eraser's targets): turn off a file 1 (+1 Undo) · rename 2 · edit the instructions 2
+(double-click, type; saves when you click away) · add a file 2 · from an answer to its file's row 1.
 
 ## 6. Words (add to §6 of `updates/2026-11-25 FULL-UX - OPEN/magic-merlin.md`)
 
-- New labels: **Swap…** · **Skills** (part title).
+- New labels: **Swap…** · **Add…** · **Skills** (part title) · **Sketcher** (replaces `Edit` on the agent page).
 - New microcopy: `Saved` · `Couldn't save. Try again.` · `Add a line about [Name]` · `Changes this page only, not
   what [Name] can do` · `From [files]` · `Written by you` · `Written in chat` · `No file known` · `[file] taken
   out of Knowledge · still on this Mac · Undo` · `[file] taken out of [Name] · still on this Mac · Undo` ·
