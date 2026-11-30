@@ -38,7 +38,7 @@ export function createKnowledgeBuilder({ store, memory, knowledge, forget, now =
       if (title === undefined && note === undefined && text === undefined) throw new BadInput("Give a `title`, `note` or `text` to change.");
       if (text !== undefined) requireCopyText(text); // before anything is saved
       let { files } = await changeFiles(id, (files) => ({ files: adjustSource(files, path, { title, note }) }));
-      if (text !== undefined) files = await memory.editCopy(id, path, text);
+      if (text !== undefined) ({ files } = await memory.editCopy(id, path, text));
       return { source: sourcesOf(files).find((source) => source.path === normalPath(path)) };
     },
 

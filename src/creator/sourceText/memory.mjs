@@ -128,12 +128,12 @@ export function createSourceMemory({ store, readOriginal = readFile }) {
       return { path: clean, text };
     },
 
-    // The user's own wording replaces the extracted copy. → the files.
+    // The user's own wording replaces the extracted copy. → { path, files }.
     async editCopy(id, path, text) {
       requireCopyText(text);
       const clean = await knownPath(id, path);
       await store.writeText(id, sourceCopyOf(clean), text);
-      return saveMarks(id, new Map([[clean, "ok"]]));
+      return { path: clean, files: await saveMarks(id, new Map([[clean, "ok"]])) };
     },
 
     // A workflow's own read of one file (workflows/run.mjs): `seen` is the

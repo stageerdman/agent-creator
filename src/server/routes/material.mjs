@@ -38,7 +38,14 @@ export function materialRoutes(agents) {
       sendJson(res, 200, { ...source, embeds: await embedEvents(agents, params.id, traceId) });
     },
 
-    "GET /api/agents/:id/sections/:section/files": async (_req, res, { params }) =>
+    // Fix text, for a file in any section: ?path=notes/a.pdf, { text } →
+    // { path, text: "ok" }. Knowledge rows may use knowledge/sources instead.
+    "PATCH /api/agents/:id/sources/text": async (req, res, { params, query }) => {
+      const { path } = await agents.editCopy(params.id, requireQuery(query, "path"), (await readJson(req)).text);
+      sendJson(res, 200, { path, text: "ok" });
+    },
+
+    "GET /api/agents/:id/sections/:section/files":async (_req, res, { params }) =>
       sendJson(res, 200, { files: await agents.sectionFiles(params.id, params.section) }),
 
     // Dropped onto a section: { files: [{ path, size }] } → { files, changed, dna, embeds },

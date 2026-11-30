@@ -80,6 +80,19 @@ test("sources: uploaded bytes become the file's .txt copy; unknown file 404, no 
   assert.equal((await put("", Buffer.from("x"))).status, 400);
 });
 
+// Bug I: Fix text on an Instructions or Skills gate row must not need Knowledge.
+test("sources text: the user's wording fixes any listed file's copy; empty 400, unknown 404", async () => {
+  const id = await newAgent();
+  await json("POST", `/api/agents/${id}/sections/system-prompt/files`, { files: [{ path: "rules.pdf", size: 4 }] });
+  const fix = (path, body) => json("PATCH", `/api/agents/${id}/sources/text?path=${encodeURIComponent(path)}`, body);
+  const fixed = await fix("rules.pdf", { text: "Always greet first." });
+  assert.deepEqual([fixed.status, fixed.body], [200, { path: "rules.pdf", text: "ok" }]);
+  const [file] = (await json("GET", `/api/agents/${id}/sections/system-prompt/files`)).body.files;
+  assert.equal(file.text, "ok", "the Instructions run now reads the user's text");
+  assert.equal((await fix("rules.pdf", { text: " " })).status, 400);
+  assert.equal((await fix("nope.md", { text: "x" })).status, 404);
+});
+
 test("system prompt reads and saves; knowledge reads", async () => {
   const id = await newAgent();
   assert.deepEqual((await json("GET", `/api/agents/${id}/system-prompt`)).body, { text: "", parts: [] });

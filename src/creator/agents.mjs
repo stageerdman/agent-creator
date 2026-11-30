@@ -207,6 +207,8 @@ export function createAgents({
     ...capability,
     ...createQualityBuilder({ store, engine, memory, now }),
     putSource: memory.putSource,
+    // Fix text for any listed file, whichever workflow it feeds (bug I).
+    editCopy: memory.editCopy,
     // The Settings page's Sketcher tab: its Instructions (the next turn uses
     // a saved version) and what it can do.
     getSketcherInstructions: sketcher.getInstructions,
