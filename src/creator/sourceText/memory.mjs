@@ -23,24 +23,35 @@ export function requireCopyText(text) {
 const isUsed = (file) => !file.removed && file.feeds.length > 0;
 const needsCopy = (file) => isUsed(file) && !file.text && file.source;
 
+// What reading a file gave: { text?, mark }. `mark` is "ok", a doubtful
+// reason (text kept) or a failed one (no text). Only CantExtract becomes a mark.
+export async function outcomeOf(name, bytes) {
+  try {
+    const { text, verdict } = await extractText(name, bytes);
+    return { text, mark: verdict };
+  } catch (error) {
+    if (!(error instanceof CantExtract)) throw error;
+    return { mark: error.reason };
+  }
+}
+
+// A new copy makes the old embedding stale and the old gate decision moot
+// (workflows/gate.mjs), so `embed`, `decision` and `kept` go with it.
+const freshMark = (text, seen) => ({ text, embed: undefined, decision: undefined, kept: undefined, ...(seen ? { seen } : {}) });
+
 // `readOriginal(absolutePath)` → bytes; passed in so tests need no real files.
 export function createSourceMemory({ store, readOriginal = readFile }) {
-  // Writes the copy, → the `text` mark: "ok", a doubtful reason (copy kept)
-  // or a failed one (no copy). Only CantExtract becomes a mark.
-  async function keepText(id, path, bytes) {
-    try {
-      const { text, verdict } = await extractText(path, bytes);
-      await store.writeText(id, sourceCopyOf(path), text);
-      return verdict;
-    } catch (error) {
-      if (!(error instanceof CantExtract)) throw error;
-      return error.reason;
-    }
+  // Writes the copy (or drops a stale one when there is none). → the mark.
+  async function keepOutcome(id, path, { text, mark }) {
+    if (text === undefined) await store.deleteText(id, sourceCopyOf(path));
+    else await store.writeText(id, sourceCopyOf(path), text);
+    return mark;
   }
 
-  // A new copy makes the old embedding stale, so its `embed` mark goes too.
+  const keepText = async (id, path, bytes) => keepOutcome(id, path, await outcomeOf(path, bytes));
+
   const saveMarks = (id, marks) =>
-    markFiles(store, id, new Map([...marks].map(([path, text]) => [path, { text, embed: undefined }])));
+    markFiles(store, id, new Map([...marks].map(([path, text]) => [path, freshMark(text)])));
 
   async function knownPath(id, path) {
     const clean = normalPath(path);
@@ -88,6 +99,21 @@ export function createSourceMemory({ store, readOriginal = readFile }) {
       const clean = await knownPath(id, path);
       await store.writeText(id, sourceCopyOf(clean), text);
       return saveMarks(id, new Map([[clean, "ok"]]));
+    },
+
+    // A workflow's own read of one file (workflows/run.mjs): `seen` is the
+    // original's size:mtime, so a later change is noticed. → the mark, or
+    // null when the original can't be read now.
+    async copyOriginal(id, file, { seen, traceId } = {}) {
+      const mark = await copyOne(id, file, traceId);
+      if (mark) await markFiles(store, id, new Map([[file.path, freshMark(mark, seen)]]));
+      return mark;
+    },
+
+    // A transform made elsewhere (the transcriber): { text?, mark, seen? }. → files.
+    async saveOutcome(id, path, { text, mark, seen }) {
+      await keepOutcome(id, path, { text, mark });
+      return markFiles(store, id, new Map([[path, freshMark(mark, seen)]]));
     },
 
     readCopy: (id, path) => store.readText(id, sourceCopyOf(path)),
