@@ -73,15 +73,20 @@ roadmap. When both are in, I check them and sign `Reports/three-to-thrive-ux-sig
 30 Nov: Jony accepted E1–E7 as written (his task c4210cc2, queued). He adds one detail to E5: the feed's target
 (which workflow, which agent) counts as a "decision", so dropping the same files on another agent still builds.
 That's right, and it costs no step. Columbo accepted R1–R5 (in task b96de32c) and commits after Jony, so the § numbers match.
-Neither is committed yet. The ticks below wait for their hashes.
+Integration (Columbo, captain, commit `39328cb`): Jony's queued task hadn't landed, so all the cuts were
+applied as written during integration. Eraser's final read of the files is the last tick.
 
 | ID | In the design? | Where |
 |---|---|---|
-| E1 | accepted, not committed | |
-| E2 | accepted, not committed | |
-| E3 | accepted, not committed | |
-| E4 | accepted, not committed | |
-| E5 | accepted (+ target counts as a decision), not committed | |
-| E6 | accepted, not committed | |
-| E7 | accepted, not committed | |
-| R1–R5 | accepted by Columbo, not committed | |
+| E1 | in | design §4.1 (Remove hidden on problem rows), §4.2 Leave out → `taken out of [where]`, §3.1, §4.4, §7 |
+| E2 | in | design §4.3, §7 (no `earlier` strings), §8.1, §10 |
+| E3 | in | design §3.1 note, §3.4 table, §4.1 grouped row, §8.8; roadmap The gate |
+| E4 | in | design §4.2 Read with Claude: no light |
+| E5 | in (+ target counts) | design §1, §6, §8.7; roadmap Running a workflow, Phase 4 tests |
+| E6 | in | design §2.2 two guards, §10 |
+| E7 | in | design §3.1 Paused row; roadmap Running a workflow |
+| R1 | in | roadmap Phase 8 tests: "no Use it" |
+| R2 | in | roadmap The gate: per agent, `undo` fix |
+| R3 | in | roadmap stream enum + Phase 4 contract |
+| R4 | in | roadmap Open questions: five marked answered |
+| R5 | in | roadmap Running a workflow (big media by path) + Phase 4 test; design §8.9 |

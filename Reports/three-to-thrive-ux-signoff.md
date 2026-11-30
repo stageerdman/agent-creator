@@ -1,6 +1,6 @@
 # Three to Thrive: UX sign-off (Eraser)
 
-**Status: RETURNED, waiting for commits. Not signed yet.**
+**Status: all cuts landed (commit `39328cb`, applied by the captain during integration). Waiting for Eraser's final read to say APPROVED.**
 30 Nov 2026. The cuts are in `updates/2026-11-30 THREE-TO-THRIVE - OPEN/cuts-eraser.md`.
 
 ## Goal
@@ -21,14 +21,14 @@ The plan line and the wait take no action.
 
 | ID | Cut | Owner | State |
 |---|---|---|---|
-| E1 | One word for one state: `Leave out` → the existing `taken out … · Undo` line. Remove is hidden on problem rows. | Jony | accepted, not committed |
-| E2 | No `used earlier` / `left out earlier` strings | Jony | accepted, not committed |
-| E3 | `no-transcriber` becomes one grouped row with one `Leave out` (12 clicks → 1) | Jony | accepted, not committed |
-| E4 | No light at the gate for Read with Claude | Jony | accepted, not committed |
-| E5 | Skip the builder when nothing in the feed changed (the target counts as a decision) | Jony | accepted, not committed |
-| E6 | The `/new` run card is the only place run states show. Card rows have no Remove. | Jony | accepted, not committed |
-| E7 | `Paused · [message]` is a plain line, never exception text | Jony | accepted, not committed |
-| R1–R5 | Roadmap lines match the design (Use it, per agent, enum additions, open questions answered, file path for big media) | Columbo | accepted, not committed |
+| E1 | One word for one state: `Leave out` → the existing `taken out … · Undo` line. Remove is hidden on problem rows. | Jony | in, 39328cb |
+| E2 | No `used earlier` / `left out earlier` strings | Jony | in, 39328cb |
+| E3 | `no-transcriber` becomes one grouped row with one `Leave out` (12 clicks → 1) | Jony | in, 39328cb |
+| E4 | No light at the gate for Read with Claude | Jony | in, 39328cb |
+| E5 | Skip the builder when nothing in the feed changed (the target counts as a decision) | Jony | in, 39328cb |
+| E6 | The `/new` run card is the only place run states show. Card rows have no Remove. | Jony | in, 39328cb |
+| E7 | `Paused · [message]` is a plain line, never exception text | Jony | in, 39328cb |
+| R1–R5 | Roadmap lines match the design (Use it, per agent, enum additions, open questions answered, file path for big media) | Columbo | in, 39328cb |
 
 When both commits land, I check each line in the files, tick this table, and change the status to **APPROVED**.
 
