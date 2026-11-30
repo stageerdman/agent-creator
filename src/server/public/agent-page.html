@@ -153,6 +153,8 @@
   .act:hover { color: var(--text); } .act.main { color: var(--fly); }
   /* Identity 2.1-2.3: the face opens its own look. */
   #logo.can-open { cursor: pointer; border-radius: 50%; }
+  #logo, .look canvas { transition: filter 200ms ease-out, transform 200ms ease-out, opacity 100ms ease-out; }
+  @media (prefers-reduced-motion: reduce) { #logo, .look canvas { transition: none; } }
   .looks { display: flex; gap: 12px; flex-wrap: wrap; }
   .look { width: 64px; height: 64px; padding: 0; border: 1px solid var(--line); border-radius: 12px; background: none; cursor: pointer; }
   .look[aria-pressed="true"] { border-color: var(--fly); }
@@ -206,19 +208,25 @@ import { nameOf, isDraft, designHref } from '/agent-list.js';
 import { createDna } from '/fireflies-dna.js';
 import { faceFiles } from '/left-side.js';
 import { mountAgentPage } from '/agent-page.js';
+import { mountIdentity } from '/identity-view.js';
 const mq = matchMedia('(prefers-reduced-motion: reduce)');
 let reduced = mq.matches, busy = true;
 mq.addEventListener('change', e => { reduced = e.matches; busy = true; });
 // The agent's face: the same Fireflies DNA cluster as its row on the home, just bigger.
 // A rename draws it again, at rest (all lit, no gathering): one loop, the newest face.
-let logo = null;
+let logo = null, cur = null;
 function face(a, again = false) {
-  const cv = document.getElementById('logo'); cv.hidden = false;
+  const cv = document.getElementById('logo'); cv.hidden = false; cur = a;
   logo = createDna(cv, { name: nameOf(a), files: faceFiles(a, demo != null) });   // M3: the same face as on /new (learned files only)
   window.dnaLogos = [{ id: a.id, name: nameOf(a), logo }];   // read-only, for checks
   busy = true;
   if (again) return;
   cv.addEventListener('pointerenter', () => { logo.notice(reduced); busy = true; });
+  // FULL-UX 2.1-2.4: the face opens its own look (Identity). A pick redraws it with that seed, lit at rest.
+  mountIdentity({ face: cv, header: cv.parentNode, views: document.getElementById('views'), reduced,
+    name: () => nameOf(cur), files: faceFiles(a, demo != null), createDna,
+    onPick: seed => { logo = createDna(cv, { name: seed, files: faceFiles(cur, demo != null) }); window.dnaLogos[0].logo = logo; busy = true; },
+    onChanged: () => { logo.notice(reduced); busy = true; } });
   let last = performance.now();
   const frame = t => { const dt = Math.min(.05, (t - last) / 1000); last = t; if (!reduced || busy) busy = logo.draw(t, dt, reduced); requestAnimationFrame(frame); };
   requestAnimationFrame(t => { last = t; frame(t); });
