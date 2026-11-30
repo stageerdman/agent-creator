@@ -56,6 +56,14 @@ test("build streams delta*, then done with the draft and context; GET context re
   assert.match(done.data.context, /Born 1815\./);
 });
 
+test("the instructions a build wrote come back as parts with the files it read (DNA tab 2.3)", async () => {
+  reply = ANSWER;
+  const id = await agentWithPersona("letters.md", "Dear Charles, the engine…");
+  await build(id);
+  assert.deepEqual((await json("GET", `/api/agents/${id}/system-prompt`)).parts,
+    [{ text: "Explain engines.", files: ["letters.md"], by: "sketcher" }]);
+});
+
 test("no persona source, or a reply without a block, ends in an error event with its kind", async () => {
   const empty = (await json("POST", "/api/agents")).id;
   assert.deepEqual((await build(empty)).map((e) => [e.event, e.data.kind]), [["error", "bad-input"]]);

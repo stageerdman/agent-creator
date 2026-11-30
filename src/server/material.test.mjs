@@ -82,9 +82,11 @@ test("sources: uploaded bytes become the file's .txt copy; unknown file 404, no 
 
 test("system prompt reads and saves; knowledge reads", async () => {
   const id = await newAgent();
-  assert.deepEqual((await json("GET", `/api/agents/${id}/system-prompt`)).body, { text: "" });
+  assert.deepEqual((await json("GET", `/api/agents/${id}/system-prompt`)).body, { text: "", parts: [] });
   assert.deepEqual((await json("PUT", `/api/agents/${id}/system-prompt`, { text: "You are Ada." })).body, { text: "You are Ada." });
-  assert.deepEqual((await json("GET", `/api/agents/${id}/system-prompt`)).body, { text: "You are Ada." });
+  // A line typed into the system prompt is the user's own part (DNA tab: "Written by you").
+  assert.deepEqual((await json("GET", `/api/agents/${id}/system-prompt`)).body,
+    { text: "You are Ada.", parts: [{ text: "You are Ada.", files: [], by: "hand" }] });
   assert.equal((await call("PUT", `/api/agents/${id}/system-prompt`, {})).status, 400);
   assert.deepEqual((await json("GET", `/api/agents/${id}/knowledge`)).body, { text: "" });
   assert.equal((await call("GET", "/api/agents/0123456789ab/knowledge")).status, 404);

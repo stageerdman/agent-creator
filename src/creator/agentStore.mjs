@@ -75,8 +75,9 @@ export function createAgentStore({ home = defaultHome(), now = () => new Date() 
     // The autosave. `draft.status` is whatever the caller computed:
     // applyPatch already turns a changed kept agent back into a draft.
     // Fields left out stay as they are.
-    saveDraft: (id, { draft, sessionId, promptId, handEdited, handLines, files, skills, chat, talk }) =>
-      update(id, definedOnly({ draft, sessionId, promptId, handEdited, handLines, files, skills, chat, talk })),
+    // `instructionsFrom`: { files, lines } the persona build wrote the instructions from.
+    saveDraft: (id, { draft, sessionId, promptId, handEdited, handLines, files, skills, chat, talk, instructionsFrom }) =>
+      update(id, definedOnly({ draft, sessionId, promptId, handEdited, handLines, files, skills, chat, talk, instructionsFrom })),
 
     // A text the agent keeps next to its record; "" when never written.
     async readText(id, rel) {
