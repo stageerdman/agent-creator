@@ -1,4 +1,5 @@
-// The tools that answer inside the turn ("read", "list"): when the first
+// The tools that answer inside the turn ("read", "list", a refused
+// "askFolder"): when the first
 // reply's block asks for any, the app runs them and one more step of the
 // same session gets the results and answers. Its words follow the first
 // ones; its block's keys win over the first block's. A tool the app turns
@@ -11,13 +12,16 @@ import { createLogger } from "../../log/logger.mjs";
 const log = createLogger("toolStep");
 
 // The keys this step carries out; they never reach the draft.
-export const STEP_KEYS = Object.freeze(["read", "list"]);
+export const STEP_KEYS = Object.freeze(["read", "list", "askFolder"]);
 
-// `ask(input)` is one engine step; `refusals` are lines other tools left
-// for the Sketcher this turn. → the reply, with the second step merged in.
-export async function toolStep(reply, { files, readCopy, ask, onSay, refusals = [], traceId }) {
+// `ask(input)` is one engine step. `askFolder(request)` opens the folder
+// card and resolves to null, or to a refusal line; only a refusal needs a
+// second step (an open card waits for the user, not the Sketcher).
+// → the reply, with the second step merged in.
+export async function toolStep(reply, { files, readCopy, ask, onSay, askFolder = async () => null, traceId }) {
   const parts = await toolParts(reply.patch ?? {}, { files, readCopy, traceId });
-  parts.push(...refusals.map((line) => `<refused>${line}</refused>`));
+  const refused = reply.patch?.askFolder === undefined ? null : await askFolder(reply.patch.askFolder);
+  if (refused) parts.push(`<refused>${refused}</refused>`);
   if (!parts.length) return { ...reply, patch: withoutStepKeys(reply.patch) };
   if (reply.say) onSay("\n\n");
   const next = await ask({ message: toolMessage(parts), resumeSessionId: reply.sessionId });

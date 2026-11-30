@@ -147,7 +147,7 @@ test("agents: a chat turn applies the patch, autosaves it and keeps the session"
   assert.deepEqual(turn.changed, ["name", "persona"]);
   assert.equal(turn.say, "Sketched.");
   const chat = [{ who: "you", text: "a loud coach" }, { who: "sketcher", text: "Sketched." }];
-  assert.deepEqual(await agents.get(id), { id, isDraft: true, draft: turn.draft, sessionId: "sess-1", files: [], chat, talk: [], look: null, description: "You are loud.", descriptionAuto: "You are loud.", dna: [] });
+  assert.deepEqual(await agents.get(id), { id, isDraft: true, draft: turn.draft, sessionId: "sess-1", files: [], chat, talk: [], look: null, description: "You are loud.", descriptionAuto: "You are loud.", dna: [], folderCard: null, grants: [] });
 });
 
 test("agents: the next chat turn resumes the saved Sketcher session", async () => {
@@ -285,10 +285,8 @@ test("agents: the old \"paths\" key reads nothing in; rules still sort the files
   const agents = createAgents({ store: await freshStore(), engine, random: () => 0 });
   const { id } = await agents.create();
   await agents.addFiles(id, [{ path: "a.md", size: 1 }, { path: "b.mp4", size: 1 }]);
-  const batches = [];
-  const turn = await agents.chat(id, "sort them", { onFiles: (files) => batches.push(files) });
+  const turn = await agents.chat(id, "sort them");
 
-  assert.deepEqual(batches, []);
   assert.deepEqual(turn.intake.rules, [{ to: "rag", picked: 1, only: true }]);
   assert.deepEqual((await agents.get(id)).files.map((f) => f.path), ["a.md", "b.mp4"]);
 });

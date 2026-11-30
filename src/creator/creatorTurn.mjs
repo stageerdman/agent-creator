@@ -18,10 +18,10 @@ const log = createLogger("creatorTurn");
 // there is none, or the CLI fails it before saying a word (a session it no
 // longer has), a fresh session gets the saved `chat` replayed in full.
 export async function creatorTurn(
-  { message, draft, handEdited, handLines, files, capabilities, sessionId, chat = [], systemPrompt = buildCreatorPrompt() },
-  { engine, onSay = () => {}, signal, traceId, readCopy, agentId },
+  { message, draft, handEdited, handLines, files, capabilities, notes, sessionId, chat = [], systemPrompt = buildCreatorPrompt() },
+  { engine, onSay = () => {}, signal, traceId, readCopy, askFolder, agentId },
 ) {
-  const turn = { message, draft, handEdited, handLines, files, capabilities };
+  const turn = { message, draft, handEdited, handLines, files, capabilities, notes };
   let said = false;
   const ask = (input) =>
     askWithBlock(engine, { ...input, systemPrompt }, "draft", {
@@ -36,7 +36,7 @@ export async function creatorTurn(
       return replay();
     })
     : await replay();
-  const answer = await toolStep({ ...reply, patch: knownKeys(reply.patch, traceId) }, { files, readCopy, ask, onSay, traceId });
+  const answer = await toolStep({ ...reply, patch: knownKeys(reply.patch, traceId) }, { files, readCopy, ask, onSay, askFolder, traceId });
   const patch = knownKeys(answer.patch, traceId);
   return { ...answer, patch, ready: saysReady(patch) };
 }

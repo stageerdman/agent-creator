@@ -53,9 +53,10 @@ export const USER_SAYS = "The user says:\n";
 // `capabilities`: { map | null, stale } (capability/capabilityBuilder.mjs).
 // `earlier`: the saved chat [{ who, text }], given only when the CLI session
 // can't be resumed, so a fresh session still picks up the same conversation.
-export function buildTurnMessage({ message, draft, handEdited = [], handLines = {}, files = [], capabilities, earlier = [] }) {
+export function buildTurnMessage({ message, draft, handEdited = [], handLines = {}, files = [], capabilities, notes = [], earlier = [] }) {
   const context = [
     earlierChat(earlier),
+    appNotes(notes),
     keepPointerRule(draft.status),
     currentDraft(draft, handEdited),
     userLines(handLines),
@@ -64,6 +65,9 @@ export function buildTurnMessage({ message, draft, handEdited = [], handLines = 
   ].filter(Boolean).join("\n\n");
   return `<turn_context>\n${context}\n</turn_context>\n\n${USER_SAYS}${message}`;
 }
+
+// What happened since the last turn outside the chat (a folder card answered).
+const appNotes = (notes) => (notes.length ? `What the app did since your last reply, not said by the user:\n<app_notes>\n${notes.join("\n")}\n</app_notes>` : "");
 
 function earlierChat(chat) {
   if (!chat.length) return "";

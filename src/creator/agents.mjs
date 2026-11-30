@@ -22,6 +22,7 @@ import { createQualityBuilder } from "./quality/qualityBuilder.mjs";
 import { defaultHome } from "./agentStore.mjs";
 import { createSketcherSettings, DEFAULT_PROMPT_ID } from "./sketcher/sketcherSettings.mjs";
 import { SKETCHER_TOOLS } from "./sketcher/sketcherTools.mjs";
+import { createFolderAccess } from "./folderAccess/folderAccess.mjs";
 import { join } from "node:path";
 import { homedir } from "node:os";
 
@@ -87,21 +88,32 @@ export function createAgents({
   const lanes = createTurnLanes();
   const book = createTalkBook({ store, now });
 
+  const access = createFolderAccess({ store, material, forget, home, now });
+
   // The turn itself. The patch is applied to the draft as it is *after* the
   // reply, so nothing saved meanwhile is lost. Autosaved before resolving;
-  // a stopped turn saves nothing. The creator sees file paths only: it may
-  // have paths read in (patch.paths, `onFiles` gets each batch found), then
-  // route files by path (patch.files) and by plain-word rules (patch.rules).
-  // `intake` reports that ({ added, skipped, rules }), null when not asked.
-  const chatTurn = async (id, message, { onSay, onFiles, signal, traceId }) => {
+  // a stopped turn saves nothing. The creator sees file paths only, and only
+  // of files still in reach (not in a folder taken back). It routes files
+  // by path (patch.files) and by plain-word rules (patch.rules); `intake`
+  // reports the rules, null when none. A typed folder path or the
+  // Sketcher's askFolder opens a folder card: `card`, else null.
+  const chatTurn = async (id, message, { onSay, signal, traceId }) => {
     const before = await store.loadAgent(id);
     const capabilities = await capability.getCapabilities(id);
     const prompt = await sketcher.systemPrompt();
+    const opened = await access.beforeTurn(id, message, { traceId });
+    let card = opened.card;
+    const askFolder = async (request) => {
+      const asked = await access.askFromSketcher(id, request, { typed: Boolean(opened.card), traceId });
+      card = asked.card ?? card;
+      return asked.refused ?? null;
+    };
+    const inReach = await access.visibleFiles(id, before.files);
     // A session begun under other Instructions would keep them: start fresh, the chat replayed.
     const sessionId = (before.promptId ?? DEFAULT_PROMPT_ID) === prompt.id ? before.sessionId : null;
     const turn = await creatorTurn(
-      { message, draft: before.draft, handEdited: before.handEdited, handLines: before.handLines, files: before.files, capabilities, sessionId, chat: before.chat, systemPrompt: prompt.text },
-      { engine, onSay, signal, traceId, readCopy: (path) => memory.readCopy(id, path), agentId: id },
+      { message, draft: before.draft, handEdited: before.handEdited, handLines: before.handLines, files: inReach, capabilities, notes: opened.notes, sessionId, chat: before.chat, systemPrompt: prompt.text },
+      { engine, onSay, signal, traceId, readCopy: (path) => memory.readCopy(id, path), askFolder, agentId: id },
     );
     signal.throwIfAborted();
     const latest = await store.loadAgent(id);
@@ -115,7 +127,7 @@ export function createAgents({
     // A kept agent is never "ready to create" again, nor is an empty draft.
     const ready = turn.ready === true && draft.status !== "saved" && !isEmpty(draft);
     const intake = sorted.rules.length ? { added: 0, skipped: [], rules: sorted.rules } : null;
-    return { say: turn.say, draft, changed, files, filesChanged: sorted.changed, intake, sessionId: turn.sessionId, ready };
+    return { say: turn.say, draft, changed, files, filesChanged: sorted.changed, intake, card, sessionId: turn.sessionId, ready };
   };
 
   // A hand edit: autosaved, and its fields are "yours" until the creator changes them.
@@ -165,10 +177,19 @@ export function createAgents({
     // started (words, dropped files or just a chat) is in it, never out of reach.
     list: async () => (await store.listAgents()).filter((r) => !isUnused(r)).map(summary),
 
+    // `folderCard` is the open or last folder card; `grants` the Folders rows.
     get: async (id) => {
       const talk = await book.openLines(id);
-      return view({ ...(await store.loadAgent(id)), talk });
+      const record = await store.loadAgent(id);
+      const { card, grants } = await access.view(id, record.files);
+      return { ...view({ ...record, talk }), folderCard: card, grants };
     },
+
+    // T2 Browse Folder (folderAccess/folderAccess.mjs): the card's answer,
+    // Folders → Take back, and its Undo.
+    answerFolderCard: access.answer,
+    takeBackFolder: access.takeBack,
+    regrantFolder: access.regrant,
 
     // One chat turn, in line behind any turn still thinking (`onQueued()`
     // fires when it has to wait; turnLanes.mjs). `stop(id)` ends it as Stopped.
