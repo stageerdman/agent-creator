@@ -8,6 +8,10 @@ import { lightOnce } from './new-agent.js';
 import { mountQuality } from './quality-view.js';
 import { mountCapabilities } from './capability-view.js';
 import { mountDna } from './dna-view.js';
+import { knowHost } from './know-view.js';
+import { demoFetch, previewMark } from './mock-data.js';
+import { mountShare } from './share-view.js';
+import { mountPastTalks } from './chat-history-mock.js';
 
 const uniq = list => [...new Set(list.filter(Boolean))];
 const live = files => (files || []).filter(f => f && f.state !== 'removed');
@@ -100,10 +104,17 @@ export async function mountAgentPage({ doc = document, fetch = window.fetch.bind
       onSaved: n => { a.draft = { ...a.draft, name: n }; doc.title = n + ' · Agent Creator'; desc.set({ empty: invite(n) }); onRename(a); } });
   }
   const edit = $('#edit'); edit.href = editHref(id); edit.hidden = demo;
+  // Share (FULL-UX 3.1-3.3, P6 export): only a created agent, in demo too. A mock: no file, no request.
+  if (canTalk(a) && $('#share')) mountShare({ doc, link: $('#share'), header: $('header'), views: $('#views'), a, name: () => nameOf(a), reduced });
 
   // Profile: the three words, from the real capability map (P12). Not awaited: a build can take a while.
   // 1.5: each line moves between rows, kept on this Mac (localStorage 'levels.<id>'); in demo nothing is kept.
-  mountCapabilities({ doc, host: $('#profile'), fetch, base, name: nameOf(a), demo,
+  // Know (FULL-UX 1.1): lines that changed row since the last visit say so and blink once.
+  // Demo (1.2): a sample map from mock-data.js, marked as a preview; nothing kept, nothing marked.
+  if (demo) fetch = demoFetch(a);
+  const profile = knowHost({ doc, host: $('#profile'), store: demo ? {} : store, key: 'know.' + id, reduced,
+    lead: demo ? previewMark(doc, 'sample map') : null });
+  mountCapabilities({ doc, host: profile, fetch, base, name: nameOf(a), demo,
     levels: { store: demo ? {} : store, key: 'levels.' + id, name: () => nameOf(a), reduced } });
 
   // DNA: instructions → (skills) → made from → RAG files → quality. An empty part says so in plain words.
@@ -152,6 +163,7 @@ export async function mountAgentPage({ doc = document, fetch = window.fetch.bind
   const talk = $('#talk'), log = $('#talk-log'), form = $('#talk-form'), box = $('#talk-box');
   if (!canTalk(a) || demo) { talk.hidden = true; $('#not-yet').hidden = demo || canTalk(a); return; }
   talk.hidden = false; $('#not-yet').hidden = true;
+  mountPastTalks({ doc, talk, log, form, box, current: a.talk, reduced });   // P9 (mock), FULL-UX 4.1-4.3
   let answered = hasAnswered(a.talk);
   const first = firstWordsState(store, id, a.talk);
   let firstDue = first.mode === 'due';
