@@ -71,7 +71,7 @@ export function problemsOf(files, starts = new Map()) {
 export const isClear = (files) => problemsOf(files).length === 0;
 
 const FIXES = ["keep", "leave-out", "undo"];
-const AI_FIXES = ["keep", "leave-out"];
+export const AI_FIXES = ["keep", "leave-out"];
 
 function decided(file, fix, by) {
   const level = levelOf(file.text);

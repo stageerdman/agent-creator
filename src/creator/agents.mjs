@@ -19,6 +19,10 @@ import { createKnowledgeBuilder } from "./knowledge/knowledgeBuilder.mjs";
 import { createPersonaBuilder } from "./persona/personaBuilder.mjs";
 import { createCapabilityBuilder } from "./capability/capabilityBuilder.mjs";
 import { createQualityBuilder } from "./quality/qualityBuilder.mjs";
+import { createTranscriber } from "./sourceText/transcribe.mjs";
+import { createWorkflowRunner } from "./workflows/run.mjs";
+import { AI_FIXES, decide } from "./workflows/gate.mjs";
+import { BadInput } from "./errors.mjs";
 import { defaultHome } from "./agentStore.mjs";
 import { createSketcherSettings, DEFAULT_PROMPT_ID } from "./sketcher/sketcherSettings.mjs";
 import { SKETCHER_TOOLS } from "./sketcher/sketcherTools.mjs";
@@ -74,7 +78,7 @@ const defaultEmbedder = () => createEmbedder({ cacheDir: join(defaultHome(), "mo
 // `sketcher` holds the Sketcher's Instructions, next to the store's agents.
 export function createAgents({
   store, engine, now = () => new Date(), readOriginal, embedder = defaultEmbedder(), random = Math.random, home = homedir(),
-  sketcher = createSketcherSettings({ home: store.home }),
+  sketcher = createSketcherSettings({ home: store.home }), transcriber = createTranscriber(),
 }) {
   const memory = createSourceMemory({ store, readOriginal });
   const knowledge = createKnowledgeBase({ store, memory, embedder });
@@ -87,6 +91,34 @@ export function createAgents({
   const capability = createCapabilityBuilder({ store, engine, memory, now });
   const lanes = createTurnLanes();
   const book = createTalkBook({ store, now });
+  const knowledgeBuilder = createKnowledgeBuilder({ store, memory, knowledge, forget, now });
+  const personaBuilder = createPersonaBuilder({ store, engine, memory, forget });
+  // Skills read their copies when the skill is written; the workflow only makes them text.
+  const workflows = createWorkflowRunner({
+    store, memory, transcriber,
+    builders: {
+      knowledge: (id, options) => knowledgeBuilder.build(id, options),
+      instructions: (id, options) => personaBuilder.buildPersona(id, options),
+      skills: async () => ({ textReady: true }),
+    },
+  });
+
+  // Keep / leave out / undo on Problems files. `by` "ai" skips what doesn't
+  // fit and never overrides the user (gate.mjs decide). → { changed }.
+  const decideSources = async (id, { path, paths, fix } = {}, by = "user") => {
+    const asked = paths ?? (path ? [path] : []);
+    if (!Array.isArray(asked) || !asked.length || !asked.every((one) => typeof one === "string")) throw new BadInput("`path` or `paths` must name the files to decide.");
+    const record = await store.loadAgent(id);
+    const { files, changed } = decide(record.files ?? [], asked, fix, by);
+    if (changed.length) await store.saveDraft(id, { files });
+    return { changed };
+  };
+  // The creator's `decide` patch: { "<path>": "keep" | "leave-out" }; any
+  // other value is ignored, so a muddled patch never breaks the turn.
+  const decideByCreator = async (id, decisions) => {
+    const asked = Object.entries(decisions && typeof decisions === "object" ? decisions : {});
+    for (const [path, fix] of asked.filter(([, fix]) => AI_FIXES.includes(fix))) await decideSources(id, { path, fix }, "ai");
+  };
 
   const access = createFolderAccess({ store, material, forget, home, now });
 
@@ -123,6 +155,7 @@ export function createAgents({
     const handLines = trackHandLines(latest.handLines, latest.draft, draft, "creator");
     const chat = withTurn(latest.chat, message, turn.say);
     await store.saveDraft(id, { draft, handEdited, handLines, files: sorted.files, sessionId: turn.sessionId, promptId: prompt.id, chat });
+    await decideByCreator(id, turn.patch?.decide);
     const files = sorted.changed.length ? await memory.copySources(id, { traceId }) : sorted.files;
     // A kept agent is never "ready to create" again, nor is an empty draft.
     const ready = turn.ready === true && draft.status !== "saved" && !isEmpty(draft);
@@ -152,8 +185,12 @@ export function createAgents({
     startTalk: book.start,
     renameTalk: book.rename,
     removeTalk: book.remove,
-    ...createKnowledgeBuilder({ store, memory, knowledge, forget, now }),
-    ...createPersonaBuilder({ store, engine, memory, forget }),
+    ...knowledgeBuilder,
+    ...personaBuilder,
+    // The three workflows (THREE-TO-THRIVE phase 4): run one, rejoin it, settle its Problems.
+    runWorkflow: workflows.run,
+    workflowStatus: workflows.status,
+    decideSources,
     ...capability,
     ...createQualityBuilder({ store, engine, memory, now }),
     putSource: memory.putSource,

@@ -18,6 +18,7 @@ import { sketcherRoutes } from "./routes/sketcher.mjs";
 import { pickFolderRoute } from "./routes/pickFolder.mjs";
 import { talkRoutes } from "./routes/talks.mjs";
 import { usageRoutes } from "./routes/usage.mjs";
+import { workflowRoutes } from "./routes/workflows.mjs";
 import { createUsageBook, meterEngine } from "../usage/index.mjs";
 import { createAgents, createAgentStore } from "../creator/index.mjs";
 import { summary } from "../creator/agents.mjs";
@@ -36,13 +37,13 @@ function staticFile(name, contentType) {
   };
 }
 
-// `embedder` defaults to the local model (agents.mjs); tests pass a fake.
+// `embedder` and `transcriber` default to the local models (agents.mjs); tests pass fakes.
 // `picker` swaps the Finder dialog's runner in tests (pickFolder.mjs).
 // Every AI call goes through the metered engine, so each one lands in the usage book.
-export function createApp(engine, { store = createAgentStore(), embedder, picker } = {}) {
+export function createApp(engine, { store = createAgentStore(), embedder, transcriber, picker } = {}) {
   const book = createUsageBook({ home: store.home });
   const metered = meterEngine(engine, book);
-  const agents = createAgents({ store, engine: metered, embedder });
+  const agents = createAgents({ store, engine: metered, embedder, transcriber });
   const agentNames = async () => new Map((await store.listAgents()).map(({ id, draft }) => [id, draft.name]));
   const routes = {
     "GET /": staticFile("agent-home.html", "text/html; charset=utf-8"),
@@ -70,6 +71,7 @@ export function createApp(engine, { store = createAgentStore(), embedder, picker
     ...qualityRoutes(agents),
     ...sketcherRoutes(agents),
     ...pickFolderRoute(picker),
+    ...workflowRoutes(agents),
   };
 
   return createServer(async (req, res) => {
