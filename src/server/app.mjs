@@ -16,6 +16,8 @@ import { mockRoutes } from "./routes/mock.mjs";
 import { personaRoutes } from "./routes/persona.mjs";
 import { sketcherRoutes } from "./routes/sketcher.mjs";
 import { talkRoutes } from "./routes/talks.mjs";
+import { usageRoutes } from "./routes/usage.mjs";
+import { createUsageBook, meterEngine } from "../usage/index.mjs";
 import { createAgents, createAgentStore } from "../creator/index.mjs";
 import { summary } from "../creator/agents.mjs";
 import { homeAgents } from "./mock/demoAgents.mjs";
@@ -34,8 +36,12 @@ function staticFile(name, contentType) {
 }
 
 // `embedder` defaults to the local model (agents.mjs); tests pass a fake.
+// Every AI call goes through the metered engine, so each one lands in the usage book.
 export function createApp(engine, { store = createAgentStore(), embedder } = {}) {
-  const agents = createAgents({ store, engine, embedder });
+  const book = createUsageBook({ home: store.home });
+  const metered = meterEngine(engine, book);
+  const agents = createAgents({ store, engine: metered, embedder });
+  const agentNames = async () => new Map((await store.listAgents()).map(({ id, draft }) => [id, draft.name]));
   const routes = {
     "GET /": staticFile("agent-home.html", "text/html; charset=utf-8"),
     "GET /new": staticFile("new-agent.html", "text/html; charset=utf-8"),
@@ -51,7 +57,8 @@ export function createApp(engine, { store = createAgentStore(), embedder } = {})
       .map((name) => [`GET /${name}.js`, staticFile(`${name}.js`, "text/javascript; charset=utf-8")])),
     ...mockRoutes(),
     "GET /api/health": async (_req, res) => sendJson(res, 200, await engine.checkCli()),
-    "POST /api/ask": askRoute(engine),
+    "POST /api/ask": askRoute(metered),
+    ...usageRoutes({ book, agentNames }),
     ...agentRoutes(agents),
     ...talkRoutes(agents),
     ...materialRoutes(agents),

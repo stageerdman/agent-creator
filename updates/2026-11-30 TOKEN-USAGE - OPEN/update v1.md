@@ -93,13 +93,13 @@ Knowledge embedding runs on a local model, not the CLI: no tokens, not counted.
 
 ## Phases
 
-1. **Engine reports usage** — `extractTokenUsage`, `usage` on both replies.
+1. ✅ **Engine reports usage** — `extractTokenUsage`, `usage` on both replies.
    *Tests: fake CLI usage read, missing usage → null.*
-2. **Usage module** — estimate, record, book, report, metered engine.
+2. ✅ **Usage module** — estimate, record, book, report, metered engine.
    *Tests: estimate fallback marked, book survives a reopen and a broken
    line, report ranges / per source / per agent / per day, metered engine
    records and never fails a call on a write error.*
-3. **Tagging + API** — meter threaded through askWithBlock and the four
+3. ✅ **Tagging + API** — meter threaded through askWithBlock and the four
    Sketcher callers and talk; talk route `from`; dna-talk sends
    `test-ground`; `GET /api/usage`. *Tests: server end to end — a Sketcher
    turn and a talk show up under the right source and agent, a restart
@@ -107,5 +107,7 @@ Knowledge embedding runs on a local model, not the CLI: no tokens, not counted.
 
 ## Status
 
-Roadmap written; P1 next. After this item: the
-Consumption tab in Settings (Rauno) on `GET /api/usage`.
+P1–P3 done, all tests pass. Code: `src/usage/` (tests `src/usage/usage.test.mjs`),
+`src/server/routes/usage.mjs`, end to end in `src/server/usage.test.mjs`.
+Records start from this build on; calls made before it were never counted.
+Next (Rauno): the Consumption tab in Settings on `GET /api/usage`.

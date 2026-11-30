@@ -54,7 +54,7 @@ export function mountDnaTalk({ doc = document, fetch = window.fetch.bind(window)
     busy = true; box.value = ''; used.textContent = ''; say.classList.add('wait');
     body.replaceChildren(doc.createTextNode('…')); say.hidden = false;
     try {
-      const r = await streamTalk({ fetch, id: agent.id, message, onText: t => { body.replaceChildren(renderMarkdown(doc, t)); say.classList.remove('wait'); } });
+      const r = await streamTalk({ fetch, id: agent.id, message, from: 'test-ground', onText: t => { body.replaceChildren(renderMarkdown(doc, t)); say.classList.remove('wait'); } });
       body.replaceChildren(renderMarkdown(doc, r.say));
       used.textContent = usedLine(r.used);
       usedTargets(r.used, sections()).forEach(light);

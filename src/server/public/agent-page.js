@@ -68,8 +68,9 @@ export function firstWordsState(store, id, talk) {
 export const keepFirstWords = (store, id, date = new Date()) => { const iso = isoDay(date); store[firstKey(id)] = iso; return iso; };
 
 /* G4/F14/P8. One turn: POST /api/agents/:id/talk, read delta / done / error. → { say, used, sources }. Throws. */
-export async function streamTalk({ fetch, id, message, onText = () => {} }) {
-  const r = await fetch(`/api/agents/${encodeURIComponent(id)}/talk`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ message }) });
+/* `from` tags the turn for token usage: 'test-ground' or (server default) 'conversations'. */
+export async function streamTalk({ fetch, id, message, from, onText = () => {} }) {
+  const r = await fetch(`/api/agents/${encodeURIComponent(id)}/talk`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ message, from }) });
   if (!r.ok || !r.body) throw new Error(`talk: status ${r.status}`);
   const rd = r.body.getReader(), dec = new TextDecoder();
   let buf = '', text = '', used = [], sources = [];
