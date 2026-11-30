@@ -172,6 +172,11 @@ action (deleting an agent), and leftovers from the deleted 25 Nov build.
 | Eraser E1–E8 | Identity, Share, Past talks, home search | `96034e9`, `0485887` + walks |
 | Build an agent: pick, drop, chat | `/new` | build-screen-check + fake-CLI chat |
 
+**Status 30 Nov: L1–L5 all done and signed off** (Jony's build notes,
+Eraser's `signoff-eraser.md`; `npm test` 601 tests, 599 pass, 0 fail,
+2 skipped). Only the open questions below remain, and none of them is a
+build step. The folder stays OPEN until someone double-clicks the `.app` once.
+
 ### Phase L-A · Make the checks tell the truth (Jony)
 - **L1 · Agent page · `checks/agent-page-check.cjs`**
   *Clickable:* the check is green in Chrome and WebKit against today's page.
