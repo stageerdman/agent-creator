@@ -28,7 +28,7 @@ const problems = [
 ];
 
 /* The page: a status line, a list with one fileRow per file, and a fetch that answers the run's routes. */
-function page({ decide = async () => ({ changed: [] }), status = null } = {}) {
+function page({ decide = async () => ({ changed: [] }), status = null, stop = async () => new Response(JSON.stringify({ stopped: true })) } = {}) {
   const doc = tinyDoc(), line = doc.createElement('p'), list = doc.createElement('ul');
   doc.body.append(line, list);
   const rows = new Map(), calls = [], done = [];
@@ -37,6 +37,7 @@ function page({ decide = async () => ({ changed: [] }), status = null } = {}) {
   for (const f of plan.files) addRow(f);
   const fetch = async (url, o = {}) => {
     calls.push({ url, method: o.method || 'GET', body: o.body ? JSON.parse(o.body) : undefined });
+    if (url.endsWith('/workflows/knowledge/stop')) return stop();
     if (url.endsWith('/workflows/knowledge') && o.method === 'POST') { stream = live(o.signal); return stream.res; }
     if (url.endsWith('/workflows/knowledge')) return new Response(JSON.stringify(status || { state: 'idle' }));
     if (url.endsWith('/sources/decide')) { const r = await decide(JSON.parse(o.body)); return r instanceof Response ? r : new Response(JSON.stringify(r)); }
@@ -79,19 +80,43 @@ test('plan, then running: the status line with Stop; rows say what is happening'
   assert.equal(p.rows.get('b.pdf').li.querySelector('button'), null);   // Remove hidden while a run is on
 });
 
-test('Stop: the fetch is aborted, the line says Paused with Continue; Continue posts again', async () => {
+test('Stop: asks the app (Stopping…), then Paused with Continue; Continue posts again', async () => {
   const p = page();
   const going = p.run.start(); await flush();
   p.stream.send('plan', plan);
   p.stream.send('file', { path: 'd.md', step: 'done', level: 'ok' }); await flush();
   act(p).click();
-  assert.equal(await going, 'paused');
+  assert.equal(words(p), 'Stopping…');
+  assert.equal(act(p).hidden, true);
+  assert.equal(await going, 'paused'); await flush();
+  assert.ok(p.calls.some(c => c.url === '/api/agents/x/workflows/knowledge/stop' && c.method === 'POST'));
   assert.equal(words(p), 'Paused · 1 of 4 have text');
   assert.equal(act(p).textContent, 'Continue');
   assert.ok(act(p).classList.contains('go'));
   assert.equal(p.run.running, false);
   act(p).click(); await flush();
-  assert.equal(p.calls.filter(c => c.method === 'POST').length, 2);
+  assert.equal(p.calls.filter(c => c.method === 'POST' && c.url.endsWith('/workflows/knowledge')).length, 2);
+});
+
+test("Stop refused: Couldn't stop · Try again, and the run goes on", async () => {
+  const p = page({ stop: async () => new Response('no', { status: 500 }) });
+  p.run.start(); await flush();
+  p.stream.send('plan', plan); await flush();
+  act(p).click(); await flush();
+  assert.equal(words(p), "Couldn't stop");
+  assert.equal(act(p).textContent, 'Try again');
+  assert.equal(p.run.running, true);
+  p.stream.send('file', { path: 'd.md', step: 'done', level: 'ok' }); await flush();
+  assert.equal(act(p).textContent, 'Try again');
+});
+
+test('resume: paused (no plan, after a restart) shows Paused · k of n with Continue', async () => {
+  const p = page({ status: { state: 'paused', done: 5, total: 19, message: 'The disk is full' } });
+  assert.equal(await p.run.resume(), 'paused');
+  assert.equal(words(p), 'Paused · 5 of 19 have text · The disk is full');
+  assert.equal(act(p).textContent, 'Continue');
+  act(p).click(); await flush();
+  assert.equal(p.calls.at(-1).method, 'POST');
 });
 
 test('an error pauses with its plain message', async () => {
@@ -119,7 +144,8 @@ test('the gate: problem rows at the top, failed first, with their fixes in order
   assert.deepEqual(fixesOf(c), ['Read with Claude', 'Leave out', 'Fix text']);
   assert.equal(b.querySelector('.run-start').textContent, 'Hello there');
   assert.equal(c.querySelector('.run-start'), null);
-  assert.equal(b.querySelector('.run-tokens').textContent, 'Sends this PDF to Claude and uses tokens, for this file only');
+  assert.equal(b.querySelector('.run-tokens').textContent, 'Sends the pages to Claude. Uses your Claude plan.');
+  assert.equal(p.doc.activeElement, c);   // G11: first focus on the first problem row, not a fix
   assert.equal(b.querySelector('.fix').getAttribute('aria-label'), 'Use it: b.pdf');
   // Continue while undecided: focus goes to the first undecided fix, nothing is posted
   const posts = p.calls.length;
@@ -176,8 +202,10 @@ test('Read with Claude: still a problem → the new reason, no second Read with 
   const b = p.rows.get('b.pdf').li;
   b.querySelectorAll('.fix').find(x => x.textContent === 'Read with Claude').click(); await flush();
   assert.equal(b.querySelector('[role="alert"]').textContent.trim(), CLAUDE_FAILED);
+  assert.equal(CLAUDE_FAILED, 'Claude couldn’t read it');
+  assert.deepEqual(fixesOf(b), ['Try again', 'Leave out']);
   answer = { changed: ['b.pdf'] };
-  b.querySelectorAll('.fix').find(x => x.textContent === 'Read with Claude').click(); await flush();
+  b.querySelectorAll('.fix').find(x => x.textContent === 'Try again').click(); await flush();
   assert.equal(b.textContent, 'b.pdfText ready');
 });
 
@@ -195,6 +223,14 @@ test('Continue after the gate; done lights the rows read and tells the page what
   assert.equal(p.line.hidden, true);
   assert.deepEqual(p.done, [{ read: [], out: ['c.pdf'] }]);
   assert.equal(p.rows.get('d.md').li.querySelector('.row-verb').textContent, 'Remove');   // rows back at rest
+  // G24: the left-out row stays, with Undo; G17: Undo puts it back and runs Knowledge again
+  const c = p.rows.get('c.pdf').li;
+  assert.equal(c.textContent, 'c.pdftaken out of Knowledge · still on this Mac · Undo');
+  assert.ok(c.querySelector('.row-name').classList.contains('out'));
+  c.querySelector('.row-verb').click(); await flush();
+  assert.deepEqual(p.calls.find(x => x.body && x.body.fix === 'undo').body, { path: 'c.pdf', fix: 'undo' });
+  assert.equal(p.calls.at(-1).url, '/api/agents/x/workflows/knowledge');
+  assert.equal(p.run.running, true);
 });
 
 test('done after a fresh read: onDone gets the paths read', async () => {

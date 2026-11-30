@@ -123,8 +123,7 @@ export async function mountDna({ doc = document, host, fetch, base: url, name, i
   const runLine = el('p');
   const drop = path => { const r = rowFor(path); if (!r) return; rows.delete(r.path); r.li.remove(); rag.sync(); };
   const run = mountRun({ doc, fetch, url, line: runLine, list: rag.ul, rowFor, win,
-    addRow: f => { const r = ragRow(f.path, f.name); rag.add(r); return r; },
-    onDone: ({ out }) => out.forEach(drop) });
+    addRow: f => { const r = ragRow(f.path, f.name); rag.add(r); return r; } });   // G24: left-out rows stay
   input.addEventListener('change', async () => {
     const picked = [...(input.files || [])]; input.value = '';
     // All rows show at once; each file is saved, then one run reads them all. A file that can't be saved goes.

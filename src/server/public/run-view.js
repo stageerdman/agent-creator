@@ -6,12 +6,12 @@ import { postStream } from './post-stream.js';
 import { inlineField } from './inline-field.js';
 import { FAILED } from './file-row.js';
 
-export const CLAUDE_FAILED = 'Couldn’t reach Claude. Try again.';
+export const CLAUDE_FAILED = 'Claude couldn’t read it';   // G5: then `Try again` · `Leave out`
 const BUSY = { keep: 'Using it…', 'leave-out': 'Leaving out…', 'read-with-claude': 'Reading with Claude…', undo: 'Putting back…' };
 const FIXES = ['keep', 'read-with-claude', 'leave-out', 'fix-text'];
 const WORD = { keep: 'Use it', 'read-with-claude': 'Read with Claude', 'leave-out': 'Leave out', 'fix-text': 'Fix text' };
 const ARIA = { keep: n => `Use it: ${n}`, 'read-with-claude': n => `Read ${n} with Claude`, 'leave-out': n => `Leave out ${n}`, 'fix-text': n => `Fix text of ${n}` };
-const TOKENS = 'Sends this PDF to Claude and uses tokens, for this file only';
+const TOKENS = 'Sends the pages to Claude. Uses your Claude plan.';
 const OUT = 'taken out of Knowledge · still on this Mac · ';
 
 /* line: the <p> under the part's title. list: the <ul> of rows. rowFor(path) → a fileRow (file-row.js) or null;
@@ -36,7 +36,7 @@ export function mountRun({ doc = document, fetch, url, name = 'knowledge', line,
   let ctl = null, active = null, again = false, tick = 0, ordered = false;
   let busy = new Map(), err = new Map(), noClaude = new Set(), editing = new Map(), drawn = new Map(), firstFix = new Map();
   const groups = new Map();      // key → <li> of a grouped problem (no single file row)
-  const outAll = new Set();      // paths left out since the last finished run
+  const outAll = new Set();      // paths left out while this page is open (G24)
 
   const clearLocal = () => {
     busy = new Map(); err = new Map(); noClaude = new Set(); editing = new Map(); drawn = new Map(); firstFix = new Map();
@@ -67,9 +67,15 @@ export function mountRun({ doc = document, fetch, url, name = 'knowledge', line,
       return d === 'keep' ? { nodes: [note('· used · '), undo, ...tail], o: { mark, group } }
         : { nodes: [note(OUT), undo, ...tail], o: { out: true, group } };
     }
-    const fixes = FIXES.filter(f => (p.fixes || []).includes(f) && !(f === 'read-with-claude' && noClaude.has(key)));
+    const claudeErr = e === CLAUDE_FAILED;   // G5: Claude couldn't read it · Try again · Leave out
+    const fixes = FIXES.filter(f => (p.fixes || []).includes(f) && !(f === 'read-with-claude' && noClaude.has(key))
+      && (!claudeErr || f === 'read-with-claude' || f === 'leave-out'));
     const row = el('div', 'run-fixes');
-    for (const f of fixes) row.append(button('fix' + (f === 'fix-text' ? ' quiet' : ''), WORD[f], ARIA[f](nm), () => (f === 'fix-text' ? openFix(p, nm) : decide(p, f))));
+    for (const f of fixes) {
+      const again = claudeErr && f === 'read-with-claude';
+      row.append(button('fix' + (f === 'fix-text' ? ' quiet' : ''), again ? 'Try again' : WORD[f], again ? `Read ${nm} with Claude again` : ARIA[f](nm),
+        () => (f === 'fix-text' ? openFix(p, nm) : decide(p, f))));
+    }
     firstFix.set(key, row.children[0] || null);
     const more = el('div', 'run-more');
     if (editing.has(key)) more.append(editing.get(key));
@@ -107,27 +113,54 @@ export function mountRun({ doc = document, fetch, url, name = 'knowledge', line,
     if (l) {
       words.textContent = l.text;
       act.hidden = !l.action;
-      act.textContent = l.action === 'stop' ? 'Stop' : 'Continue';
+      act.textContent = l.again ? 'Try again' : l.action === 'stop' ? 'Stop' : 'Continue';
       act.classList.toggle('go', l.action === 'continue');
       if (l.ready === false) act.setAttribute('aria-disabled', 'true'); else act.removeAttribute('aria-disabled');
     }
     const gate = m.phase === 'gate', probs = gate ? m.problems : [];
     const byPath = new Map(probs.filter(p => p.path).map(p => [p.path, p]));
+    const seen = new Set();
     for (const f of m.files) {
+      seen.add(f.path);
       const r = rowFor(f.path) || addRow(f);
       if (!r) continue;
       const p = byPath.get(f.path);
       if (p) { paint(f.path, sigOf(problemKey(p), p), () => { const v = problemView(p, r.name || f.name || f.path); r.show(v.nodes, v.o); }); continue; }
-      if (outAll.has(f.path)) { paint(f.path, 'out', () => r.show([note(OUT.replace(/ · $/, ''))], { out: true })); continue; }
+      if (outAll.has(f.path)) { drawOut(f.path, r); continue; }
       const n = m.rowNote(f.path);
       paint(f.path, JSON.stringify(n), () => r.show(n ? noteNodes(n) : null, n ? { mark: n.mark } : {}));
     }
+    for (const path of outAll) if (!seen.has(path)) { const r = rowFor(path); if (r) drawOut(path, r); }
     for (const p of probs) if (!p.path) drawGroup(p);
     if (gate && !ordered) {   // problem rows move to the top once: failed first, then doubtful, each in queue order
       ordered = true;
       const lis = order().map(p => (p.path ? (rowFor(p.path) || {}).li : groups.get(problemKey(p)))).filter(Boolean);
       if (lis.length) list.prepend(...lis);
+      // G11: the gate's first focus goes on the first problem row, so its words are read before any fix.
+      const first = lis[0];
+      if (first && active && undecided().length) { first.setAttribute('tabindex', '-1'); first.focus(); }
     }
+  }
+
+  // G24: a left-out file keeps its row, `taken out of Knowledge · still on this Mac · Undo`, until the page goes.
+  // Outside the gate its Undo puts it back and runs Knowledge again (G17: files with text are skipped).
+  function drawOut(path, r) {
+    const b = busy.get(path), e = err.get(path), nm = r.name || path;
+    paint(path, JSON.stringify(['out', b || '', e || '']), () => {
+      if (b) return r.show([note(BUSY.undo)], { out: true });
+      const undo = button('row-verb', 'Undo', `Undo: put back ${nm}`, () => putBack(path));
+      r.show([note(OUT), undo, ...(e ? [alert(' ' + e)] : [])], { out: true });
+    });
+  }
+  async function putBack(path) {
+    if (busy.has(path)) return;
+    busy.set(path, 'undo'); err.delete(path); render();
+    try {
+      await call('POST', '/sources/decide', { path, fix: 'undo' });
+      busy.delete(path); outAll.delete(path); drawn.delete(path);
+      const r = rowFor(path); if (r) r.show(null);
+      start();
+    } catch { busy.delete(path); err.set(path, FAILED); render(); }
   }
   const order = () => { const ps = m.problems; return [...ps.filter(p => p.level === 'failed'), ...ps.filter(p => p.level !== 'failed')]; };
   const undecided = () => order().filter(p => !m.decided(problemKey(p)));
@@ -207,20 +240,31 @@ export function mountRun({ doc = document, fetch, url, name = 'knowledge', line,
 
   function finish() {
     const read = m.read, out = [...outAll];
-    outAll.clear(); clearLocal();
+    clearLocal();
     render();
     for (const p of read) { const r = rowFor(p); if (r && !out.includes(p)) r.light(); }
     onDone({ read, out });
   }
 
-  function stop() { if (!ctl) return; m.stop(); ctl.abort(); render(); }
+  /* G16: Stop asks the app to stop the run (closing the stream would only stop watching it).
+   * `Stopping…` until it says yes, then Paused; a refusal says `Couldn't stop · Try again` and the run goes on. */
+  let stopping = null;
+  function stop() {
+    if (!ctl || stopping) return stopping;
+    const c = ctl;
+    m.askStop(); render();
+    stopping = call('POST', '/workflows/' + name + '/stop')
+      .then(() => (ctl === c ? (m.stop(), c.abort()) : m.stopRefused()), () => m.stopRefused())   // stopRefused only shows while it still runs
+      .then(() => { stopping = null; render(); });
+    return stopping;
+  }
 
-  /* On mount: a run going on joins in; a stopped one comes back as the gate. */
+  /* On mount: a run going on joins in; a stopped one comes back as the gate; a paused one waits for Continue. */
   async function resume() {
     const s = await call('GET', '/workflows/' + name).catch(() => null);
     if (!m.load(s)) return null;
     render();
-    return s.state === 'running' ? start() : 'gate';
+    return s.state === 'running' ? start() : s.state === 'paused' ? 'paused' : 'gate';
   }
 
   return { start, stop, resume, render, get model() { return m; }, get running() { return !!active; } };
