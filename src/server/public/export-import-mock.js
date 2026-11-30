@@ -21,13 +21,14 @@ export function formatSize(bytes) {
 
 const live = l => (l || []).filter(f => f && f.name && f.state !== 'removed');
 
-/* What travels: the parts, then every file (Made from and RAG) with its size, and the total. */
-export function travels(a) {
+/* What travels: the parts, then every file (Made from and RAG) with its size, and the total.
+ * Skills is listed only when the agent has skills (the same rule as DNA). */
+export function travels(a, skills = []) {
   const seen = new Set(), files = [];
   for (const f of [...live(a && a.dna), ...live(a && a.knowledge)]) if (!seen.has(f.name)) {
     seen.add(f.name); files.push({ name: f.name, size: Number.isFinite(+f.sizeBytes) && +f.sizeBytes > 0 ? +f.sizeBytes : mockSize(f.name) });
   }
-  return { parts: ['Name', 'Soul', 'Instructions', 'Skills'], files, total: files.reduce((s, f) => s + f.size, 0) };
+  return { parts: ['Name', 'Soul', 'Instructions', ...((skills || []).length ? ['Skills'] : [])], files, total: files.reduce((s, f) => s + f.size, 0) };
 }
 
 /* What stays here: exactly these three. */
@@ -78,7 +79,7 @@ export function mountImport({ doc = document, button, host, hide = [], samples =
     if (s.broken) { const back = act('Back', true, pickList);
       const actions = el('div', 'actions'); actions.append(back);
       return show([el('p', 'reason', BROKEN), actions], back); }
-    const m = travels({ dna: s.files });
+    const m = travels({ dna: s.files }, s.skills);
     const who = el('div', 'who'); const cv = el('canvas'); cv.width = cv.height = 72; cv.setAttribute('aria-hidden', 'true');
     const words = el('div'); words.append(el('p', 'name', s.name), el('p', 'soul', s.soul)); who.append(cv, words);
     const go = el('div', 'travels'); go.append(el('h3', null, 'Travels'), manifestList(doc, m), el('p', 'total', 'Total · ' + formatSize(m.total)));

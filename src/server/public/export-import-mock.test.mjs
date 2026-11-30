@@ -41,7 +41,7 @@ test('3.5 valid: face lands from its files, name, soul, Travels; Add to agents o
   const p = doc.querySelector('#import-panel');
   assert.equal(p.querySelector('.name').textContent, 'Wren Calloway');
   assert.match(p.querySelector('.soul').textContent, /film editor/);
-  assert.equal(p.querySelectorAll('.travels li').length, 8);   // 4 parts + 4 files
+  assert.equal(p.querySelectorAll('.travels li').length, 7);   // 3 parts (no skills, so no Skills) + 4 files
   assert.equal(made.length, 1); assert.deepEqual(made[0].opts.files, []); assert.equal(made[0].set.length, 4);
   assert.equal(frames.length, 1); frames[0](16); assert.equal(made[0].draws, 1);
   assert.equal(doc.activeElement, btn('Add to agents'));

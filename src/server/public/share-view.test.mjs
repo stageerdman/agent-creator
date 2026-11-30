@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tinyDoc } from './tiny-dom.test-helper.mjs';
 import { mountShare } from './share-view.js';
+import { mountIdentity } from './identity-view.js';
 import { travels, mockSize, formatSize, STAYS, wouldBeMade } from './export-import-mock.js';
 
 const agent = { id: 'x', draft: { name: 'Ada', status: 'saved' },
@@ -17,9 +18,10 @@ function setup({ reduced = false } = {}) {
   return { doc, link, views, s, timers };
 }
 
-test('travels: the four parts, every live file once with a size, and a total', () => {
+test('travels: the parts (Skills only when there are skills), every live file once with a size, and a total', () => {
+  assert.deepEqual(travels(agent, [{ id: 's', name: 'Soup' }]).parts, ['Name', 'Soul', 'Instructions', 'Skills']);
   const m = travels(agent);
-  assert.deepEqual(m.parts, ['Name', 'Soul', 'Instructions', 'Skills']);
+  assert.deepEqual(m.parts, ['Name', 'Soul', 'Instructions']);
   assert.deepEqual(m.files.map(f => f.name), ['notes.md', 'talk.mp4', 'paper.pdf']);
   assert.equal(m.files[1].size, mockSize('talk.mp4'));
   assert.equal(mockSize('talk.mp4'), mockSize('talk.mp4'));
@@ -40,7 +42,7 @@ test('the link shows; click opens the panel in place with the mark, Travels and 
   const p = doc.querySelector('#share-panel');
   assert.ok(p); assert.equal(views.hidden, true);
   assert.equal(p.querySelector('.preview').textContent, 'Preview · no file is made yet');
-  assert.equal(p.querySelectorAll('.travels li').length, 7);
+  assert.equal(p.querySelectorAll('.travels li').length, 6);
   assert.equal(p.querySelectorAll('.travels .dot.dim').length, 0);
   assert.deepEqual(p.querySelectorAll('.stays li').map(li => li.textContent), STAYS);
   assert.equal(p.querySelectorAll('.stays .dot.dim').length, 3);
@@ -56,6 +58,18 @@ test('Export shows the would-be line and flashes the Travels dots once; Esc clos
   assert.ok(doc.querySelector('.travels').classList.contains('flash')); assert.equal(timers[0].ms, 1020);
   doc.key('Escape');
   assert.equal(doc.querySelector('#share-panel'), null); assert.equal(views.hidden, false); assert.equal(doc.activeElement, link);
+});
+
+test('E2: Share and Identity never stack; opening one closes the other and the views stay hidden', () => {
+  const { doc, link, views } = setup();
+  const face = doc.createElement('canvas'), header = doc.querySelector('header'); header.append(face);
+  const dna = () => ({ draw() { return false; }, notice() {}, setFiles() {} });
+  mountIdentity({ doc, face, header, views, name: () => 'Ada', createDna: dna, raf: null, later: () => {} });
+  link.click(); face.click();
+  assert.equal(doc.querySelector('#share-panel'), null); assert.ok(doc.querySelector('#identity')); assert.equal(views.hidden, true);
+  link.click();
+  assert.equal(doc.querySelector('#identity'), null); assert.ok(doc.querySelector('#share-panel')); assert.equal(views.hidden, true);
+  doc.key('Escape'); assert.equal(views.hidden, false);
 });
 
 test('Reduce Motion: the line, no flash', () => {

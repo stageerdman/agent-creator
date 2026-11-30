@@ -1,19 +1,22 @@
 /* share-view.js (FULL-UX 3.1-3.3, P6 export): the quiet Share link in the top bar is the one way to export.
  * The panel opens in place of the views: Travels (lit dots) and Stays here (dim dots), one button Export.
  * Export makes no file: it shows "Would be made: [Name].agent · [size]" and the Travels dots flash once.
- * Esc or Close returns, focus back on the link. Preview mark "no file is made yet". No fetch, no download.
+ * Esc or Close returns, focus back on the link. Opening it closes Identity (one-panel.js). Preview mark "no file is made yet". No fetch, no download.
  * Spec: design/full-ux-build-plan.md, Reports/full-ux-prototype-magic.md. Tested in share-view.test.mjs. */
 import { previewMark } from './mock-data.js';
 import { travels, STAYS, formatSize, wouldBeMade, manifestList } from './export-import-mock.js';
+import { claimPanel, releasePanel } from './one-panel.js';
 export { manifestList };   // the one Travels list, shared with Import (lives in export-import-mock.js)
 
-export function mountShare({ doc = document, link, header, views, a, name, reduced = false, later = setTimeout }) {
+/* skills(): the agent's skills as known now (Skills travels only when there are some). */
+export function mountShare({ doc = document, link, header, views, a, name, skills = () => [], reduced = false, later = setTimeout }) {
   link.hidden = false; link.setAttribute('href', '#'); link.setAttribute('role', 'button');
   let panel = null, viewsWere = false, onKey = null;
 
   function open() {
     if (panel) return;
-    const n = name(), m = travels(a);
+    claimPanel(doc, close);   // E2: Identity (or any other panel) closes first
+    const n = name(), m = travels(a, skills());
     panel = doc.createElement('section'); panel.id = 'share-panel'; panel.className = 'panel'; panel.setAttribute('aria-label', 'Share ' + n);
     const h = doc.createElement('h2'); h.textContent = 'Share ' + n;
     const go = doc.createElement('div'); go.className = 'travels';
@@ -45,7 +48,7 @@ export function mountShare({ doc = document, link, header, views, a, name, reduc
   }
   function close() {
     if (!panel) return;
-    panel.remove(); panel = null;
+    panel.remove(); panel = null; releasePanel(doc, close);
     doc.removeEventListener('keydown', onKey); onKey = null;
     if (views) views.hidden = viewsWere;
     link.focus();

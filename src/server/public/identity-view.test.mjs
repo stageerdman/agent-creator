@@ -91,6 +91,22 @@ test('a trait moves the big face and the selected look while the hand moves', ()
   doc.key('Escape'); assert.equal(changed(), 1);
 });
 
+test('E1: reopening starts from the face as it is: the picked seed first and selected, sliders where they were', () => {
+  const { doc, face, made, timers } = setup();
+  face.click(); timers.length = 0;
+  doc.querySelectorAll('.look')[2].click(); timers[0].f();
+  const warmth = doc.querySelector('[data-trait="warmth"]'); warmth.value = '0.9'; warmth.dispatch('input');
+  doc.querySelector('.act.main').click();
+  made.length = 0; face.click();
+  const looks = doc.querySelectorAll('.look');
+  assert.equal(made[0].name, 'Marcus#2'); assert.equal(made[0].files.length, 2);
+  assert.equal(looks[0].getAttribute('aria-pressed'), 'true');
+  assert.ok(!made.slice(1).some(l => l.name === 'Marcus#2'), 'no sitting repeats the face on show');
+  assert.equal(doc.querySelector('[data-trait="warmth"]').value, '0.9');
+  assert.match(looks[0].querySelector('canvas').style.filter, /sepia/);
+  assert.equal(doc.querySelector('.act.main').textContent, 'Close');
+});
+
 test('sittings: three seeds per round', () => {
   assert.deepEqual(sittings('Ada'), ['Ada#1', 'Ada#2', 'Ada#3']);
   assert.deepEqual(sittings('Ada', 2), ['Ada#7', 'Ada#8', 'Ada#9']);
