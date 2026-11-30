@@ -26,6 +26,21 @@ test("applyPatch turns a kept agent back into a draft only on a real change", ()
   assert.equal(applyPatch(kept, null).draft, kept);
 });
 
+test("applyPatch with keep changes the text but leaves a kept agent kept", () => {
+  const kept = draft({ name: "Tony", status: "saved" });
+  const { draft: next, changed } = applyPatch(kept, { name: "Clara", description: "Writes letters." }, { keep: true });
+  assert.equal(next.status, "saved");
+  assert.equal(next.name, "Clara");
+  assert.deepEqual(changed, ["name", "description"]);
+});
+
+test("applyPatch treats a missing description (old drafts) as empty", () => {
+  const old = { name: "Tony", persona: "", instructions: "", status: "saved" };
+  assert.deepEqual(applyPatch(old, { description: "" }).changed, []);
+  assert.deepEqual(applyPatch(old, { description: "Hi." }).changed, ["description"]);
+  assert.equal(isEmpty({ name: "", persona: "", instructions: "" }), true);
+});
+
 test("isEmpty ignores whitespace", () => {
   assert.equal(isEmpty(draft({ persona: "  \n" })), true);
   assert.equal(isEmpty(draft({ instructions: "x" })), false);

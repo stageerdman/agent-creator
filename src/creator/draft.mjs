@@ -4,22 +4,25 @@
 
 // The only fields anyone may change. Anything else in a patch (a stray key,
 // or later the P12 capability map) is dropped on purpose.
-export const FIELDS = ["name", "persona", "instructions"];
+// `description` is the hand-written one-line description; empty means "use
+// the automatic line" (agents.mjs describe). Drafts made before it lack it.
+export const FIELDS = ["name", "persona", "instructions", "description"];
 
 export function emptyDraft() {
-  return { name: "", persona: "", instructions: "", status: "draft" };
+  return { name: "", persona: "", instructions: "", description: "", status: "draft" };
 }
 
 export function isEmpty(draft) {
-  return FIELDS.every((field) => !draft[field].trim());
+  return FIELDS.every((field) => !(draft[field] ?? "").trim());
 }
 
 // Returns { draft, changed }: a new draft and the fields whose text really
-// changed. Any real change after Keep makes it a draft again.
-export function applyPatch(draft, patch) {
-  const changed = FIELDS.filter((field) => typeof patch?.[field] === "string" && patch[field] !== draft[field]);
+// changed. Any real change after Keep makes it a draft again, unless `keep`
+// (an edit on the created agent's own page keeps it created).
+export function applyPatch(draft, patch, { keep = false } = {}) {
+  const changed = FIELDS.filter((field) => typeof patch?.[field] === "string" && patch[field] !== (draft[field] ?? ""));
   if (changed.length === 0) return { draft, changed };
-  const next = { ...draft, status: "draft" };
+  const next = { ...draft, status: keep ? draft.status : "draft" };
   for (const field of changed) next[field] = patch[field];
   return { draft: next, changed };
 }
@@ -36,8 +39,8 @@ export function trackHandEdits(handEdited, changed, source) {
 // A hand edit adds its new lines; any line no longer in the field is dropped.
 export function trackHandLines(handLines = {}, before, after, source) {
   const next = {};
-  // The name is one value, not lines of rules; a rename covers it.
-  for (const field of FIELDS.filter((f) => f !== "name")) {
+  // The name and description are one value each, not lines of rules.
+  for (const field of FIELDS.filter((f) => f !== "name" && f !== "description")) {
     const now = new Set(linesOf(after[field]));
     const old = new Set(linesOf(before[field]));
     const added = source === "hand" ? [...now].filter((line) => !old.has(line)) : [];

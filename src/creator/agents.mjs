@@ -37,15 +37,22 @@ export function shortDescription({ persona = "", instructions = "" } = {}) {
 // kept it fall back to updatedAt: never undefined, never "now".
 // `dna` is what the row's Fireflies DNA logo draws (files.mjs dnaOf).
 // `isDraft` tells the app to open it in agent design (draft.mjs isDraft).
+// The description shown everywhere: the hand-written line, else the automatic one.
+export const describe = (draft) => (draft.description ?? "").trim() || shortDescription(draft);
 export function summary({ id, draft, files, createdAt, updatedAt }) {
   const born = createdAt || updatedAt;
   return {
-    id, isDraft: isDraft(draft), draft: { name: draft.name, status: draft.status, description: shortDescription(draft) },
+    id, isDraft: isDraft(draft), draft: { name: draft.name, status: draft.status, description: describe(draft) },
     createdAt: born, updatedAt, dna: dnaOf(files, born),
   };
 }
+// `description` is worked out (describe); `descriptionAuto` is the fallback on
+// its own, and `draft.description` stays the hand-written line (may be "").
 const view = ({ id, draft, sessionId, files = [], chat = [], talk = [], createdAt, updatedAt }) =>
-  ({ id, isDraft: isDraft(draft), draft, sessionId, files, chat, talk, dna: dnaOf(files, createdAt || updatedAt) });
+  ({
+    id, isDraft: isDraft(draft), draft: { ...draft, description: draft.description ?? "" }, sessionId, files, chat, talk,
+    description: describe(draft), descriptionAuto: shortDescription(draft), dna: dnaOf(files, createdAt || updatedAt),
+  });
 
 // The chat as the panel shows it again after a reload; the oldest lines go first.
 export const CHAT_KEEP = 200;
@@ -111,9 +118,10 @@ export function createAgents({
   };
 
   // A hand edit: autosaved, and its fields are "yours" until the creator changes them.
-  const edit = async (id, fields) => {
+  // `keep`: an edit from the created agent's own page keeps it created.
+  const edit = async (id, fields, { keep = false } = {}) => {
     const record = await store.loadAgent(id);
-    const { draft, changed } = applyPatch(record.draft, fields);
+    const { draft, changed } = applyPatch(record.draft, fields, { keep });
     if (changed.length === 0) return draft;
     const handEdited = trackHandEdits(record.handEdited, changed, "hand");
     const handLines = trackHandLines(record.handLines, record.draft, draft, "hand");

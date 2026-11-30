@@ -60,8 +60,9 @@ export function agentRoutes(agents) {
       });
     },
 
-    "PUT /api/agents/:id/draft": async (req, res, { params }) =>
-      sendJson(res, 200, await agents.edit(params.id, await readJson(req))),
+    // ?keep=1: an edit from the created agent's own page; it stays created.
+    "PUT /api/agents/:id/draft": async (req, res, { params, query }) =>
+      sendJson(res, 200, await agents.edit(params.id, await readJson(req), { keep: query.get("keep") === "1" })),
 
     // Leaving agent design (back to Home). Body: the fields not autosaved yet,
     // e.g. { name } typed a moment ago, or nothing. A plain POST, so

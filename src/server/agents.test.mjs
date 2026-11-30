@@ -71,7 +71,7 @@ test("a hand edit reaches the prompt and survives a patch to other fields", asyn
   const events = await chat(id, '{"instructions":"Coach daily."}');
   assert.match(prompts.at(-1), /"persona": "You are calm\."/);
   assert.match(prompts.at(-1), /changed them: persona\./);
-  assert.deepEqual(events.at(-2).data.draft, { name: "Tony", persona: "You are calm.", instructions: "Coach daily.", status: "draft" });
+  assert.deepEqual(events.at(-2).data.draft, { name: "Tony", persona: "You are calm.", instructions: "Coach daily.", description: "", status: "draft" });
 });
 
 test("dropped files land in the DNA list, never the chat; the creator routes them", async () => {

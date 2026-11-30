@@ -139,7 +139,7 @@ test("agents: a chat turn applies the patch, autosaves it and keeps the session"
   assert.deepEqual(turn.changed, ["name", "persona"]);
   assert.equal(turn.say, "Sketched.");
   const chat = [{ who: "you", text: "a loud coach" }, { who: "sketcher", text: "Sketched." }];
-  assert.deepEqual(await agents.get(id), { id, isDraft: true, draft: turn.draft, sessionId: "sess-1", files: [], chat, talk: [], dna: [] });
+  assert.deepEqual(await agents.get(id), { id, isDraft: true, draft: turn.draft, sessionId: "sess-1", files: [], chat, talk: [], description: "You are loud.", descriptionAuto: "You are loud.", dna: [] });
 });
 
 test("agents: the next chat turn resumes the saved Sketcher session", async () => {
@@ -369,6 +369,38 @@ test("agents: the list carries a short description from persona, else instructio
   assert.equal((await agents.list())[0].draft.description, "Coach hard calls.");
   await agents.edit(id, { persona: "A tough-love coach. Blunt." });
   assert.equal((await agents.list())[0].draft.description, "A tough-love coach.");
+});
+
+test("agents: a hand-written description wins on Home and the page; clearing it brings back the automatic line", async () => {
+  const store = await freshStore();
+  const agents = createAgents({ store, engine: scriptedEngine([]) });
+  const { id } = await agents.create();
+  await agents.edit(id, { name: "Rex", persona: "A tough-love coach. Blunt." });
+  let page = await agents.get(id);
+  assert.equal(page.description, "A tough-love coach.");
+  assert.equal(page.descriptionAuto, "A tough-love coach.");
+  assert.equal(page.draft.description, "");
+  await agents.edit(id, { description: "Says it straight." });
+  page = await agents.get(id);
+  assert.equal(page.description, "Says it straight.");
+  assert.equal(page.descriptionAuto, "A tough-love coach.");
+  assert.equal((await agents.list())[0].draft.description, "Says it straight.");
+  await agents.edit(id, { description: "" });
+  assert.equal((await agents.get(id)).description, "A tough-love coach.");
+  assert.equal((await agents.list())[0].draft.description, "A tough-love coach.");
+});
+
+test("agents: edit with keep leaves a created agent created", async () => {
+  const store = await freshStore();
+  const agents = createAgents({ store, engine: scriptedEngine([]) });
+  const { id } = await agents.create();
+  await agents.edit(id, { name: "Rex" });
+  const record = await store.loadAgent(id);
+  await store.saveDraft(id, { draft: { ...record.draft, status: "saved" } });
+  await agents.edit(id, { name: "Clara" }, { keep: true });
+  const page = await agents.get(id);
+  assert.equal(page.draft.name, "Clara");
+  assert.equal(page.isDraft, false);
 });
 
 test("shortDescription: first sentence, cut near 80 characters", () => {
