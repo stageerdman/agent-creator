@@ -2,7 +2,7 @@
  * its name, its count, Take back → Taking back… → taken back (+ Undo) in place. Hidden while there are none.
  * The one place grants are seen and taken back; the chat never lists or revokes. */
 import { fileRow } from './file-row.js';
-import { postStream } from './post-stream.js';
+// post-stream.js comes in on Undo only: it imports left-side.js, which imports creation-screen.js (this module's user).
 
 const parts = p => String(p).split('/').filter(Boolean);
 /* Pure: each grant's shown name. The last part, or the last two when two grants would read the same. */
@@ -28,6 +28,7 @@ export function mountFoldersSection({ doc = document, win = doc.defaultView, sec
     onChange(data); return data;
   }
   async function giveBack(folder) {
+    const { postStream } = await import('./post-stream.js');
     const done = await postStream({ fetch: win.fetch, url: url(), label: 'undo take back', body: { path: folder },
       onEvent: (event, data) => event === 'done' ? data : undefined });
     onChange(done);

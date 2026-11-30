@@ -265,6 +265,10 @@ export function mountCreation({ doc = document, reduced = false, onDna = null, o
   const sections = { 'system-prompt': [], knowledge: [] };
   let agent = null, skills = [], opened = false;
   const base = () => `/api/agents/${encodeURIComponent(agent.id)}/`;
+  /* §T2 · D: the Folders section. A take back or its Undo redraws the field from the answer's DNA. */
+  const folderSec = menu.querySelector('[data-section="folders"]');
+  const folders = folderSec ? mountFoldersSection({ doc, win: doc.defaultView, sec: folderSec, getId: () => agent.id,
+    onChange: d => { if (d && d.dna) setDna(d.dna); if (d && d.grants) folders.set(d.grants); } }) : { set() {}, info: () => [] };
 
   /* ---- the upload: fireflies arrive batch by batch ---- */
   function grow(dna) { field.set(dna || []); }
@@ -293,12 +297,13 @@ export function mountCreation({ doc = document, reduced = false, onDna = null, o
     if (onDna) onDna(a, { still });
     if (!splitDue) body.classList.add('split');
     menu.removeAttribute('inert');
+    folders.set(a.grants || []);
     reloadMenu();
   }
 
   async function reloadAgent() {
     const a = await call('GET', `/api/agents/${encodeURIComponent(agent.id)}`);
-    agent = a; setDna(a.dna || []);
+    agent = a; setDna(a.dna || []); folders.set(a.grants || []);
   }
   function setDna(dna) { agent.dna = dna; field.set(dna); if (onDna) onDna(agent, { still: false }); }
 
@@ -446,7 +451,7 @@ export function mountCreation({ doc = document, reduced = false, onDna = null, o
   });
 
   /* ---- drop zones: while anything is dragged ---- */
-  const zoneRects = () => [...menu.querySelectorAll('[data-section]')].map(el => { const r = el.getBoundingClientRect(); return { section: el.dataset.section, left: r.left, top: r.top, right: r.right, bottom: r.bottom }; });
+  const zoneRects = () => [...menu.querySelectorAll('[data-section]')].filter(el => el.querySelector('.zone')).map(el => { const r = el.getBoundingClientRect(); return { section: el.dataset.section, left: r.left, top: r.top, right: r.right, bottom: r.bottom }; });
   function hover(x, y) {
     body.classList.add('dragging');
     const hot = zoneAt(zoneRects(), x, y);
@@ -493,11 +498,11 @@ export function mountCreation({ doc = document, reduced = false, onDna = null, o
   return {
     grow, adopt, feed, fail, open, isOpen: () => opened,
     /* For the Left Side: a newer copy of the agent (its DNA refresh), and the files no longer drawn here. */
-    refresh(a) { if (!agent || !a || a.id !== agent.id) return; agent = a; if (doc.activeElement !== nameEl) nameEl.textContent = nameOf(a); setDna(a.dna || []); },
+    refresh(a) { if (!agent || !a || a.id !== agent.id) return; agent = a; if (doc.activeElement !== nameEl) nameEl.textContent = nameOf(a); setDna(a.dna || []); folders.set(a.grants || []); },
     hide: ids => field.hide(ids),
     reloadMenu: () => agent ? reloadMenu() : undefined,   // after Sketcher sorted files: the sections show them
     setReduced(v) { reduced = !!v; field.redraw(); },
-    info: () => ({ split: opened, field: field.info(), sections: Object.fromEntries(Object.entries(sections).map(([s, f]) => [s, f.map(x => ({ path: x.path, state: x.state }))])), skills: skills.map(k => k.name) }),
+    info: () => ({ split: opened, field: field.info(), sections: Object.fromEntries(Object.entries(sections).map(([s, f]) => [s, f.map(x => ({ path: x.path, state: x.state }))])), skills: skills.map(k => k.name), folders: folders.info() }),
   };
 }
 
