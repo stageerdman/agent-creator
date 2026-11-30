@@ -106,4 +106,19 @@ and `talk.first.<id>`.
 - One choice I made: `home-button.test.mjs` forbids any `location.*` in `left-side.js` (one way
   home). The hand-over isn't a way home, so the page passes `go` in, and that test still holds.
 - The Home rows still draw the face from all of `a.dna`. Merlin scoped the "same face" fix to the
-  agent page only, so Home is unchanged.
+  agent page only, so Home is unchanged. (E3 below fixes this.)
+
+## E1-E3 from Eraser's review (04), fixed in 59381fd
+
+- E1 · A name you type yourself never lights. After a saved rename, `creation-screen.js` calls
+  `onRename`, and `left.renamed(a)` marks the name as seen with no light. The browser check has a
+  new E1 step: rename to Clara by hand, then a turn that brings "Clara" gives no `.lit`.
+- E2 · One flash per Create moment. A `oneMoment()` gate in `new-agent.js` begins in `keep()`
+  before the hand-over and ends in `start()`. Every notice on /new goes through `flashSide()`, so
+  a file that finishes during the 1.7 s settle still sets "whole" but doesn't flash.
+- E3 · One agent, one face. `faceFiles(a, demo)` in `left-side.js` is the single rule. Home rows
+  and the agent page both use it, and demo rows keep all their files.
+- Checked: `npm test` gives 486 tests, 484 pass, 2 skipped, 0 fail.
+  `checks/creating-a-soul-check.cjs` passes everything (E1 included) in Chrome and WebKit, with
+  motion on and with Reduce Motion. One earlier run lost its Chrome browser mid-W1, before the E1
+  step. It passed on a clean rerun.
