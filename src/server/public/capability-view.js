@@ -71,6 +71,22 @@ export async function refreshCapabilities({ fetch, base, onMap, demo = false }) 
   }
 }
 
+/* The build screen: DNA refreshes come in bursts (polls, allocations), so the map is refreshed once
+ * they settle for `wait` ms. touch(base) on every refresh; onMap(map, building) only ever hears about
+ * the agent touched last (a switch mid-build drops the old agent's answer). later/clear: the timers. */
+export function capabilityKeeper({ fetch, later, clear, wait = 4000, onMap }) {
+  let timer = null, current = null;
+  return {
+    touch(base) {
+      current = base;
+      if (timer != null) clear(timer);
+      timer = later(() => { timer = null;
+        refreshCapabilities({ fetch, base, onMap: (map, building) => { if (base === current) onMap(map, building); } });
+      }, wait);
+    },
+  };
+}
+
 /* Fills host with the three rows, kept fresh. Resolves when any build it started has ended. */
 export function mountCapabilities({ doc, host, fetch, base, name, demo = false }) {
   return refreshCapabilities({ fetch, base, demo,

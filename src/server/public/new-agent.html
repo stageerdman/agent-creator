@@ -248,6 +248,13 @@
   #sketcher-log > .card button:focus-visible { outline: 2px solid var(--fly); outline-offset: 2px; }
   #sketcher-log > .card button:disabled { cursor: default; opacity: .7; }
   #sketcher-log > .card.quiet { box-shadow: none; color: rgba(232,239,224,.72); }
+  /* P12: the three rows under the card's line and button. Quiet, no colour, no motion. */
+  #sketcher-log > .card { flex-wrap: wrap; }
+  #sketcher-log > .card .caps { order: 2; flex-basis: 100%; font-size: 13px; }
+  .caps dl { margin: 0; } .caps .row { display: grid; grid-template-columns: 112px 1fr; gap: 10px; padding: 6px 0; }
+  .caps dt, .caps .hint, .caps .from, .caps .none, .caps .building { color: rgba(232,239,224,.56); }
+  .caps dd, .caps p { margin: 0; } .caps .hint, .caps .from { font-size: 12px; }
+  .caps .lines { margin: 0; padding: 0; list-style: none; } .caps .lines li { overflow-wrap: anywhere; }
   /* Home: almost invisible until the pointer or the keyboard finds it, then it glows. Under the Sketcher
      panel (z 4), so a closing panel uncovers it; gone while the panel is open. */
   #home { position: fixed; left: 12px; top: 12px; z-index: 3; display: flex; align-items: center; justify-content: center;

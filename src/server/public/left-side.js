@@ -6,6 +6,7 @@ import { FLY, WAKE, WAKE_MS, outQuad } from './firefly-orbit.js';
 import { MENU_W, FLY_MS, spotOf, wanderAt, wanderParams, fieldLayout, dotLook, flightAt, flyerAlpha, leaveOrder } from './creation-screen.js';
 import { nameOf } from './agent-list.js';
 import { renderMarkdown } from './markdown.js';
+import { capabilityView, capabilityNodes, capabilityKeeper } from './capability-view.js';
 import { handOver, nameArrives, nameTyped, oneMoment, lightOnce, keepUnsent, takeUnsent } from './new-agent.js';
 
 export const SIT_MS = FLY_MS - 180;   // 600: the mark answers this long after the first flyer leaves
@@ -222,6 +223,12 @@ export function mountLeftSide({ doc = document, reduced = false, store = localSt
   const flashSide = () => { if (mark && !moment.quiet()) mark.notice(reduced); };
   const T = () => timings(reduced);
   const later = (fn, ms) => { const h = win.setTimeout(fn, ms); timers.push(h); return h; };
+  // P12: the map is kept fresh while the person builds, and drawn under the live Create card.
+  let cap = { map: null, building: false }, capHost = null;
+  const drawCap = () => { if (capHost) capHost.replaceChildren(...capabilityNodes(doc, capabilityView(cap.map, name, cap.building))); };
+  const caps = capabilityKeeper({ fetch: (...x) => win.fetch(...x), later, clear: h => win.clearTimeout(h),
+    onMap: (map, building) => { cap = { map, building }; drawCap(); } });
+  const touchCaps = () => caps.touch(`/api/agents/${encodeURIComponent(id)}`);
   const gap = () => parseFloat(win.getComputedStyle ? win.getComputedStyle(panel).left : 0) || 0;   // the floating panel's gap from the window edge (its CSS left)
   const geo = () => { const W = win.innerWidth, H = win.innerHeight, fw = Math.max(160, W - MENU_W), L = markSize(fw, H); return { W, H, fw, L, cx: fw / 2, cy: H / 2 }; };
 
@@ -273,7 +280,7 @@ export function mountLeftSide({ doc = document, reduced = false, store = localSt
     refreshHidden();
     const prefix = res.prefix;
     if (plan.setAt <= t) setMark(prefix); else later(() => setMark(prefix), plan.setAt - t);
-    schedulePoll();
+    schedulePoll(); touchCaps();
   }
   /* E1: a hand rename (saved). It uses up the name's moment with no light, and keeps our name in step,
      so the next turn's refresh sees no change and nothing lights for words the person typed. */
@@ -288,7 +295,7 @@ export function mountLeftSide({ doc = document, reduced = false, store = localSt
 
   function start(a, still) {
     timers.forEach(h => win.clearTimeout(h)); timers = []; flyers = []; sorters = []; glows = new Map();
-    id = a.id; name = nameOf(a); files = a.dna || [];
+    id = a.id; name = nameOf(a); files = a.dna || []; cap = { map: null, building: false }; capHost = null; touchCaps();
     heldWhole = false; wasKept = kept(store, a); turns = []; drop(); moment.end();
     if (wasKept) store['left.kept.' + id] = '1';
     nameArrives(store, id, { after: name, atStart: true });   // an agent that loads named never lights later
@@ -504,7 +511,8 @@ export function mountLeftSide({ doc = document, reduced = false, store = localSt
     const p = doc.createElement('p'); p.textContent = cardLine(name);
     const b = doc.createElement('button'); b.type = 'button'; b.textContent = 'Create';
     b.addEventListener('click', () => keep(b));
-    card.append(p, b);
+    capHost = doc.createElement('div'); capHost.className = 'caps'; drawCap();   // what it will be good at, as it is created
+    card.append(p, capHost, b);
     if (after && after.isConnected) after.after(card); else log.append(card);
     log.scrollTop = log.scrollHeight;
   }

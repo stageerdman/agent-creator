@@ -1,7 +1,7 @@
 // The capability map on screen: updates/2026-11-30 CAPABILITY-ON-SCREEN.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { capabilityView, streamCapabilities, mountCapabilities } from './capability-view.js';
+import { capabilityView, streamCapabilities, mountCapabilities, capabilityKeeper } from './capability-view.js';
 
 const map = {
   good: [{ text: 'Dutch VAT for freelancers', from: ['kb/vat.md', 'notes/vat.md', 'kb/vat.md'] }],
@@ -73,6 +73,25 @@ test('mountCapabilities: stale builds and draws the new map; a failed build keep
     fetch: routes({ map, stale: true }, () => sse('event: error\ndata: {"kind":"bad-output"}\n\n')) });
   assert.match(d2.host.textContent, /Dutch VAT/);
   assert.doesNotMatch(d2.host.textContent, /Mapping/);
+});
+
+test('capabilityKeeper: a burst of refreshes reads once; a switch drops the old agent\'s answer', async () => {
+  const timers = new Map(); let n = 0;
+  const later = (fn) => { timers.set(++n, fn); return n; }, clear = h => timers.delete(h);
+  const reads = [], heard = [];
+  const fetch = async url => { reads.push(url); return new Response(JSON.stringify({ map: { good: [{ text: url, from: [] }] }, stale: false })); };
+  const keeper = capabilityKeeper({ fetch, later, clear, onMap: (m, b) => heard.push([m && m.good[0].text, b]) });
+  keeper.touch('/a'); keeper.touch('/a'); keeper.touch('/a');
+  assert.equal(timers.size, 1, 'one timer for the burst');
+  const [first] = timers.values(); timers.clear(); first();
+  await new Promise(r => setTimeout(r, 0));
+  assert.deepEqual(reads, ['/a/capabilities']);
+  assert.deepEqual(heard, [['/a/capabilities', false]]);
+
+  keeper.touch('/a'); const [stale] = timers.values(); timers.clear();
+  stale(); keeper.touch('/b');   // the user moved to another agent while /a was being read
+  await new Promise(r => setTimeout(r, 0));
+  assert.equal(heard.length, 1, 'the old agent\'s map is never drawn for the new one');
 });
 
 test('mountCapabilities: demo or an unreadable map draws the empty rows and builds nothing', async () => {
