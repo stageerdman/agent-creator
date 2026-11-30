@@ -27,7 +27,7 @@ export function requireWorkflow(name) {
 // The files a workflow reads (a removed file is in none).
 export const workflowFiles = (files, name) => files.filter((file) => !file.removed && file.feeds.some(FEED_OF[requireWorkflow(name)]));
 
-const isLeftOut = (file) => file.decision?.fix === "leave-out";
+export const isLeftOut = (file) => file.decision?.fix === "leave-out";
 const STARTS = 300;
 
 // Must this file be read (again)? `seenNow` is the original's size:mtime now.

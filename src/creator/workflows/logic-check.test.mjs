@@ -101,7 +101,7 @@ test("D: a run that broke off shows as paused, also after a restart",async () =>
 
 // F. Leave out only flags the file; it stays in feed "rag", so the Knowledge
 // list shows the row again after a reload (the page dropped it on done).
-test("F: a left-out Knowledge file is out of the Knowledge list after the run", { todo: "bug F" }, async () => {
+test("F: a left-out Knowledge file is out of the Knowledge list after the run", async () => {
   const { id, run } = await setup({ files: [onDisk("a.md"), onDisk("v.mp4", { text: "media" })], outcomes: { "/d/v.mp4": ["no-audio"] } });
   await run();
   const { files } = await store.loadAgent(id);

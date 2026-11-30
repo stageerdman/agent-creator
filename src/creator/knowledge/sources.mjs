@@ -7,14 +7,17 @@
 import { BadInput, NotFound } from "../errors.mjs";
 import { addFiles, feedOf, normalPath } from "../files.mjs";
 import { sectionFiles, unassignFile } from "../sections.mjs";
+import { isLeftOut } from "../workflows/gate.mjs";
 
 export const KNOWLEDGE_FEED = "rag";
 
 // → [{ path, name, size, state, text, embed, title, note }], in list order;
-// a file taken out but still baked in shows "removed".
+// a file taken out but still baked in shows "removed". One the user left
+// out at the Problems gate is not listed (workflows/gate.mjs).
 export function sourcesOf(files) {
   const byPath = new Map(files.map((file) => [file.path, file]));
-  return sectionFiles(files, KNOWLEDGE_FEED).map((source) => {
+  const listed = sectionFiles(files, KNOWLEDGE_FEED).filter((source) => !isLeftOut(byPath.get(source.path)));
+  return listed.map((source) => {
     const { embed = null, title = null, note = null } = byPath.get(source.path);
     return { ...source, embed, title, note };
   });
