@@ -19,8 +19,9 @@ None.
 
 ## For Uncle Bob (backend)
 
-Not built in this round:
-- P6: a real agent file (zip) for Export and Import, replacing `export-import-mock.js`.
-- P7: keep the chosen face (seed) with the agent.
-- P11: keep the trait values with the agent, next to P7.
-- P9: a talk store (many talks per agent: list, search, open, continue, New talk, rename, delete), replacing `chat-history-mock.js`.
+30 Nov, Uncle Bob closed the server side:
+- **P7 + P11 · done (server)**: `PUT /api/agents/:id/look` keeps the face seed and trait values with the agent, and `GET /api/agents/:id` returns them as `look`.
+- **P9 · done (server)**: a talk book per agent (`src/creator/talks/talkBook.mjs`). `GET/POST /api/agents/:id/talks` (`?q=` searches), `GET`, `PUT {title}` and `DELETE /api/agents/:id/talks/:talkId`. `POST /talk` continues the open talk, and its SSE `done` event carries `talkId`.
+- **Still on mocks on the client**: `identity-view.js` (look) and `chat-history-mock.js` (talks). Jony wires them to the routes above.
+- **P6 · not built**: a real agent file (zip) for Export and Import waits on the orchestrator's ethics decision (`issues.txt` line 111, `update v1.md` open question 2). `export-import-mock.js` stays until then.
+- **Nested folders**: chat, drop and pick of nested folders already reach the server and the DNA. Covered by `src/server/agents.test.mjs:77-89`, `src/server/material.test.mjs:43`, `src/creator/folderScan.test.mjs:28`, `src/creator/agentMaterial.test.mjs:29` and `src/creator/files.test.mjs:12`.
