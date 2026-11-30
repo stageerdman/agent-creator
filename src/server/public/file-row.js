@@ -23,29 +23,31 @@ export function fileRow({ doc = document, path, name = path, where, remove, rest
     out: () => ` taken out of ${where} · still on this Mac · `, count: '', title: '', ...words };
   const li = el('li', 'file-row'); li.setAttribute('data-path', path);
   let state = 'rest', note = '', err = false, btn = null, label = null, removed = null;
+  let folder = '';   // G22: shown in quiet text after the name only when another row has the same name
+  const named = () => { label = el('span', 'row-name', name); return folder ? [label, el('span', 'row-note row-folder', folder)] : [label]; };
 
   const verb = (text, aria, kind) => { const b = el('button', 'row-verb', text); b.type = 'button'; b.setAttribute('aria-label', aria); b.addEventListener('click', () => act(kind)); return b; };
   let run = null;   // a workflow run's view of the row (run-view.js): its nodes after the name, Remove hidden
   const drawRun = () => {
-    label = el('span', 'row-name', name); btn = null;
+    const head = named(); btn = null;
     if (run.out) label.classList.add('out');
     li.setAttribute('data-run', run.mark || 'on');
     li.classList.toggle('problem', !!run.group);
     if (run.group) { li.setAttribute('role', 'group'); li.setAttribute('aria-label', run.group); } else { li.removeAttribute('role'); li.removeAttribute('aria-label'); }
-    li.replaceChildren(label, ...run.nodes);
+    li.replaceChildren(...head, ...run.nodes);
   };
   const draw = () => {
     if (run) return drawRun();
     ['data-run', 'role', 'aria-label'].forEach(a => li.removeAttribute(a)); li.classList.remove('problem');
     li.setAttribute('data-state', state);
-    label = el('span', 'row-name', name); btn = null;
+    const head = named(); btn = null;
     if (w.title) label.setAttribute('title', w.title);
     const line = text => { const s = el('span', 'row-note' + (err ? ' err' : ''), text); if (err) s.setAttribute('role', 'alert'); return s; };
-    if (state === 'rest') { btn = verb(w.verb, w.verbLabel, 'remove'); li.replaceChildren(label, ...(w.count ? [el('span', 'row-note', w.count)] : []), ...(note ? [line(note)] : []), btn); }
-    else if (state === 'taking') li.replaceChildren(label, el('span', 'row-note', w.taking));
-    else if (state === 'putting') li.replaceChildren(label, el('span', 'row-note', learn ? 'Learning…' : 'Putting back…'));
+    if (state === 'rest') { btn = verb(w.verb, w.verbLabel, 'remove'); li.replaceChildren(...head, ...(w.count ? [el('span', 'row-note', w.count)] : []), ...(note ? [line(note)] : []), btn); }
+    else if (state === 'taking') li.replaceChildren(...head, el('span', 'row-note', w.taking));
+    else if (state === 'putting') li.replaceChildren(...head, el('span', 'row-note', learn ? 'Learning…' : 'Putting back…'));
     else { label.classList.add('out'); btn = verb('Undo', w.undoLabel, 'undo');
-      li.replaceChildren(label, el('span', 'row-note', w.out(removed)), btn, ...(note ? [line(' ' + note)] : [])); }
+      li.replaceChildren(...head, el('span', 'row-note', w.out(removed)), btn, ...(note ? [line(' ' + note)] : [])); }
   };
   const go = (event, text = '', bad = false) => { state = nextState(state, event); note = text; err = bad; draw(); };
   const focus = () => { if (btn && btn.focus) btn.focus(); };
@@ -73,5 +75,8 @@ export function fileRow({ doc = document, path, name = path, where, remove, rest
      * o: { mark: 'doubt' | 'fail' (the dot), out (name at 40 %), group (a problem row: role=group with this label) }. */
     show(nodes, o = {}) { run = nodes ? { nodes, ...o } : null; draw(); },
     get name() { return name; },
+    /* G22: the folder in quiet text after the name ('' hides it). */
+    set folder(text) { text = text || ''; if (text === folder) return; folder = text; draw(); },
+    get folder() { return folder; },
   };
 }

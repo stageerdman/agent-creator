@@ -194,7 +194,7 @@ export async function mountAgentPage({ doc = document, fetch = window.fetch.bind
         const link = el('a', '', x.name); link.href = '#';
         link.addEventListener('click', e => {
           e.preventDefault(); pick(1);
-          const row = dnaApi && dnaApi.rowFor(x.name);
+          const row = dnaApi && dnaApi.rowByName(x.name);
           if (row) { row.li.scrollIntoView({ block: 'center' }); row.light(); row.focus(); }
         });
         p.append(link);

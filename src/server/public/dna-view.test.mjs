@@ -44,7 +44,7 @@ function fakeDoc() {
     scrollIntoView() {} focus() { doc.activeElement = this; this.fire('focus'); } click() { return this.fire('click'); }
     querySelectorAll(sel) { const cls = sel.replace(/^\./, ''), out = []; const walk = n => n.children.forEach(c => { if (c._cls.has(cls)) out.push(c); walk(c); }); walk(this); return out; }
   }
-  const doc = { activeElement: null, defaultView: { setTimeout: () => 0, clearTimeout: () => {} },
+  const doc = { activeElement: null, defaultView: { setTimeout: () => 0, clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {} },
     createElement: t => new Node(t), createTextNode: t => Object.assign(new Node('#text'), { _text: String(t) }), createDocumentFragment: () => new Node('#frag') };
   return doc;
 }
@@ -66,15 +66,83 @@ test('2.2. no Skills part when there are none; one when there are', async () => 
   assert.equal(some.host.querySelectorAll('.skill')[0].textContent, 'Pricing · 2 files');
 });
 
-test('2.3. Made from leaves out what is in Knowledge; rowFor finds a row by path or basename', async () => {
+test('2.3. Made from leaves out what is in Knowledge; rowFor finds a row by its full path only (G22)', async () => {
   const fetch = fakeFetch({ 'GET /knowledge/sources': { sources: [{ path: 'docs/k.pdf', name: 'k.pdf' }] } });
   const { api, host } = await mount(fakeDoc(), fetch, { dna: [{ id: 'docs/k.pdf', name: 'k.pdf' }, { id: 'a/x.md', name: 'x.md' }] });
   const [made, rag] = [host.children[1], host.children[2]];
   assert.deepEqual(made.querySelectorAll('row-name').map(n => n.textContent), ['x.md']);
   assert.deepEqual(rag.querySelectorAll('row-name').map(n => n.textContent), ['k.pdf']);
-  assert.equal(api.rowFor('k.pdf').path, 'docs/k.pdf');
+  assert.equal(api.rowFor('docs/k.pdf').path, 'docs/k.pdf');
   assert.equal(api.rowFor('a/x.md').path, 'a/x.md');
+  assert.equal(api.rowFor('k.pdf'), null);
   assert.equal(api.rowFor('nope.md'), null);
+  assert.deepEqual(host.querySelectorAll('row-folder'), [], 'no folder while names are unique');
+});
+
+test('G22. two rows with the same name each show their folder in quiet text', async () => {
+  const fetch = fakeFetch({ 'GET /knowledge/sources': { sources: [{ path: 'Module 1/notes.pdf', name: 'notes.pdf' }, { path: 'Module 2/notes.pdf', name: 'notes.pdf' }, { path: 'k.pdf' }] } });
+  const { api, host } = await mount(fakeDoc(), fetch);
+  assert.notEqual(api.rowFor('Module 1/notes.pdf'), api.rowFor('Module 2/notes.pdf'));
+  assert.deepEqual(host.querySelectorAll('row-folder').map(n => n.textContent), ['Module 1', 'Module 2']);
+  assert.deepEqual(api.rowFor('Module 2/notes.pdf').li.children.slice(0, 2).map(n => n.textContent), ['notes.pdf', 'Module 2']);
+});
+
+/* Add… with picked files: the input's change, and the calls it makes. */
+const pick = async (host, files) => {
+  const input = host.children[2].querySelectorAll('add-line')[0].children[1];
+  input.files = files;
+  await input.fire('change');
+};
+const rowText = li => li.children.map(n => n.textContent);
+
+test('G23. a failed Add keeps its row: Couldn’t add it · Try again (Adding…) · Leave out', async () => {
+  let fail = true; const calls = [];
+  const routes = { 'POST /sections/knowledge/files': () => { if (fail) throw new Error('down'); return { ok: true }; }, 'PUT /sources': { ok: true }, 'POST /workflows/knowledge': {}, 'DELETE /knowledge/sources': { ok: true } };
+  const base = fakeFetch(routes, calls);
+  const fetch = async (u, o) => { try { return await base(u, o); } catch { return new Response('no', { status: 500 }); } };
+  const { api, host } = await mount(fakeDoc(), fetch);
+  await pick(host, [{ name: 'notes.pdf', size: 10 }]);
+  const row = api.rowFor('notes.pdf');
+  assert.ok(row, 'the row stays');
+  assert.deepEqual(rowText(row.li), ['notes.pdf', 'Couldn’t add it', 'Try again', 'Leave out']);
+  assert.ok(!calls.some(c => c.startsWith('POST /workflows')), 'no run for a file that did not get in');
+  fail = false;
+  const again = row.li.children[2].click();
+  assert.deepEqual(rowText(row.li), ['notes.pdf', 'Adding…']);
+  await again;
+  assert.ok(calls.includes('PUT /sources?path=notes.pdf'));
+  assert.ok(!rowText(row.li).includes('Couldn’t add it'));
+});
+
+test('G23. Leave out takes the failed row away', async () => {
+  const fetch = fakeFetch({});
+  const { api, host } = await mount(fakeDoc(), fetch);
+  await pick(host, [{ name: 'notes.pdf', size: 10 }]);
+  const row = api.rowFor('notes.pdf');
+  await row.li.children[3].click();
+  assert.equal(api.rowFor('notes.pdf'), null);
+  assert.equal(host.children[2].querySelectorAll('file-row').length, 0);
+});
+
+test('G2. in a plain browser a file over 50 MB is not sent: Too big · Add it in the app · Leave out', async () => {
+  const calls = [];
+  const fetch = fakeFetch({ 'POST /sections/knowledge/files': { ok: true }, 'PUT /sources': { ok: true } }, calls);
+  const { api, host } = await mount(fakeDoc(), fetch);
+  await pick(host, [{ name: 'talk.mp4', size: 60 * 1024 * 1024 }]);
+  const row = api.rowFor('talk.mp4');
+  assert.deepEqual(rowText(row.li), ['talk.mp4', 'Too big to send from a browser · Add it in the app', 'Leave out']);
+  assert.ok(!calls.some(c => c.startsWith('POST /sections') || c.startsWith('PUT /sources')), 'nothing sent');
+  await row.li.children[2].click();
+  assert.equal(api.rowFor('talk.mp4'), null);
+});
+
+test('G2. inside the Mac app there is no 50 MB limit', async () => {
+  const calls = [], doc = fakeDoc();
+  doc.defaultView.__TAURI_INTERNALS__ = {};
+  const fetch = fakeFetch({ 'POST /sections/knowledge/files': { ok: true }, 'PUT /sources': { ok: true } }, calls);
+  const { host } = await mount(doc, fetch);
+  await pick(host, [{ name: 'talk.mp4', size: 60 * 1024 * 1024 }]);
+  assert.ok(calls.includes('PUT /sources?path=talk.mp4'));
 });
 
 test('2.4. RAG Remove calls DELETE and the row is taken out', async () => {
