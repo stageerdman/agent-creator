@@ -37,7 +37,15 @@
   .part + .part { margin-top: 22px; }
   h2 { margin: 0 0 6px; font-size: 13px; font-weight: 500; color: var(--quiet); }
   .names { margin: 0; padding: 0; list-style: none; } .names li { overflow-wrap: anywhere; }
-  .none, .quality { margin: 0; } .none { color: var(--quiet); }
+  .none { margin: 0; color: var(--quiet); }
+  /* Quality (quality-view.js): plain on purpose. No colour, no motion; reasons first, the number last and small. */
+  .quality { font-size: 13px; }
+  .quality p, .quality h3 { margin: 0; }
+  .q-note, .q-studying, .q-score, .q-refs summary { color: var(--quiet); }
+  .q-likeness { margin-top: 10px; } .q-likeness h3 { font-size: 13px; font-weight: 500; }
+  .q-lines { margin: 4px 0 0; padding: 0; list-style: none; } .q-lines li { overflow-wrap: anywhere; }
+  .q-score { margin-top: 4px !important; font-size: 12px; }
+  .q-refs { margin-top: 10px; } .q-refs summary { cursor: pointer; }
   .instructions { max-height: 40vh; overflow: auto; padding-right: 4px; }
   #not-yet { margin: 32px 0 0; text-align: center; color: var(--quiet); }
   /* Talk: the log, then the box, held at the bottom of the window. */

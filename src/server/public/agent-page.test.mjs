@@ -15,19 +15,17 @@ test('G1. three words: skills with files are Good at; Knowledge and empty skills
   assert.deepEqual(profileLevels().good, []);
 });
 
-test('G2. DNA in order: instructions, made from, RAG files, quality', () => {
+test('G2. DNA in order: instructions, made from, RAG files (quality is quality-view.js)', () => {
   const ds = dnaSections({
     instructions: '  Be kind.  ',
     dna: [{ name: 'a', state: 'processed' }, { name: 'b', state: 'processing' }, { name: 'c', state: 'removed' }],
     knowledge: [{ name: 'k.pdf' }],
   });
-  assert.deepEqual(Object.keys(ds), ['instructions', 'madeFrom', 'rag', 'quality']);
+  assert.deepEqual(Object.keys(ds), ['instructions', 'madeFrom', 'rag']);
   assert.equal(ds.instructions, 'Be kind.');
   assert.deepEqual(ds.madeFrom, ['a', 'b']);
   assert.deepEqual(ds.rag, ['k.pdf']);
-  assert.equal(ds.quality, '1 of 2 files learned');
-  assert.equal(dnaSections({ dna: [{ name: 'a', state: 'processed' }] }).quality, '1 of 1 file learned');
-  assert.equal(dnaSections().quality, 'No files yet');
+  assert.deepEqual(dnaSections().madeFrom, []);
 });
 
 test('F14. the used line names each thing once, and is empty when nothing was used', () => {

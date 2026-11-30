@@ -51,4 +51,8 @@ part.
 
 ## Status
 
-- [x] Phase 1  - [ ] Phase 2  - [ ] Phase 3  - [ ] Phase 4
+- [x] Phase 1  - [x] Phase 2  - [x] Phase 3  - [ ] Phase 4
+
+Phases 2–3 live in their own module, `src/server/public/quality-view.js`
+(+ `quality-view.test.mjs`), not in `agent-page.js` (already 200 lines).
+`dnaSections` no longer has the old "N of M files learned" line.

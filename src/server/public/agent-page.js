@@ -4,6 +4,7 @@ import { nameOf, descOf, designHref } from './agent-list.js';
 import { parseEvents } from './left-side.js';
 import { renderMarkdown } from './markdown.js';
 import { lightOnce } from './new-agent.js';
+import { mountQuality } from './quality-view.js';
 
 const uniq = list => [...new Set(list.filter(Boolean))];
 const topicOf = path => { const s = String(path || ''), i = s.indexOf('/'); return i > 0 ? s.slice(0, i) : ''; };
@@ -18,14 +19,12 @@ export function profileLevels({ skills = [], knowledge = [] } = {}) {
   return { good: uniq(good), medium: uniq([...known, ...thin]), not: 'Anything outside these' };
 }
 
-/* G2. The DNA, in this order: instructions → made from → RAG files → quality. */
+/* G2. The DNA, in this order: instructions → made from → RAG files (→ quality, drawn by quality-view.js). */
 export function dnaSections({ instructions = '', dna = [], knowledge = [] } = {}) {
-  const made = live(dna), learned = made.filter(f => f.state === 'processed').length;
   return {
     instructions: String(instructions || '').trim(),
-    madeFrom: made.map(f => f.name),
+    madeFrom: live(dna).map(f => f.name),
     rag: live(knowledge).map(f => f.name),
-    quality: made.length ? `${learned} of ${made.length} file${made.length === 1 ? '' : 's'} learned` : 'No files yet',
   };
 }
 
@@ -122,11 +121,13 @@ export async function mountAgentPage({ doc = document, fetch = window.fetch.bind
   const names = (list, none) => { if (!list.length) return el('p', 'none', none); const u = el('ul', 'names'); for (const n of list) u.append(el('li', '', n)); return u; };
   const ins = ds.instructions ? el('div', 'instructions md') : el('p', 'none', 'No instructions yet');
   if (ds.instructions) ins.append(renderMarkdown(doc, ds.instructions));
+  const quality = el('div', 'quality');
   $('#dna').replaceChildren(
     part('Instructions', ins),
     part('Made from', names(ds.madeFrom, 'No files yet')),
     part('RAG files', names(ds.rag, 'None in Knowledge')),
-    part('Quality', el('p', 'quality', ds.quality)));
+    part('Quality', quality));
+  mountQuality({ doc, host: quality, fetch, base, name: nameOf(a), demo });   // not awaited: a build can take a while
 
   // The switch: Profile | DNA. Arrow keys move between the two, like any segmented control.
   const tabs = [$('#tab-profile'), $('#tab-dna')], panes = [$('#profile'), $('#dna')];
