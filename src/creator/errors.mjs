@@ -15,6 +15,13 @@ export class AgentNotFound extends NotFound {
   }
 }
 
+export class TalkNotFound extends NotFound {
+  constructor(agentId, talkId) {
+    super(`Agent "${agentId}" has no talk "${talkId}".`);
+    this.name = "TalkNotFound";
+  }
+}
+
 // A file with no plain text in it (binary, empty, a broken PDF). `reason` is
 // the short word the file record keeps so the screen can say why.
 export class CantExtract extends Error {
