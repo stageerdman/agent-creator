@@ -31,7 +31,7 @@ test('middleTruncate keeps both ends past 40 characters', () => {
 
 test('receipt line: only the non-zero parts, thousands, one file, first grant', () => {
   const card = { state: 'granted', name: 'Courses', receipt: { files: 1212, media: 40, scans: 3, unreadable: 2 } };
-  assert.equal(receiptLine(card), 'Courses · 1,212 files · 40 need a transcript · 3 are scans · 2 can’t be read');
+  assert.equal(receiptLine(card), 'Courses · 1,212 files · 40 recordings need a transcript · 3 are scans · 2 can’t be read');
   assert.equal(receiptLine({ ...card, receipt: { files: 1 } }), 'Courses · 1 file');
   assert.equal(receiptLine({ ...card, receipt: { files: 5, scans: 1 }, firstGrant: true }), 'Courses · 5 files · 1 is a scan · You can take it back under Folders.');
   assert.equal(receiptLine({ name: 'Courses' }, { scanning: true, files: 1200 }), 'Courses · 1,200 files…');
@@ -57,11 +57,34 @@ test('the asking card: title, hint with full path in title, fine print only on t
   assert.equal(next.querySelector('.fine'), null);
 });
 
-test('only asking folder cards are shown', () => {
+test('only asking folder cards are shown live', () => {
   const { log, fc } = setup(() => json({}));
   assert.equal(fc.show(ask({ state: 'granted' })), null);
   assert.equal(fc.show({ kind: 'create' }), null);
   assert.equal(log.children.length, 0);
+});
+
+test('restore after a reload: open comes back open, answered as its quiet line', () => {
+  const { log, fc } = setup(() => json({}));
+  fc.restore(ask());
+  assert.equal(log.querySelectorAll('button').length, 2);
+  assert.equal(fc.asking(), true);
+  for (const [card, text] of [
+    [ask({ id: 'g', state: 'granted', name: 'Courses', receipt: { files: 3 } }), 'Courses · 3 files'],
+    [ask({ id: 'd', state: 'denied' }), 'Not now'],
+    [ask({ id: 'a', state: 'already', name: 'Tony' }), 'Already sees Tony'],
+  ]) {
+    const { log: l, fc: f } = setup(() => json({}));
+    const el = f.restore(card);
+    assert.ok(el.classList.contains('quiet'));
+    assert.equal(el.textContent, text);
+    assert.equal(el.querySelectorAll('button').length, 0);
+    assert.notEqual(el.querySelector('[role="status"]'), null);
+    assert.equal(l.children.length, 1);
+    assert.equal(f.asking(), false);
+  }
+  assert.equal(fc.restore({ kind: 'create', state: 'granted' }), null);
+  assert.equal(fc.restore(null), null);
 });
 
 test('Browse Folder: Choosing…, the pick, the live count, then the quiet receipt', async () => {
@@ -84,7 +107,7 @@ test('Browse Folder: Choosing…, the pick, the live count, then the quiet recei
   const card = log.querySelector('.card.folder');
   assert.ok(card.classList.contains('quiet'));
   assert.equal(card.querySelectorAll('button').length, 0);
-  assert.equal(card.textContent, 'Courses · 3 files · 1 need a transcript · You can take it back under Folders.');
+  assert.equal(card.textContent, 'Courses · 3 files · 1 recording needs a transcript · You can take it back under Folders.');
   assert.equal(card.querySelector('strong').textContent, 'Courses');
   assert.equal(card.querySelector('[role="status"]') !== null, true);
   assert.equal(dones.length, 1);

@@ -303,7 +303,7 @@ export function mountLeftSide({ doc = document, reduced = false, store = localSt
     nameArrives(store, id, { after: name, atStart: true });   // an agent that loads named never lights later
     const unsent = takeUnsent(store, id); if (unsent) box.value = giveBack(box.value, [unsent]);   // W4: back on Edit
     log.replaceChildren(); for (const m of a.chat || []) { const you = m.who === 'you'; line(you ? 'you' : 'sketcher', m.text, !you); }   // the talk so far, after a reload too: same renderer as live
-    if (a.folderCard && a.folderCard.state === 'asking') folderCards.restore(a.folderCard);   // only a question still open comes back
+    if (a.folderCard) folderCards.restore(a.folderCard);   // open comes back open, answered as its quiet line
     known = new Map(files.map(f => [f.id, f.state]));
     const res = gatheredFiles(files); prev = { shown: res.shown, live: res.live };
     flown = new Set(files.filter(f => f.state === 'processed').map(f => f.id));

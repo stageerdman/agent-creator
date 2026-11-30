@@ -15,6 +15,7 @@ export function middleTruncate(s, max = 40) {
   return s.slice(0, head) + '…' + s.slice(s.length - (keep - head));
 }
 
+const ANSWERED = new Set(['granted', 'denied', 'already']);
 const count = n => Number(n || 0).toLocaleString('en-US');
 const filesWord = n => `${count(n)} ${n === 1 ? 'file' : 'files'}`;
 
@@ -26,7 +27,7 @@ export function receiptParts(card, { scanning = false, files = 0 } = {}) {
   if (c.state === 'already') return [{ text: 'Already sees ' }, { text: name, strong: true }];
   const r = c.receipt || {};
   const rest = [filesWord(r.files || 0)];
-  if (r.media) rest.push(`${count(r.media)} need a transcript`);
+  if (r.media) rest.push(`${count(r.media)} ${r.media === 1 ? 'recording needs' : 'recordings need'} a transcript`);
   if (r.scans) rest.push(`${count(r.scans)} ${r.scans === 1 ? 'is a scan' : 'are scans'}`);
   if (r.unreadable) rest.push(`${count(r.unreadable)} can’t be read`);
   if (c.firstGrant) rest.push('You can take it back under Folders.');
@@ -107,5 +108,15 @@ export function mountFolderCard({ doc, win, log, getId, onFiles = () => {}, onDo
     log.scrollTop = log.scrollHeight;
     return el;
   }
-  return { show, restore: card => show(card), asking: () => !!live };
+  /* After a reload: a card still asking comes back open; an answered one as its quiet line. */
+  function restore(card) {
+    if (!card || card.kind !== 'folder') return null;
+    if (card.state === 'asking') return show(card);
+    if (!ANSWERED.has(card.state)) return null;
+    const el = doc.createElement('div'); el.className = 'card folder quiet'; el.setAttribute('data-card', card.id);
+    el.append(lineOf(receiptParts(card)));
+    log.append(el);
+    return el;
+  }
+  return { show, restore, asking: () => !!live };
 }
