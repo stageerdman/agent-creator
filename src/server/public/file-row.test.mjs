@@ -66,6 +66,25 @@ test('Undo failed: still removed, with the plain line; nothing lit', async () =>
   assert.equal(r.state, 'removed'); assert.match(noteOf(r.li), /Try again/); assert.deepEqual(lit, []);
 });
 
+test('show: a run’s nodes after the name, Remove hidden, the mark and group set; null brings the row back', () => {
+  const { doc, r } = row({ remove: async () => {} });
+  const n = doc.createElement('span'); n.className = 'row-note'; n.textContent = 'Needs a look · Some text came out as junk';
+  r.show([n], { mark: 'doubt', group: 'tax.md, Needs a look, Some text came out as junk' });
+  assert.equal(verbOf(r.li), undefined);
+  assert.equal(r.li.children[1], n);
+  assert.equal(r.li.getAttribute('data-run'), 'doubt');
+  assert.equal(r.li.getAttribute('role'), 'group');
+  assert.equal(r.li.getAttribute('aria-label'), 'tax.md, Needs a look, Some text came out as junk');
+  assert.ok(r.li.classList.contains('problem'));
+  r.show([n], { out: true });
+  assert.ok(r.li.children[0].classList.contains('out'));
+  assert.equal(r.li.getAttribute('data-run'), 'on'); assert.equal(r.li.getAttribute('role'), null);
+  r.show(null);
+  assert.equal(verbOf(r.li).textContent, 'Remove');
+  assert.equal(r.li.getAttribute('data-run'), null); assert.ok(!r.li.classList.contains('problem'));
+  assert.equal(r.name, 'tax.md');
+});
+
 test('add: Learning… then lit; a file with no text says so and nothing lights; a failure takes the row off', async () => {
   const a = row(); const d = later();
   a.doc.body.append(a.r.li);

@@ -12,7 +12,7 @@ class El {
   set textContent(v) { this.children = []; this._text = String(v); }
   setAttribute(k, v) { this.attrs[k] = String(v); } getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; } removeAttribute(k) { delete this.attrs[k]; }
   append(...n) { for (const c of n) { const x = typeof c === 'string' ? this.ownerDocument.createTextNode(c) : c; if (x.parentNode) x.remove(); x.parentNode = this; this.children.push(x); } }
-  prepend(...n) { const old = this.children; this.children = []; this.append(...n); this.children.push(...old); }
+  prepend(...n) { const old = this.children.filter(c => !n.includes(c)); this.children = []; this.append(...n); this.children.push(...old); }
   replaceChildren(...n) { for (const c of this.children) c.parentNode = null; this.children = []; this._text = ''; this.append(...n); }
   remove() { if (this.parentNode) { this.parentNode.children = this.parentNode.children.filter(c => c !== this); this.parentNode = null; } }
   after(...n) { const p = this.parentNode; if (!p) return; const i = p.children.indexOf(this); for (const c of n) { if (c.parentNode) c.remove(); c.parentNode = p; } p.children.splice(i + 1, 0, ...n); }
