@@ -1,6 +1,6 @@
 // The creator's HTTP surface: thin wrappers over src/creator's use cases.
 // A missing agent throws AgentNotFound; the app's error handler makes it a 404.
-// Files, sections and texts are in material.mjs.
+// Files, sections and texts are in material.mjs; talking to the agent in talks.mjs.
 
 import { allocations } from "../../creator/index.mjs";
 import { readJson, requireMessage, sendJson, streamEvents } from "../http.mjs";
@@ -48,16 +48,6 @@ export function agentRoutes(agents) {
     "POST /api/agents/:id/stop": async (_req, res, { params, traceId }) => {
       await agents.get(params.id);
       sendJson(res, 200, agents.stop(params.id, { traceId }));
-    },
-
-    // Talk to the kept agent itself. SSE: delta* → done { say, used: [{ kind, name }], sources: [{ file, passage }] } | error.
-    "POST /api/agents/:id/talk": async (req, res, { params, traceId }) => {
-      const message = requireMessage(await readJson(req));
-      await agents.canTalk(params.id); // 404 / 400 (not created yet) before the stream opens
-      await streamEvents(res, traceId, async ({ send, signal }) => {
-        const onSay = (text) => send("delta", { text });
-        send("done", await agents.talk(params.id, message, { onSay, signal, traceId }));
-      });
     },
 
     // ?keep=1: an edit from the created agent's own page; it stays created.

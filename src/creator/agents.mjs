@@ -11,6 +11,7 @@ import { creatorTurn } from "./creatorTurn.mjs";
 import { createTurnLanes } from "./turnLanes.mjs";
 import { createLogger } from "../log/logger.mjs";
 import { createTalk } from "./agentTalk.mjs";
+import { createTalkBook } from "./talks/talkBook.mjs";
 import { cleanLook } from "./look.mjs";
 import { createSourceMemory } from "./sourceText/memory.mjs";
 import { createKnowledgeBase } from "./knowledge/knowledgeBase.mjs";
@@ -85,6 +86,7 @@ export function createAgents({
   const material = createMaterial({ store, memory, forget, now });
   const capability = createCapabilityBuilder({ store, engine, memory, now });
   const lanes = createTurnLanes();
+  const book = createTalkBook({ store, now });
 
   // The turn itself. The patch is applied to the draft as it is *after* the
   // reply, so nothing saved meanwhile is lost. Autosaved before resolving;
@@ -133,7 +135,14 @@ export function createAgents({
   return {
     ...material,
     ...createTexts({ store, material, now }),
-    ...createTalk({ store, engine, memory, knowledge }),
+    ...createTalk({ store, engine, memory, knowledge, book }),
+    // The talks with a kept agent (FULL-UX 4.1-4.3); `get` carries the open one's lines.
+    listTalks: book.list,
+    searchTalks: book.search,
+    readTalk: book.read,
+    startTalk: book.start,
+    renameTalk: book.rename,
+    removeTalk: book.remove,
     ...createKnowledgeBuilder({ store, memory, knowledge, forget, now }),
     ...createPersonaBuilder({ store, engine, memory, forget }),
     ...capability,
@@ -159,7 +168,10 @@ export function createAgents({
     // started (words, dropped files or just a chat) is in it, never out of reach.
     list: async () => (await store.listAgents()).filter((r) => !isUnused(r)).map(summary),
 
-    get: async (id) => view(await store.loadAgent(id)),
+    get: async (id) => {
+      const talk = await book.openLines(id);
+      return view({ ...(await store.loadAgent(id)), talk });
+    },
 
     // One chat turn, in line behind any turn still thinking (`onQueued()`
     // fires when it has to wait; turnLanes.mjs). `stop(id)` ends it as Stopped.

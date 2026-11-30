@@ -15,6 +15,7 @@ import { materialRoutes } from "./routes/material.mjs";
 import { mockRoutes } from "./routes/mock.mjs";
 import { personaRoutes } from "./routes/persona.mjs";
 import { sketcherRoutes } from "./routes/sketcher.mjs";
+import { talkRoutes } from "./routes/talks.mjs";
 import { createAgents, createAgentStore } from "../creator/index.mjs";
 import { summary } from "../creator/agents.mjs";
 import { homeAgents } from "./mock/demoAgents.mjs";
@@ -52,6 +53,7 @@ export function createApp(engine, { store = createAgentStore(), embedder } = {})
     "GET /api/health": async (_req, res) => sendJson(res, 200, await engine.checkCli()),
     "POST /api/ask": askRoute(engine),
     ...agentRoutes(agents),
+    ...talkRoutes(agents),
     ...materialRoutes(agents),
     ...knowledgeRoutes(agents),
     ...personaRoutes(agents),

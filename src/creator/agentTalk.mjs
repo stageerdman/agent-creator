@@ -1,7 +1,8 @@
 // Talking to a kept agent (G4): the agent itself answers, from its system
 // prompt, skill bodies and files, and the passages of its Knowledge files
 // that a search finds for the message (talkPrompt.mjs). The
-// talk is kept in the record; it never changes the draft or the files.
+// talks are kept in the talk book (talks/talkBook.mjs); they never change
+// the draft or the files.
 
 import { askWithBlock } from "./askWithBlock.mjs";
 import { buildTalkMessage, buildTalkPrompt, sourcesOf, usedOf } from "./talkPrompt.mjs";
@@ -10,7 +11,6 @@ import { BadInput, CantEmbed } from "./errors.mjs";
 import { CONTEXT_FILE } from "./persona/personaBuilder.mjs";
 
 const log = createLogger("agentTalk");
-export const TALK_KEEP = 200;
 const TALK_CONTEXT = 40; // earlier lines the agent sees again
 const FILE_CAP = 100_000; // characters per file
 const TOTAL_CAP = 400_000; // characters over all files
@@ -20,8 +20,9 @@ const feedsTalk = (file) => !file.removed && file.text === "ok" && file.feeds.so
 
 // `memory` (sourceText/memory.mjs) holds the files' plain-text copies:
 // talk reads those, never the originals. `knowledge` finds the passages
-// of the agent's Knowledge files closest to what the user says.
-export function createTalk({ store, engine, memory, knowledge }) {
+// of the agent's Knowledge files closest to what the user says. `book`
+// keeps the talks (talks/talkBook.mjs).
+export function createTalk({ store, engine, memory, knowledge, book }) {
   // A model that can't run leaves the answer without excerpts, never fails it.
   async function excerptsFor(id, message, traceId) {
     try {
@@ -67,27 +68,27 @@ export function createTalk({ store, engine, memory, knowledge }) {
   return {
     canTalk,
 
-    // → { say, used: [{ kind, name }], sources: [{ file, passage }] }
+    // → { say, used: [{ kind, name }], sources: [{ file, passage }], talkId }
     // (no sources = the agent's own view). Never resumed: each call gets the
-    // newest system prompt, with the earlier talk in the message.
-    async talk(id, message, { onSay, signal, traceId } = {}) {
+    // newest system prompt, with the earlier talk in the message. `talkId`
+    // picks the talk (default: the open one, or a new one).
+    async talk(id, message, { talkId, onSay, signal, traceId } = {}) {
       const record = await canTalk(id);
+      const earlier = talkId ? (await book.read(id, talkId)).lines : await book.openLines(id);
       const systemPrompt = await store.readText(id, "system-prompt.md");
       const context = await store.readText(id, CONTEXT_FILE);
       const skills = await skillsOf(id, record);
       const files = await filesOf(id, record, traceId);
       const excerpts = await excerptsFor(id, message, traceId);
       const input = {
-        message: buildTalkMessage({ message, talk: (record.talk ?? []).slice(-TALK_CONTEXT) }),
+        message: buildTalkMessage({ message, talk: earlier.slice(-TALK_CONTEXT) }),
         systemPrompt: buildTalkPrompt({ systemPrompt, draft: record.draft, context, skills, files, excerpts }),
       };
       const reply = await askWithBlock(engine, input, "used", { onSay, signal, traceId });
       const used = usedOf(reply.patch, { skills, files, excerpts });
       const sources = sourcesOf(reply.patch, excerpts);
-      const latest = await store.loadAgent(id);
-      const talk = [...(latest.talk ?? []), { who: "you", text: message }, { who: "agent", text: reply.say, used, sources }].slice(-TALK_KEEP);
-      await store.saveDraft(id, { talk });
-      return { say: reply.say, used, sources };
+      const kept = await book.append(id, [{ who: "you", text: message }, { who: "agent", text: reply.say, used, sources }], { talkId });
+      return { say: reply.say, used, sources, talkId: kept.id };
     },
   };
 }

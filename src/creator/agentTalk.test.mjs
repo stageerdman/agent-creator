@@ -44,7 +44,9 @@ test("talk reads the kept copies of knowledge and skill files; no copy, unrouted
   const engine = echoEngine("Hi.");
   const agents = createAgents({ store, engine, embedder: createFakeEmbedder(), readOriginal: () => assert.fail("talk never reads an original") });
   await agents.embedKnowledge(id);
-  assert.deepEqual(await agents.talk(id, "alpha"), { say: "Hi.", used: [], sources: [] }, "no block = own view");
+  const { talkId, ...answer } = await agents.talk(id, "alpha");
+  assert.deepEqual(answer, { say: "Hi.", used: [], sources: [] }, "no block = own view");
+  assert.equal((await agents.listTalks(id)).open, talkId, "the first talk is made and opened");
   const prompt = engine.seen[0].systemPrompt;
   assert.match(prompt, /<knowledge>[\s\S]*\[1\] \(from a\.md\)\nalpha/, "knowledge comes as a retrieved passage");
   assert.ok(!prompt.includes('<file name="a.md">'), "knowledge is never inlined whole");

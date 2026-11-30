@@ -224,6 +224,7 @@ test("talk: the agent itself answers, streams delta+done with what it used, and 
     say: "From your notes:",
     used: [{ kind: "skill", name: "Plan a run" }, { kind: "file", name: "notes/week1.md" }],
     sources: [{ file: "notes/week1.md", passage: "Run 5k on Monday." }],
+    talkId: (await json("GET", `/api/agents/${id}/talks`)).open,
   }, "a used passage is a source, and its file a used file");
   assert.match(systemPrompts.at(-1), /^You are Coach, short and kind\./);
   assert.match(systemPrompts.at(-1), /<skill name="Plan a run">/);
@@ -249,6 +250,31 @@ test("talk: earlier lines go in the message; a missing agent is 404, an empty me
   assert.equal((await call("POST", "/api/agents/0123456789ab/talk", { message: "hi" })).status, 404);
   assert.equal((await call("POST", `/api/agents/${id}/talk`, { message: " " })).status, 400);
   assert.deepEqual((await json("GET", `/api/agents/${await newAgent()}`)).talk, []);
+});
+
+test("talks: start, pick, rename, search and delete talks; the page shows the open one", async () => {
+  scenario = "talk-used";
+  const id = await newAgent();
+  await json("PUT", `/api/agents/${id}/draft`, { name: "Echo" });
+  await json("POST", `/api/agents/${id}/save`);
+  const say = async (message, talkId) => parseSse((await call("POST", `/api/agents/${id}/talk`, { message, talkId })).text).at(-1).data.talkId;
+  const first = await say("the job offer");
+  const fresh = await json("POST", `/api/agents/${id}/talks`);
+  assert.equal(await say("moon trip"), fresh.id, "a new talk is where the next message goes");
+  assert.equal(await say("more on the offer", first), first, "a picked past talk carries on");
+  assert.deepEqual((await json("GET", `/api/agents/${id}`)).talk.map((l) => l.text).slice(-2, -1), ["more on the offer"]);
+
+  const { open, talks } = await json("GET", `/api/agents/${id}/talks`);
+  assert.equal(open, first);
+  assert.deepEqual(talks.map((t) => [t.title, t.count]), [["the job offer", 4], ["moon trip", 2]]);
+  assert.equal((await json("PUT", `/api/agents/${id}/talks/${fresh.id}`, { title: "Space" })).title, "Space");
+  assert.deepEqual((await json("GET", `/api/agents/${id}/talks?q=space`)).map((t) => [t.id, t.line]), [[fresh.id, null]]);
+  assert.equal((await json("GET", `/api/agents/${id}/talks/${first}`)).lines.length, 4);
+
+  assert.deepEqual(await json("DELETE", `/api/agents/${id}/talks/${first}`), { open: fresh.id });
+  assert.equal((await call("GET", `/api/agents/${id}/talks/${first}`)).status, 404);
+  assert.equal((await call("POST", `/api/agents/${id}/talk`, { message: "hi", talkId: first })).status, 404, "404 before the stream opens");
+  assert.equal((await call("POST", `/api/agents/${id}/talk`, { message: "hi", talkId: 7 })).status, 400);
 });
 
 test("look: the chosen face and traits are kept with the agent; a bad look is 400 and keeps the old one", async () => {

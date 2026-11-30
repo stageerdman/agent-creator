@@ -2,11 +2,13 @@
 // material). One folder per agent, `<home>/agents/<id>/agent.json`, so P3
 // can later keep the agent's materials next to it.
 //
-// Record: { id, draft, sessionId, promptId?, handEdited, handLines?, files?, skills?, chat?, talk?, look?, createdAt, updatedAt }.
+// Record: { id, draft, sessionId, promptId?, handEdited, handLines?, files?, skills?, chat?, talk?, talks?, openTalk?, look?, createdAt, updatedAt }.
 // `look` is the face the Identity panel chose: { seed, traits } (look.mjs).
+// `talks`/`openTalk` index the talks with the kept agent (talks/talkBook.mjs);
+// their lines live in `talks/<talkId>.json`.
 // `promptId` is the Sketcher prompt its session began under (sketcher/sketcherSettings.mjs).
 // `chat` is what the Sketcher panel shows again on a reload: [{ who, text }].
-// `talk` is the user's talk with the kept agent: [{ who, text, used? }].
+// `talk` is the one talk of records from before the talk book (moved on first use).
 // `files` is the DNA file list (see files.mjs): paths, sizes, feeds and
 // added-at stamps, never content. Texts the agent is built into (its system
 // prompt, knowledge, skill bodies) are files in the same folder (readText),
@@ -77,8 +79,8 @@ export function createAgentStore({ home = defaultHome(), now = () => new Date() 
     // applyPatch already turns a changed kept agent back into a draft.
     // Fields left out stay as they are.
     // `instructionsFrom`: { files, lines } the persona build wrote the instructions from.
-    saveDraft: (id, { draft, sessionId, promptId, handEdited, handLines, files, skills, chat, talk, look, instructionsFrom }) =>
-      update(id, definedOnly({ draft, sessionId, promptId, handEdited, handLines, files, skills, chat, talk, look, instructionsFrom })),
+    saveDraft: (id, { draft, sessionId, promptId, handEdited, handLines, files, skills, chat, talk, talks, openTalk, look, instructionsFrom }) =>
+      update(id, definedOnly({ draft, sessionId, promptId, handEdited, handLines, files, skills, chat, talk, talks, openTalk, look, instructionsFrom })),
 
     // A text the agent keeps next to its record; "" when never written.
     async readText(id, rel) {
