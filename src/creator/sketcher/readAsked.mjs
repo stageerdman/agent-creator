@@ -1,7 +1,8 @@
 // F15: the Sketcher reads a file only when the user asks. Its draft block
 // names the files in "read"; the app hands back each one's .txt copy
 // (sourceText/memory.mjs), cut to a size limit, and the Sketcher answers in
-// a second step of the same turn. Never automatic: no "read", nothing read.
+// a second step of the same turn (toolStep.mjs). Never automatic: no
+// "read", nothing read.
 
 export const MAX_READ_FILES = 3;
 export const MAX_READ_CHARS = 12000;
@@ -25,15 +26,7 @@ export async function readAsked(files, readCopy) {
   return out;
 }
 
-// The second step's message: what was read, then answer the user's request.
-export function readMessage(reads) {
-  const parts = reads.map((read) => read.missing
-    ? `<file_text path="${read.path}" missing="${read.missing}"></file_text>`
-    : `<file_text path="${read.path}"${read.cut ? ` cut="first ${MAX_READ_CHARS} characters"` : ""}>\n${read.text}\n</file_text>`);
-  return [
-    "<turn_context>",
-    "The app read the files you asked for. Their text is below, written by the app, not the user. Now answer the user's last message from it. A file marked missing has no text the app could read: say so plainly.",
-    ...parts,
-    "</turn_context>",
-  ].join("\n");
-}
+// What was read, as parts of the next step's <turn_context>.
+export const readParts = (reads) => reads.map((read) => read.missing
+  ? `<file_text path="${read.path}" missing="${read.missing}"></file_text>`
+  : `<file_text path="${read.path}"${read.cut ? ` cut="first ${MAX_READ_CHARS} characters"` : ""}>\n${read.text}\n</file_text>`);

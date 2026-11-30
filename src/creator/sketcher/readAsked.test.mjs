@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MAX_READ_CHARS, MAX_READ_FILES, askedReads, readAsked, readMessage } from "./readAsked.mjs";
+import { MAX_READ_CHARS, MAX_READ_FILES, askedReads, readAsked, readParts } from "./readAsked.mjs";
 import { creatorTurn } from "../creatorTurn.mjs";
 import { emptyDraft } from "../draft.mjs";
 
@@ -23,7 +23,7 @@ test("F15 readAsked: reads the copy, cuts it, and says why a file has none", asy
   const reads = await readAsked([files[0], files[1]], async () => long);
   assert.deepEqual(reads[0], { path: "bio.md", text: long.slice(0, MAX_READ_CHARS), cut: true });
   assert.deepEqual(reads[1], { path: "talk.mp3", missing: "media" });
-  assert.match(readMessage(reads), /<file_text path="bio.md" cut=[^]*<file_text path="talk.mp3" missing="media">/);
+  assert.match(readParts(reads).join("\n"),/<file_text path="bio.md" cut=[^]*<file_text path="talk.mp3" missing="media">/);
 });
 
 // Answers the first ask with a read block, the second from the text it got.

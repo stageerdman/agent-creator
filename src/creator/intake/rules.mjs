@@ -7,8 +7,8 @@
 //         files?: { types?: [extension | kind], in?: path | folder/ | [...], rest?: true },
 //         only?: true, sample?: count | "N%" }.
 
-import { ROUTES, isSkillFeed, normalPath, routeFiles, sameFeeds } from "../files.mjs";
-import { extensionOf, kindOf } from "./kinds.mjs";
+import { ROUTES, isSkillFeed, routeFiles, sameFeeds } from "../files.mjs";
+import { cleanSelector, selects } from "./selector.mjs";
 
 // The turn's path routes (patch.files), then its rules (patch.rules), in order.
 // → { files, changed: [paths whose feeds changed], rules: [{ to, picked, only }] }.
@@ -44,11 +44,7 @@ function withRoute(files, chosen, { to, only }) {
 
 const withFeeds = (file, feeds) => (sameFeeds(file.feeds, feeds) ? file : { ...file, feeds });
 
-function matches(file, { types, in: places, rest }, picked) {
-  if (rest && picked.has(file.path)) return false;
-  if (types && !types.some((type) => type === extensionOf(file.path) || type === kindOf(file.path))) return false;
-  return !places || places.some((place) => place === "" || file.path === place || file.path.startsWith(`${place}/`));
-}
+const matches = (file, selector, picked) => !(selector.rest && picked.has(file.path)) && selects(file, selector);
 
 // The first `size` of a random order, kept in list order.
 function sampleOf(files, sample, random) {
@@ -75,14 +71,10 @@ function validRule(rule) {
   return { to: rule.to, files, only: rule.only === true, sample };
 }
 
-function validSelector({ types, in: places, rest }) {
-  const cleanTypes = types === undefined ? undefined : listOf(types).map((type) => String(type).toLowerCase().replace(/^\./, ""));
-  const cleanPlaces = places === undefined ? undefined : listOf(places).map((place) => normalPath(place).replace(/\/+$/, ""));
-  if (cleanTypes?.length === 0 || cleanPlaces?.length === 0) return null;
-  return { types: cleanTypes, in: cleanPlaces, rest: rest === true };
+function validSelector(selector) {
+  const clean = cleanSelector(selector);
+  return clean && { ...clean, rest: selector.rest === true };
 }
-
-const listOf = (value) => (Array.isArray(value) ? value : [value]).filter((item) => typeof item === "string" && item.trim());
 
 // undefined = no sample; a whole count ≥ 1 or "N%" (0 < N ≤ 100); else null.
 function validSample(sample) {
