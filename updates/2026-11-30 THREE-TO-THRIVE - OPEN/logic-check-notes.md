@@ -1,33 +1,56 @@
 # Logic check — working notes (Elon), not the report
 
-Read so far: run.mjs, gate.mjs, read.mjs, marks.mjs, memory.mjs, agents.mjs,
-knowledgeBuilder.mjs, merge.mjs, knowledge/sources.mjs, sections.mjs rebuiltFeed.
+Read so far: run.mjs, gate.mjs, read.mjs, readWithClaude.mjs, marks.mjs, memory.mjs,
+extract.mjs, agents.mjs (80-190), knowledgeBuilder.mjs, merge.mjs, knowledge/sources.mjs,
+sections.mjs rebuiltFeed, routes/workflows.mjs, routes/knowledge.mjs, routes/material.mjs
+(PUT /sources), public/run-model.js, run-view.js, dna-view.js (60-146).
 
-Suspects to verify (each needs a real run / failing test):
+## CONFIRMED by reading (each still needs a failing test)
 
-1. Knowledge order: spec says merge → embed and a `step merging` event; code
-   sends only `step embedding` and knowledgeBuilder.build embeds first, then
-   merges. No `merging` event ever sent (run.mjs build()).
-2. Leave out: spec says it "uses takeOut"; code only sets `decision` on the
-   file (gate.mjs decided). File stays in feed rag; buildPlan skips it with
-   reason = its mark. Check what the UI ("left-out rows go") and `skipped` show.
-3. Status after Stop/abort: run.mjs catch sets `idle`, spec says Paused.
-   Status is in-memory only (Map) — app quit loses "stopped" problems; GET
-   after restart says idle. Check whether UI then re-runs.
-4. needsReading: failed + not left out → re-read on every Continue (OK, retry).
-   no-transcriber files re-tried on each Continue — fine.
-5. File with no `source` (browser upload) & failed: readAll just re-sends done.
-6. feedFingerprint covers decision.fix; a build that skips because unchanged
-   returns { unchanged: true } and `done` — check UI handles it.
-7. Instructions builder = personaBuilder.buildPersona — check it only reads
-   ok copies and whether it transcribes media itself / ignores left-out.
-8. Skills = { textReady: true } — matches spec (stops at text ready).
-9. copySources (on Add) leaves media as "media" (PENDING)? check extract.mjs.
-10. knowledge build calls memory.copySources again — harmless?
+A. BROWSER-ADDED AUDIO/VIDEO NEVER TRANSCRIBED (big). dna-view Add… sends POST
+   /sections/knowledge/files {path: file.name} then PUT /sources (bytes). memory.putSource
+   → extractText throws CantExtract "media" (PENDING) → mark "media", bytes thrown away,
+   file has NO `source`. Run: needsReading true (pending) → read.mjs readAll: no source →
+   just sends done(pending) → gate problemOf → reason "no-copy", "No text could be read
+   from it", fixes leave-out/fix-text. Fix: putSource keeps media bytes in the agent
+   folder (e.g. `originals/<path>`) and sets file.source to it (or stores tmp path), so
+   the run's readMedia transcribes it. Test: memory.putSource("a.mp3", bytes) then
+   runner.run(knowledge) with fake transcriber → expect transcriber called, mark ok.
+B. Read with Claude offered for files with no source (browser-added scanned PDF): gate
+   fixesOf gives "read-with-claude"; readWithClaude.requireReadable throws BadInput "no
+   original" → 400 → UI shows "Couldn't reach Claude. Try again." forever. Fix: problemOf
+   drops read-with-claude when !file.source (or fix A stores originals for pdf too).
+C. GATE NOT RESTORED AFTER RELOAD: run.mjs tracked() on "problems" sets status
+   {state:"stopped", problems} WITHOUT plan; run-model.load() returns false when !s.plan →
+   run-view.resume() returns null: the gate vanishes on reload. Fix: keep plan+files in the
+   stopped status ({...now, state:"stopped", problems}). Test: run to the gate, then
+   runner.status() has plan; and runModel().load(status) === true.
+D. Status in memory only; abort/err → "idle" (spec: Paused). After app restart, pending
+   media sit unread until next Add (no Continue shown: GET → idle). Fix: on GET idle, if any
+   workflow file needsReading/problem, report state "paused" computed from file marks.
+E. No `merging` step; build embeds then merges (spec order merge→embed). run-model shows
+   "Learning…" for embedding, "Merging…" for anything else (instructions step shows
+   "Merging…"). Minor/cosmetic; recommend spec follow code (embedding is what takes time).
+F. Leave out: only decision on file; file stays in feed rag; build skips it (text not ok)
+   or, for a DOUBTFUL left-out file (text kept doubtful), skipped too. UI drops the row
+   onDone but sourcesOf still lists it → on reload the left-out row returns (as unbaked).
+   Spec says leave-out "uses takeOut". Fix: knowledge build (or decide leave-out for rag)
+   calls takeOut; or sourcesOf hides decision leave-out. Verify UI reload behaviour.
+G. Undo of Remove in RAG list (dna-view restore → learnOf) calls POST /knowledge/build
+   directly: bypasses the workflow & gate (media restored is never transcribed; problems
+   not shown). Fix: restore calls run.start().
+H. Only Knowledge has a UI runner; Instructions & Skills workflows have API only (no page
+   calls /workflows/instructions|skills). Check personaBuilder whether it reads only "ok".
+I. Fix text: PATCH /knowledge/sources text → editCopy marks "ok" → fine for rag files;
+   for instructions/skills-only files PATCH 404s (requireSource needs rag). Only matters
+   once those have UI.
 
-Still to read: routes/workflows.mjs, readWithClaude.mjs, transcribe.mjs,
-extract.mjs, pdfText.mjs, personaBuilder, public/run-model.js, run-view.js,
-dna-view.js, server/workflows.test.mjs, run.test.mjs. Then real runs with the
-fake Parakeet (src/creator/sourceText/testing/fakeParakeet.mjs) and live
-Parakeet (transcribe.live.test.mjs) on audio, video, text, scanned PDF.
-Open questions to resolve: update v1.md "Still open" (metering, AI decide alone).
+Still to read: personaBuilder.mjs (does it skip non-ok/left-out?), transcribe.mjs,
+pdfText.mjs, tests run.test.mjs / server/workflows.test.mjs (how to build fixtures).
+Then write src/creator/workflows/logic-check.test.mjs with {todo:true} failing cases for
+A, B, C, (D), F; run npm test; real run with fake Parakeet
+(src/creator/sourceText/testing/fakeParakeet.mjs) + live (transcribe.live.test.mjs,
+venv /Users/stage/dev/transcriber/.venv).
+Open questions to resolve: update v1.md "Still open" (metering sketcher vs transform → code
+meters as "sketcher"; AI decide alone vs suggest → code: AI may keep/leave-out alone via
+creator patch `decide`, never overrides user, never Read with Claude).
