@@ -107,11 +107,12 @@ export async function mountDna({ doc = document, host, fetch, base: url, name, i
     remove: () => call('DELETE', '/files?path=' + encodeURIComponent(f.path)),
     restore: () => call('POST', '/files', { files: [{ path: f.path, size: f.size }] }) }));
 
-  // 2.4 RAG files: Remove (off) + Undo (on, learned again), and Add… as the last line.
-  const learnOf = async path => { const b = await call('POST', '/knowledge/build'); const s = ((b && b.sources) || []).find(x => x.path === path); return { text: s ? s.text : 'ok' }; };
+  // 2.4 RAG files: Remove (off) + Undo (on, learned again by the Knowledge run), and Add… as the last line.
+  // A run that stops at the gate or breaks off shows its own state on the row.
+  const learn = async () => (await run.start()) === 'done' ? { text: 'ok' } : undefined;
   const ragRow = (path, nm, size) => fileRow({ doc, path, name: nm || base(path), where: 'Knowledge', learn: true, light,
     remove: () => call('DELETE', '/knowledge/sources?path=' + encodeURIComponent(path)),
-    restore: async () => { await call('POST', '/sections/knowledge/files', { files: [{ path, size }] }); return learnOf(path); } });
+    restore: async () => { await call('POST', '/sections/knowledge/files', { files: [{ path, size }] }); return learn(); } });
   const input = el('input'); input.type = 'file'; input.multiple = true; input.hidden = true; input.setAttribute('aria-hidden', 'true'); input.tabIndex = -1;
   const addBtn = el('button', 'add', 'Add…'); addBtn.type = 'button'; addBtn.setAttribute('aria-label', 'Add files to Knowledge');
   const addLine = el('p', 'add-line'); addLine.append(addBtn, input);
