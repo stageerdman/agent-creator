@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { tinyDoc } from './tiny-dom.test-helper.mjs';
-import { mountDelete, deleteWords } from './delete-agent.js';
+import { mountDelete, deleteWords, openDeleteSheet } from './delete-agent.js';
 import { mountShare } from './share-view.js';
 
 function setup({ ok = true, name = 'Ada' } = {}) {
@@ -62,6 +62,41 @@ test('L3: it never stacks with Share (one-panel.js)', () => {
   mountShare({ doc, link, header: doc.querySelector('header'), views, a: { id: 'x', draft: { name: 'Ada' } }, name: () => 'Ada', later: () => {} });
   d.act.click(); link.click();
   assert.equal(doc.querySelector('#delete-panel'), null); assert.ok(doc.querySelector('#share-panel')); assert.equal(views.hidden, true);
+});
+
+function sheetSetup({ ok = true } = {}) {
+  const doc = tinyDoc(), calls = [], said = [];
+  const list = doc.createElement('nav'), rows = doc.createElement('ol'), quiet = doc.createElement('p'); quiet.hidden = true;
+  list.append(rows, quiet); doc.body.append(list);
+  const fetch = async (url, opts) => { calls.push([opts && opts.method, url]); return { ok }; };
+  const s = openDeleteSheet({ doc, put: p => list.prepend(p), hide: [rows, quiet], id: 'b 2', name: 'Bo', fetch,
+    onDeleted: () => said.push('deleted'), onClose: () => said.push('closed') });
+  return { doc, list, rows, quiet, s, calls, said };
+}
+
+test('Home sheet: the same words in the list\'s place; Cancel and Esc give the list back as it was', async () => {
+  const { doc, list, rows, quiet, s, calls, said } = sheetSetup();
+  assert.equal(list.children[0].id, 'delete-panel');
+  assert.equal(list.children[0].querySelector('h2').textContent, 'Delete Bo?');
+  assert.equal(rows.hidden, true); assert.equal(doc.activeElement.textContent, 'Cancel');
+  doc.key('Escape');
+  assert.equal(doc.querySelector('#delete-panel'), null); assert.equal(rows.hidden, false); assert.equal(quiet.hidden, true, 'what was hidden stays hidden');
+  assert.equal(s.isOpen(), false); assert.deepEqual(said, ['closed']);
+  await tick(); assert.deepEqual(calls, []);
+});
+
+test('Home sheet: Delete calls the same DELETE /api/agents/:id, then says deleted (no page change)', async () => {
+  const { doc, rows, calls, said } = sheetSetup();
+  doc.querySelector('.act.danger').click(); await tick();
+  assert.deepEqual(calls, [['DELETE', '/api/agents/b%202']]);
+  assert.deepEqual(said, ['deleted']); assert.equal(doc.querySelector('#delete-panel'), null); assert.equal(rows.hidden, false);
+  assert.deepEqual(doc.listeners.keydown, []);
+});
+
+test('Home sheet: a failed delete stays open and says so', async () => {
+  const { doc, said } = sheetSetup({ ok: false });
+  doc.querySelector('.act.danger').click(); await tick();
+  assert.deepEqual(said, []); assert.equal(doc.querySelector('#delete-panel .err').hidden, false);
 });
 
 test('L3: the page mounts it only for a created agent, never in demo', () => {
