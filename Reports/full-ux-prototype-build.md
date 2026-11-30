@@ -16,7 +16,7 @@ reads a file.
 | 1.1–1.2 Know | real / mock in demo | `know-view.js`, `mock-data.js` | Profile in `agent-page.js` |
 | 2.1–2.4 Identity | mock | `identity-view.js`, `icon-mock.js` (P7), `characters-mock.js` (P11) | the face in `agent-page.html` |
 | 3.1–3.3 Share | mock | `share-view.js`, `export-import-mock.js` (P6) | `a#share` in `agent-page.html`, mounted in `agent-page.js` |
-| 3.4–3.5 Import | mock | `export-import-mock.js` | `button#import` in `agent-home.html` (**needs Columbo's OK**: this file wasn't on my list) |
+| 3.4–3.5 Import | mock | `export-import-mock.js` | `button#import` in `agent-home.html` (Columbo OK, 2026-11-30: import is rare, so one quiet line at the end of the list is the right weight) |
 | 4.1–4.4 Past talks | mock | `chat-history-mock.js`, `mock-data.js` | Talk in `agent-page.js` |
 
 ---
@@ -106,4 +106,4 @@ If you send a message while the list is open, the page returns to this talk and 
 ---
 
 ## Known edges (left as they are, on purpose or for Eraser to judge)
-- In `agent-home.html`, the Import line and its small CSS block are the only change. They need Columbo's OK.
+- In `agent-home.html`, the Import line and its small CSS block are the only change. Columbo OK'd them (2026-11-30).
