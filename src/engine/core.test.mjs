@@ -22,6 +22,14 @@ test("args: built-in tools off and dontAsk on, in both shapes", () => {
   }
 });
 
+test("args: `readFolder` opens the Read tool on that one folder, nothing else", () => {
+  const args = buildClaudeArgs({ ...base, readFolder: "/drop/scans" });
+  assert.equal(args[args.indexOf("--tools") + 1], "Read");
+  assert.equal(args[args.indexOf("--allowedTools") + 1], "Read");
+  assert.equal(args[args.indexOf("--add-dir") + 1], "/drop/scans");
+  assert.equal(args[args.indexOf("--permission-mode") + 1], "dontAsk");
+});
+
 test("args: the user's own MCP servers are never loaded (--strict-mcp-config, no --mcp-config)", () => {
   // Live-measured 2026-11-24: a one-word "hi" cost 119,877 input tokens
   // without this flag and 548 with it.

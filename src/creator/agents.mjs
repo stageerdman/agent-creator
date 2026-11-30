@@ -2,7 +2,7 @@
 // shell) call. Store and engine are passed in; no HTTP here.
 
 import { applyPatch, isDraft, isEmpty, trackHandEdits, trackHandLines } from "./draft.mjs";
-import { dnaOf } from "./files.mjs";
+import { dnaOf, normalPath } from "./files.mjs";
 import { sortFiles } from "./intake/rules.mjs";
 import { createMaterial } from "./agentMaterial.mjs";
 import { createTexts } from "./agentTexts.mjs";
@@ -22,6 +22,7 @@ import { createQualityBuilder } from "./quality/qualityBuilder.mjs";
 import { createTranscriber } from "./sourceText/transcribe.mjs";
 import { createWorkflowRunner } from "./workflows/run.mjs";
 import { AI_FIXES, decide } from "./workflows/gate.mjs";
+import { createClaudeReader, READ_WITH_CLAUDE } from "./workflows/readWithClaude.mjs";
 import { BadInput } from "./errors.mjs";
 import { defaultHome } from "./agentStore.mjs";
 import { createSketcherSettings, DEFAULT_PROMPT_ID } from "./sketcher/sketcherSettings.mjs";
@@ -103,12 +104,23 @@ export function createAgents({
     },
   });
 
-  // Keep / leave out / undo on Problems files. `by` "ai" skips what doesn't
-  // fit and never overrides the user (gate.mjs decide). → { changed }.
-  const decideSources = async (id, { path, paths, fix } = {}, by = "user") => {
+  const claudeReader = createClaudeReader({ engine, memory });
+  // Read with Claude is one file at a time, and only the user's own fix.
+  const readByClaude = async (id, files, asked, by, options) => {
+    if (by !== "user" || asked.length !== 1) throw new BadInput(`"${READ_WITH_CLAUDE}" takes one \`path\`.`);
+    const file = files.find((one) => one.path === normalPath(asked[0]));
+    if (!file) throw new BadInput(`No file "${asked[0]}" in this agent.`);
+    return claudeReader.read(id, file, options);
+  };
+
+  // Keep / leave out / undo / read with Claude on Problems files. `by` "ai"
+  // skips what doesn't fit and never overrides the user (gate.mjs decide).
+  // → { changed }, plus `problem` or `error` when Claude's read didn't help.
+  const decideSources = async (id, { path, paths, fix } = {}, by = "user", options = {}) => {
     const asked = paths ?? (path ? [path] : []);
     if (!Array.isArray(asked) || !asked.length || !asked.every((one) => typeof one === "string")) throw new BadInput("`path` or `paths` must name the files to decide.");
     const record = await store.loadAgent(id);
+    if (fix === READ_WITH_CLAUDE) return readByClaude(id, record.files ?? [], asked, by, options);
     const { files, changed } = decide(record.files ?? [], asked, fix, by);
     if (changed.length) await store.saveDraft(id, { files });
     return { changed };

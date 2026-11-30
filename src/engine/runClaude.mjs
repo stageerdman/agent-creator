@@ -14,10 +14,10 @@ const log = createLogger("engine");
 
 // Resolves to { text, sessionId, usage: { inputTokens, outputTokens } | null }.
 export async function runClaude(
-  { message, systemPrompt = "", resumeSessionId, model, effort },
+  { message, systemPrompt = "", resumeSessionId, model, effort, readFolder },
   { signal, traceId = newTraceId(), binary = resolveBinary("claude"), spawn } = {},
 ) {
-  const args = buildClaudeArgs({ systemPrompt, message, resumeSessionId, model, effort, stream: false });
+  const args = buildClaudeArgs({ systemPrompt, message, resumeSessionId, model, effort, readFolder, stream: false });
   log.info("runClaude", "start", { traceId, binary, model });
 
   const lines = [];

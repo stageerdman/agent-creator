@@ -39,8 +39,10 @@ export function workflowRoutes(agents) {
       sendJson(res, 200, agents.workflowStatus(params.id, params.name));
     },
 
-    // { path | paths, fix: "keep" | "leave-out" | "undo" } → { changed: [paths] }.
-    "POST /api/agents/:id/sources/decide": async (req, res, { params }) =>
-      sendJson(res, 200, await agents.decideSources(params.id, await readJson(req))),
+    // { path | paths, fix: "keep" | "leave-out" | "undo" | "read-with-claude" }
+    // → { changed: [paths], problem?, error? }: Claude's read may leave the
+    // file as it was, with its reason (`problem`) or a plain line (`error`).
+    "POST /api/agents/:id/sources/decide": async (req, res, { params, traceId }) =>
+      sendJson(res, 200, await agents.decideSources(params.id, await readJson(req), "user", { traceId })),
   };
 }

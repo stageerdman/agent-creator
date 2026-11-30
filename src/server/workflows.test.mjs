@@ -8,6 +8,8 @@ import { CantExtract } from "../creator/errors.mjs";
 import { createFakeEmbedder } from "../creator/knowledge/fakeEmbedder.mjs";
 import { createApp } from "./app.mjs";
 import { parseSse } from "./testing/sse.mjs";
+import { ClaudeCliError } from "../engine/index.mjs";
+import { tinyPdf } from "../creator/sourceText/testing/tinyPdf.mjs";
 
 // The real creator over a temp store and real files on disk; a fake
 // transcriber (its answers per file name) and embedder; never the engine.
@@ -24,7 +26,16 @@ const transcriber = {
     return { text: `Spoken words of ${path}.`, verdict: answer };
   },
 };
-const server = createApp({}, { store: createAgentStore({ home: join(home, "store") }), embedder: createFakeEmbedder(), transcriber }).listen(0);
+// The fake Claude for Read with Claude: `claude.says` is its reply, "fail" a CLI failure.
+const claude = { says: "", calls: [] };
+const engine = {
+  async runClaude(input) {
+    claude.calls.push(input);
+    if (claude.says === "fail") throw new ClaudeCliError("failed", "Not logged in at /secret/path");
+    return { text: claude.says, sessionId: "s", usage: { inputTokens: 5, outputTokens: 7 } };
+  },
+};
+const server = createApp(engine, { store: createAgentStore({ home: join(home, "store") }), embedder: createFakeEmbedder(), transcriber }).listen(0);
 const base = `http://localhost:${server.address().port}`;
 after(async () => {
   server.close();
@@ -120,6 +131,57 @@ test("a crash shows plain words, never the exception's text", async () => {
   assert.equal(error.event, "error");
   assert.equal(error.data.message, "The workflow stopped: something went wrong.");
   assert.doesNotMatch(JSON.stringify(error.data), /secret|exploded/);
+});
+
+// A scanned PDF stopped at Problems, with Claude not called yet.
+async function scannedAgent(name) {
+  const scan = await onDisk(name, tinyPdf([{ image: true }]));
+  const id = await agentWith(scan);
+  const before = claude.calls.length;
+  const { problems } = last(await run(id)).data;
+  assert.deepEqual([problems[0].reason, problems[0].fixes[0]], ["scanned-pdf", "read-with-claude"]);
+  assert.equal(claude.calls.length, before, "Claude reads only on the user's fix");
+  const readIt = async () => (await json("POST", `/api/agents/${id}/sources/decide`, { path: name, fix: "read-with-claude" })).body;
+  return { id, scan, readIt };
+}
+
+test("read with Claude: a good read is metered, clears the problem and feeds Knowledge", async () => {
+  const { id, scan, readIt } = await scannedAgent("menu.pdf");
+  claude.says = "Here it is. <pdf-text>Lunch is soup and bread.</pdf-text>";
+  assert.deepEqual(await readIt(), { changed: ["menu.pdf"] });
+  assert.equal(claude.calls.at(-1).readFolder, join(scan.source, ".."));
+  assert.match(claude.calls.at(-1).message, /menu\.pdf/);
+  const usage = (await json("GET", "/api/usage?range=today")).body;
+  assert.equal(usage.bySource.sketcher.calls, claude.calls.length, "every read is counted as the Sketcher's");
+  assert.equal(last(await run(id)).event, "done");
+  assert.match((await json("GET", `/api/agents/${id}/knowledge`)).body.text, /Lunch is soup and bread\./);
+});
+
+test("read with Claude: no words back leaves the problem with its reason", async () => {
+  const { id, readIt } = await scannedAgent("blank.pdf");
+  claude.says = "<pdf-text></pdf-text>";
+  const answer = await readIt();
+  assert.deepEqual(answer.changed, []);
+  assert.equal(answer.problem.reason, "scanned-pdf");
+  assert.equal(last(await run(id)).data.problems[0].reason, "scanned-pdf");
+});
+
+test("read with Claude: a CLI failure changes nothing and says so plainly", async () => {
+  const { id, readIt } = await scannedAgent("locked.pdf");
+  claude.says = "fail";
+  const answer = await readIt();
+  assert.deepEqual(answer.changed, []);
+  assert.match(answer.error, /Nothing changed/);
+  assert.doesNotMatch(JSON.stringify(answer), /secret|logged/);
+  assert.equal(last(await run(id)).data.problems[0].reason, "scanned-pdf");
+});
+
+test("read with Claude: only for one scanned PDF, never on an ok file", async () => {
+  const id = await agentWith(await onDisk("c.md", "Gamma."));
+  const decide = (body) => json("POST", `/api/agents/${id}/sources/decide`, body);
+  assert.equal((await decide({ path: "c.md", fix: "read-with-claude" })).status, 400);
+  assert.equal((await decide({ paths: ["c.md", "d.md"], fix: "read-with-claude" })).status, 400);
+  assert.equal((await decide({ path: "nope.pdf", fix: "read-with-claude" })).status, 400);
 });
 
 test("bad requests are 400, unknown agents 404", async () => {
