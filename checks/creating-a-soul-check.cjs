@@ -1,5 +1,7 @@
 // Browser check for the arc after Create (updates/2026-11-30 CREATING-A-SOUL, 02-merlin-magic.md).
 // Usage: node checks/creating-a-soul-check.cjs http://localhost:3505 [chrome|webkit|both]
+// In a fresh checkout, first: npm install --no-save playwright-core
+// If a run loses its browser midway, rerun it. That's the browser, not the arc.
 // Start the real server with only the CLI faked, on a scratch home:
 //   AGENT_CREATOR_HOME=<scratch folder> PORT=3505 node checks/mock-engine-server.mjs
 // Sketcher's fake answer is the words typed, so '{"name":"Clara","ready":true}' names it and asks to Create.
