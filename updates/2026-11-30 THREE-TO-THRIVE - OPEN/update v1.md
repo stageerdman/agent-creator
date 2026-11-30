@@ -262,5 +262,28 @@ Still open:
 
 ## Status
 
-- [ ] Phase 1  - [ ] Phase 2  - [ ] Phase 3  - [ ] Phase 4  - [ ] Phase 5
+- [x] Phase 1  - [x] Phase 2  - [ ] Phase 3  - [ ] Phase 4  - [ ] Phase 5
 - [ ] Phase 6  - [ ] Phase 7  - [ ] Phase 8  - [ ] Phase 9
+
+### Phase 1 numbers (live, this Mac, 2026-11-30)
+
+- **Command.** The venv's `parakeet-mlx` shim is broken (its shebang points
+  at a moved venv), so we run `<venv>/bin/python -m parakeet_mlx.cli <file>
+  --output-format json --output-dir D --output-template T --local-attention`.
+  0.5.2 has no `transcribe` subcommand. `AGENT_CREATOR_PARAKEET` overrides.
+- **Speed.** 60 s of clear speech in 5.7 s wall, of which ~3 s is loading the
+  model: factor **20** plus 3 s load (`marks.mjs` `SPEED`). Timeout = 300 s +
+  half the length (unknown length: 30 min).
+- **Confidence.** Clear speech: 0.97–0.99 per sentence. Bad audio could not be
+  made live, so the research limits stand: mean < 0.6, or > 30 % of sentences
+  under 0.5 → `low-confidence`; < 20 words a minute → `little-speech`.
+- **Failures, all exit 0.** Silence and a pure tone → JSON with `text: ""` →
+  `empty`. A video with no audio → no JSON, prints "Output file does not
+  contain any stream" → `no-audio`. A garbage file → no JSON, "Failed to load
+  audio … Invalid data" → `unreadable-media`. "Error loading model" or
+  "FFmpeg is not installed" → `no-transcriber`.
+- **JSON shape.** `{ text, sentences: [{ text, start, end, duration,
+  confidence, tokens }] }`. Fixtures are synthetic in that shape
+  (`testing/fakeParakeet.mjs`); the real sample held personal speech, so it
+  is not kept. `transcribe.live.test.mjs` makes its samples with `say` and
+  ffmpeg instead.
