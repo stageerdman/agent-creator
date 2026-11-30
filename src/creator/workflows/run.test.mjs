@@ -1,0 +1,152 @@
+import { test, after } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createAgentStore } from "../agentStore.mjs";
+import { CantExtract } from "../errors.mjs";
+import { createLane } from "../sourceText/lane.mjs";
+import { createSourceMemory } from "../sourceText/memory.mjs";
+import { decide } from "./gate.mjs";
+import { createWorkflowRunner } from "./run.mjs";
+
+const home = await mkdtemp(join(tmpdir(), "agent-creator-workflow-"));
+after(() => rm(home, { recursive: true, force: true }));
+const store = createAgentStore({ home });
+
+const DISK = { "/d/a.md": "alpha", "/d/b.md": "beta" };
+const readOriginal = async (path) => (path in DISK ? Buffer.from(DISK[path]) : Promise.reject(new Error("ENOENT")));
+const file = (path, fields = {}) => ({ path, name: path, size: 5, source: `/d/${path}`, feeds: ["rag"], ...fields });
+
+// `outcomes[path]`: a list of answers in turn: "ok" | a doubtful verdict | a CantExtract reason.
+function fakeTranscriber(outcomes = {}) {
+  const calls = [];
+  const transcribe = async (path) => {
+    calls.push(path);
+    const answer = outcomes[path]?.shift() ?? "ok";
+    if (["ok", "little-speech", "low-confidence"].includes(answer)) return { text: `words of ${path}`, verdict: answer };
+    throw new CantExtract(path, answer);
+  };
+  return { calls, transcribe, probeDuration: async () => 60 };
+}
+
+async function setup({ files, outcomes, seenOf = async () => "5:1" }) {
+  const { id } = await store.createAgent();
+  await store.saveDraft(id, { files });
+  const transcriber = fakeTranscriber(outcomes);
+  const built = [];
+  const builders = { knowledge: async (agent) => (built.push(agent), { built: true }), instructions: async () => ({}), skills: async () => ({ textReady: true }) };
+  const memory = createSourceMemory({ store, readOriginal });
+  const runner = createWorkflowRunner({ store, memory, transcriber, builders, lane: createLane(), seenOf });
+  const run = async (agent = id) => {
+    const events = [];
+    await runner.run(agent, "knowledge", { send: (type, data) => events.push({ type, ...data }) });
+    return events;
+  };
+  return { id, runner, run, transcriber, built, memory };
+}
+
+const last = (events) => events.at(-1);
+
+test("a clean run reads, transcribes and builds; the same feed again builds nothing", async () => {
+  const { id, run, transcriber, built, runner } = await setup({ files: [file("a.md"), file("talk.mp3", { text: "media" })] });
+  const events = await run();
+  assert.deepEqual(events[0], {
+    type: "plan", toDo: 2, alreadyText: 0,
+    files: [{ path: "a.md", name: "a.md", kind: "text" }, { path: "talk.mp3", name: "talk.mp3", kind: "audio", durationSec: 60 }],
+  });
+  assert.deepEqual(events.filter((e) => e.type === "file").map((e) => `${e.path}:${e.step}`),
+    ["a.md:reading", "a.md:done", "talk.mp3:transcribing", "talk.mp3:done"]);
+  assert.equal(last(events).type, "done");
+  assert.deepEqual(built, [id]);
+  assert.equal(await store.readText(id, "sources/talk.mp3.txt"), "words of /d/talk.mp3");
+  assert.deepEqual(runner.status(id, "knowledge"), { state: "done" });
+
+  const again = await run();
+  assert.equal(again[0].toDo, 0, "Continue skips files that are done");
+  assert.deepEqual(last(again), { type: "done", unchanged: true });
+  assert.equal(transcriber.calls.length, 1);
+  assert.equal(built.length, 1);
+});
+
+test("the same files on another agent are built there too", async () => {
+  const files = [file("a.md", { text: "ok", seen: "5:1" })];
+  const first = await setup({ files });
+  const second = await setup({ files });
+  await first.run();
+  await second.run();
+  assert.equal(first.built.length + second.built.length, 2);
+});
+
+test("a failed file stops at the gate and nothing is built; leaving it out lets Continue go on", async () => {
+  const { id, run, built, transcriber } = await setup({
+    files: [file("a.md"), file("v.mp4", { text: "media" })], outcomes: { "/d/v.mp4": ["no-audio"] },
+  });
+  const events = await run();
+  const { problems } = last(events);
+  assert.equal(last(events).type, "problems");
+  assert.deepEqual(problems.map((p) => [p.path, p.reason]), [["v.mp4", "no-audio"]]);
+  assert.equal(built.length, 0);
+
+  const { files } = await store.loadAgent(id);
+  await store.saveDraft(id, { files: decide(files, ["v.mp4"], "leave-out").files });
+  assert.equal(last(await run()).type, "done");
+  assert.equal(transcriber.calls.length, 1, "a left-out file is not read again");
+});
+
+test("a doubtful file shows the start of its copy; keep clears it", async () => {
+  const { id, run } = await setup({ files: [file("t.mp3", { text: "media" })], outcomes: { "/d/t.mp3": ["low-confidence"] } });
+  const { problems } = last(await run());
+  assert.equal(problems[0].start, "words of /d/t.mp3");
+  const { files } = await store.loadAgent(id);
+  await store.saveDraft(id, { files: decide(files, ["t.mp3"], "keep").files });
+  assert.equal(last(await run()).type, "done");
+});
+
+test("one timeout retries at the back of the queue; two make a problem", async () => {
+  const { run, transcriber } = await setup({
+    files: [file("a.mp3", { text: "media" }), file("b.mp3", { text: "media" }), file("c.mp3", { text: "media" })],
+    outcomes: { "/d/a.mp3": ["transcribe-timeout"], "/d/c.mp3": ["transcribe-timeout", "transcribe-timeout"] },
+  });
+  const events = await run();
+  assert.deepEqual(transcriber.calls, ["/d/a.mp3", "/d/b.mp3", "/d/c.mp3", "/d/a.mp3", "/d/c.mp3"]);
+  assert.deepEqual(last(events).problems.map((p) => [p.path, p.reason]), [["c.mp3", "transcribe-timeout"]]);
+});
+
+test("12 media files with no transcriber: one try, one grouped problem", async () => {
+  const files = Array.from({ length: 12 }, (_, i) => file(`v${i}.mp4`, { text: "media" }));
+  const outcomes = { "/d/v0.mp4": ["no-transcriber"] };
+  const { run, transcriber } = await setup({ files, outcomes });
+  const { problems } = last(await run());
+  assert.equal(transcriber.calls.length, 1);
+  assert.equal(problems.length, 1);
+  assert.equal(problems[0].paths.length, 12);
+});
+
+test("a changed original is read again", async () => {
+  let seen = "5:1";
+  const { run } = await setup({ files: [file("a.md")], seenOf: async () => seen });
+  await run();
+  assert.equal((await run())[0].toDo, 0);
+  seen = "6:2";
+  assert.equal((await run())[0].toDo, 1);
+});
+
+test("the status mid-run shows each file's step", async () => {
+  let release;
+  const gate = new Promise((resolve) => (release = resolve));
+  const { id, runner } = await setup({ files: [file("t.mp3", { text: "media" })] });
+  const slow = { transcribe: async () => (await gate, { text: "x", verdict: "ok" }), probeDuration: async () => 40 };
+  const memory = createSourceMemory({ store, readOriginal });
+  const live = createWorkflowRunner({ store, memory, transcriber: slow, builders: { knowledge: async () => ({}) }, lane: createLane(), seenOf: async () => null });
+  const running = live.run(id, "knowledge", {});
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  const now = live.status(id, "knowledge");
+  assert.equal(now.state, "running");
+  assert.equal(now.files["t.mp3"].step, "transcribing");
+  assert.equal(now.files["t.mp3"].etaSec, 5);
+  release();
+  await running;
+  assert.equal(live.status(id, "knowledge").state, "done");
+  assert.deepEqual(runner.status(id, "skills"), { state: "idle" });
+});

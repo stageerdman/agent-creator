@@ -79,8 +79,9 @@ export function createAgentStore({ home = defaultHome(), now = () => new Date() 
     // applyPatch already turns a changed kept agent back into a draft.
     // Fields left out stay as they are.
     // `instructionsFrom`: { files, lines } the persona build wrote the instructions from.
-    saveDraft: (id, { draft, sessionId, promptId, handEdited, handLines, files, skills, chat, talk, talks, openTalk, look, instructionsFrom }) =>
-      update(id, definedOnly({ draft, sessionId, promptId, handEdited, handLines, files, skills, chat, talk, talks, openTalk, look, instructionsFrom })),
+    // `workflows`: { [name]: feed fingerprint of its last build } (workflows/run.mjs).
+    saveDraft: (id, { draft, sessionId, promptId, handEdited, handLines, files, skills, chat, talk, talks, openTalk, look, instructionsFrom, workflows }) =>
+      update(id, definedOnly({ draft, sessionId, promptId, handEdited, handLines, files, skills, chat, talk, talks, openTalk, look, instructionsFrom, workflows })),
 
     // A text the agent keeps next to its record; "" when never written.
     async readText(id, rel) {
