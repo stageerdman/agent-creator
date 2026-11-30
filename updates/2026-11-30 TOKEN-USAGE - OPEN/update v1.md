@@ -110,4 +110,10 @@ Knowledge embedding runs on a local model, not the CLI: no tokens, not counted.
 P1–P3 done, all tests pass. Code: `src/usage/` (tests `src/usage/usage.test.mjs`),
 `src/server/routes/usage.mjs`, end to end in `src/server/usage.test.mjs`.
 Records start from this build on; calls made before it were never counted.
-Next (Rauno): the Consumption tab in Settings on `GET /api/usage`.
+Consumption tab (Rauno) done: second vertical tab in Settings — total, Sketcher /
+Test ground / Conversations, period switch (today / 7 days / 30 days / all, kept
+across visits), per-agent list, "≈" plus a note when part was estimated, Try again on
+failure. Code: `src/server/public/consumption.js`, `settings-tabs.js`, markup in
+`settings.html`; tests in `consumption.test.mjs` and `settings.test.mjs`. The `other`
+source (bare `/api/ask` only) counts in the total but has no figure of its own.
+Mac app rebuilt and installed in /Applications.
