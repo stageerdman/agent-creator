@@ -186,5 +186,7 @@ export function runModel({ now = Date.now } = {}) {
     get read() { return all().filter(f => !f.before && f.step === 'done').map(f => f.path); },
     get out() { return problems.filter(p => decided.get(problemKey(p)) === 'leave-out').flatMap(problemPaths); },
     get ticking() { return all().some(f => f.step === 'transcribing'); },
+    /* Seconds left as the line says it (null: no estimate). The notice's permission is asked at 10 min (G3). */
+    get leftSec() { return phase === 'plan' || phase === 'running' ? rawLeft() : null; },
   };
 }

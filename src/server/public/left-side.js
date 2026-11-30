@@ -348,7 +348,7 @@ export function mountLeftSide({ doc = document, reduced = false, store = localSt
     slide(T().open, 'cubic-bezier(.2,.8,.2,1)');
     panel.hidden = false; panel.removeAttribute('inert'); void panel.offsetWidth;
     panel.classList.add('open'); handle.style.transform = `translateX(${edgeX()}px)`;
-    handle.setAttribute('aria-expanded', 'true'); handle.setAttribute('aria-label', 'Close Sketcher');
+    handle.setAttribute('aria-expanded', 'true'); handleLabel();
     box.placeholder = `Tell Sketcher what ${name} is for`;
     box.focus();
   }
@@ -358,7 +358,7 @@ export function mountLeftSide({ doc = document, reduced = false, store = localSt
     slide(T().close, 'cubic-bezier(.4,0,1,1)');
     land(false);   // a flight in the air lands at once
     panel.classList.remove('open'); panel.setAttribute('inert', ''); handle.style.transform = '';
-    handle.setAttribute('aria-expanded', 'false'); handle.setAttribute('aria-label', 'Open Sketcher');
+    handle.setAttribute('aria-expanded', 'false'); handleLabel();
     handle.focus();
     const end = () => {
       if (!open) panel.hidden = true;
@@ -367,7 +367,20 @@ export function mountLeftSide({ doc = document, reduced = false, store = localSt
     };
     if (T().close) later(end, T().close); else end();
   }
-  handle.addEventListener('click', () => open ? closePanel() : openPanel());
+  // G1: the run card's `n need you` on the handle; opening then goes to the first problem row.
+  let need = 0, toNeed = null;
+  const handleLabel = () => handle.setAttribute('aria-label', (open ? 'Close Sketcher' : 'Open Sketcher') + (need ? ` · ${need} need you` : ''));
+  function setNeed(n, go) {
+    need = n || 0; toNeed = go || null;
+    const l = handle.querySelector('.label'); if (l) l.textContent = need ? `${need} need you` : 'Sketcher';
+    handle.classList.toggle('need', !!need);   // the count stays in view, not only on hover
+    handleLabel();
+  }
+  handle.addEventListener('click', () => {
+    if (open) return closePanel();
+    openPanel(); handleLabel();
+    if (need && toNeed) toNeed();
+  });
   win.addEventListener('keydown', e => {   // Esc is the panel's first: it never reaches the page's "go home"
     if (e.key !== 'Escape') return;
     const act = escAction({ open, running: turns.length > 0 }); if (!act) return;
@@ -645,6 +658,7 @@ export function mountLeftSide({ doc = document, reduced = false, store = localSt
 
   const api = {
     onDna, renamed, hide: null,
+    need: setNeed,   // (n, go): the handle reads `n need you`; opening it calls go() (G1)
     setReduced(v) { reduced = !!v; panel.classList.toggle('still', reduced); if (reduced) land(false); kick(); },
     isOpen: () => open,
     info: () => ({

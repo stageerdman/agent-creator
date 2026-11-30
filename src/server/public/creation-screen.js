@@ -301,7 +301,7 @@ async function call(method, url, body) {
   return data;
 }
 
-export function mountCreation({ doc = document, reduced = false, onDna = null, onRename = null } = {}) {   // onRename(agent): a hand rename was saved
+export function mountCreation({ doc = document, reduced = false, onDna = null, onRename = null, onAdded = () => {} } = {}) {   // onAdded(): a drop after the split was saved (the run card runs again, G1)   // onRename(agent): a hand rename was saved
   const $ = s => doc.querySelector(s);
   const body = doc.body, win = doc.defaultView;
   const field = createField($('#flies'), () => reduced);
@@ -511,6 +511,7 @@ export function mountCreation({ doc = document, reduced = false, onDna = null, o
     try {
       for (const step of dropPlan(section, entries, { known })) await call(step.method, base() + step.url, step.body);
       await reloadAgent(); await reloadMenu();
+      onAdded();
     } catch (e) { note(`Couldn't add the files. ${e.message}`); }
     finally { busyDrop = false; }
   }

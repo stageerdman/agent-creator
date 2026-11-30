@@ -142,6 +142,8 @@
   /* Hover only: focus comes back here on every close, and the closed arrow must look as it did before opening. */
   #handle:hover .chev { opacity: 1; transform: translateX(2px); }
   #handle:hover .label { max-width: 80px; opacity: 1; }
+  /* G1: the run needs you: the count stays out while the panel is closed. */
+  #handle.need .label { max-width: 120px; opacity: 1; }
   #handle:focus-visible { box-shadow: 0 0 0 1px rgba(216,242,106,.45); }
   /* Open: the same arrow rides the panel's edge, points back (‹) and nudges left on hover; no label. */
   #handle[aria-expanded="true"] .chev { transform: scaleX(-1); }
@@ -258,6 +260,30 @@
   #sketcher-log > .card.folder .row { display: flex; align-items: center; gap: 16px; margin-top: 6px; }
   #sketcher-log > .card.folder button.plain { min-height: 40px; padding: 0 4px; background: none; color: rgba(232,239,224,.72); font-weight: 500; }
   #sketcher-log > .card.folder button.plain:hover { color: #E8EFE0; }
+  /* G1: the run card. Its line and one action, then problem rows only (agent-page.html's run look). */
+  #sketcher-log > .card.run { flex-direction: column; align-items: stretch; gap: 6px; width: 320px; max-width: 100%; box-sizing: border-box; }
+  #sketcher-log > .card.run .run-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px; margin: 0; }
+  #sketcher-log > .card.run .run-words { flex: 1; }
+  #sketcher-log > .card.run .run-act { min-height: 32px; padding: 0 14px; }
+  #sketcher-log > .card.run .run-act[aria-disabled="true"] { opacity: .5; cursor: default; }
+  #sketcher-log > .card.run .rows { margin: 0; padding: 0; list-style: none; }
+  #sketcher-log > .card.run .rows:empty { display: none; }
+  #sketcher-log > .card.run .file-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; padding: 4px 0; font-size: 14px; }
+  #sketcher-log > .card.run .file-row:focus { outline: none; }
+  #sketcher-log > .card.run .file-row:focus-visible { outline: 2px solid var(--fly); outline-offset: 2px; }
+  #sketcher-log > .card.run .row-name { overflow-wrap: anywhere; } #sketcher-log > .card.run .row-name.out { opacity: .4; }
+  #sketcher-log > .card.run .row-note { font-size: 12px; color: rgba(232,239,224,.72); }
+  #sketcher-log > .card.run .row-note.err { color: #F2A08C; }
+  #sketcher-log > .card.run .file-row[data-run="doubt"] .row-name::before, #sketcher-log > .card.run .file-row[data-run="fail"] .row-name::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 6px; vertical-align: middle; background: #E8C872; }
+  #sketcher-log > .card.run .file-row[data-run="fail"] .row-name::before { background: #F2A08C; }
+  #sketcher-log > .card.run .file-row[data-run="fail"] .row-note.strong { color: #F2A08C; }
+  #sketcher-log > .card.run .run-more { flex-basis: 100%; margin: 2px 0 4px; }
+  #sketcher-log > .card.run .run-start { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin: 0 0 6px; padding-left: 10px; border-left: 1px solid rgba(232,239,224,.14); font-size: 13px; color: rgba(232,239,224,.72); }
+  #sketcher-log > .card.run .run-fixes { display: flex; flex-wrap: wrap; gap: 16px; }
+  #sketcher-log > .card.run .fix, #sketcher-log > .card.run .row-verb { min-height: 28px; padding: 2px 0; border-radius: 0; background: none; color: #E8EFE0; font: 13px var(--font); }
+  #sketcher-log > .card.run .fix:hover { color: var(--fly); } #sketcher-log > .card.run .fix.quiet, #sketcher-log > .card.run .row-verb { color: rgba(232,239,224,.72); }
+  #sketcher-log > .card.run .run-tokens { margin: 2px 0 0; font-size: 12px; color: rgba(232,239,224,.56); }
+  #sketcher-log > .card.run .run-edit { flex-basis: 100%; margin: 4px 0 6px; } #sketcher-log > .card.run .run-text { white-space: pre-wrap; }
   /* §T2 · D: the Folders rows, file-row's look (agent-page.html). */
   #menu .folders { margin: 8px 0 0; padding: 0; list-style: none; }
   #menu .file-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; min-height: 24px; font-size: 14px; }
@@ -379,12 +405,17 @@ import { mountCreation } from '/creation-screen.js';
 import { mountLeftSide } from '/left-side.js';
 import { mountHome, pendingFields } from '/home-button.js';
 import { mountDnaTalk } from '/dna-talk.js';
+import { mountRunCard } from '/run-card.js';
+import { runNotifier } from '/run-notify.js';
+import { nameOf } from '/agent-list.js';
 
 const $ = s => document.querySelector(s);
 const pick = $('#pick'), input = $('#folder');
 const rmq = matchMedia('(prefers-reduced-motion: reduce)');
-let left = null, talk = null;
-const screen = mountCreation({ reduced: rmq.matches, onDna: (a, o) => { if (left) left.onDna(a, o); if (talk) talk.set(a); }, onRename: a => left && left.renamed(a) });
+let left = null, talk = null, card = null, agent = null;
+const agentName = () => $('#name').textContent.trim() || nameOf(agent);   // the notices say the name as it is now, a hand rename too
+const screen = mountCreation({ reduced: rmq.matches, onDna: (a, o) => { agent = a; if (left) left.onDna(a, o); if (talk) talk.set(a); }, onRename: a => left && left.renamed(a),
+  onAdded: () => card && card.start() });
 talk = mountDnaTalk({ reduced: rmq.matches, sections: () => screen.info().sections });
 rmq.addEventListener('change', e => talk.setReduced(e.matches));
 window.dnaTalk = { info: () => talk.info() };   // read-only, for checks
@@ -400,12 +431,26 @@ rmq.addEventListener('change', e => { screen.setReduced(e.matches); left.setRedu
 window.creation = { info: () => screen.info() };   // read-only, for checks
 window.leftSide = { info: () => left.info() };     // read-only, for checks
 
+/* G1: the run card in the Sketcher log, after the split (left-side clears the log when it opens an agent).
+   G3: one notice at the gate or when done, only while the person is elsewhere; coming back goes to the problem rows. */
+let toFirst = null, backTo = null;
+const notice = runNotifier({ onBack: kind => { if (kind === 'gate' && backTo) backTo(); } });
+function mountCard(id) {
+  card = mountRunCard({ log: $('#sketcher-log'), fetch: window.fetch.bind(window), agentId: id,
+    onNeed: (n, go) => { toFirst = go; left.need(n, go); },
+    onPlan: sec => notice.estimate(sec),
+    onGate: n => notice.gate(agentName(), n),
+    onDone: n => notice.done(agentName(), n) });
+  backTo = () => { if (!left.isOpen()) $('#handle').click(); else if (toFirst) toFirst(); };
+  return card;
+}
+
 /* An agent already made (a reload, or a link): straight to the split, no orbit. */
 const already = new URLSearchParams(location.search).get('agent');
 if (already) {
   document.body.classList.add('answered');
   fetch(`/api/agents/${encodeURIComponent(already)}`).then(r => r.ok ? r.json() : Promise.reject())
-    .then(a => screen.open(a, { still: true }),
+    .then(a => { screen.open(a, { still: true }); mountCard(a.id).resume(); },   // the card comes back as the run is now
           () => { history.replaceState(null, '', '/new'); location.reload(); });
 }
 
@@ -430,6 +475,9 @@ const intake = createIntake({
       history.replaceState(null, '', `/new?agent=${encodeURIComponent(d.agentId)}`);
       $('#status').textContent = 'New agent';
       screen.open(d.agent);
+      mountCard(d.agentId);   // empty until the run starts: no card
+    } else if (type === 'stored') {
+      if (d.sent === d.total && card) card.start();   // one drop, one run: after the last file's bytes are in
     } else if (type === 'error') {
       if (d.started) { screen.fail(); orbit.restore(); document.body.classList.remove('answered'); }
       else { orbit.calm(); orbit.hold(false); }
