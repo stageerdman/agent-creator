@@ -10,6 +10,7 @@
      The background is the shared one (app-background.css). */
   :root {
     --fly: #D8F26A; --text: #E6EEE8; --quiet: #8C9A90; --line: rgba(232,239,224,.12);
+    --doubt: #E8C872; --fail: #F2A08C;
     --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
   }
   html, body { margin: 0; min-height: 100%; }
@@ -122,6 +123,26 @@
   .row-note.err { color: #F2A08C; }
   .part-note { margin: 2px 0 0; font-size: 12px; color: var(--quiet); }
   .add-line { margin: 4px 0 0; }
+  /* Three to Thrive: the Knowledge run on the RAG files part. No new motion. */
+  .run-line { display: flex; gap: 8px; align-items: baseline; margin: 0 0 6px; font-size: 13px; color: var(--quiet); }
+  .run-line .act { min-height: 28px; padding: 2px 0; }
+  .act.go { color: var(--fly); font-weight: 600; }
+  .act[aria-disabled="true"], .act[aria-disabled="true"]:hover { color: var(--quiet); cursor: default; }
+  .row-note.strong { color: var(--text); }
+  .file-row[data-run] { position: relative; }
+  .file-row[data-run="doubt"] .row-name::before, .file-row[data-run="fail"] .row-name::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 6px; vertical-align: middle; background: var(--doubt); }
+  .file-row[data-run="fail"] .row-name::before { background: var(--fail); }
+  .file-row[data-run="fail"] .row-note.strong { color: var(--fail); }
+  .run-time { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--line); }
+  .run-fill { display: block; height: 100%; background: var(--fly); opacity: .5; }
+  .run-more { flex-basis: 100%; margin: 2px 0 6px; }
+  .run-start { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin: 0 0 6px; padding-left: 10px; border-left: 1px solid var(--line); font-size: 13px; color: var(--quiet); quotes: "“" "”"; }
+  .run-fixes { display: flex; flex-wrap: wrap; gap: 16px; }
+  .fix { font: 13px var(--font); color: var(--text); background: none; border: 0; padding: 2px 0; min-height: 28px; cursor: pointer; }
+  .fix:hover { color: var(--fly); } .fix.quiet { color: var(--quiet); } .fix.quiet:hover { color: var(--text); }
+  .run-tokens { margin: 2px 0 0; font-size: 12px; color: var(--quiet); }
+  .run-edit { flex-basis: 100%; margin: 4px 0 6px; }
+  .run-text { white-space: pre-wrap; }
   .skill-body { margin: 6px 0 4px; }
   .used a { color: var(--fly); text-underline-offset: 2px; }
   /* Phase 3: the first time DNA opens, its parts rise in, one after the other. */
