@@ -51,7 +51,11 @@ part.
 
 ## Status
 
-- [x] Phase 1  - [x] Phase 2  - [x] Phase 3  - [ ] Phase 4
+- [x] Phase 1  - [x] Phase 2  - [x] Phase 3  - [x] Phase 4
+
+Phase 4: 497 tests, 495 pass, 2 skipped. Server run: GET …/quality answers on
+real agents (83-file agent: no text copies yet, so readable 0 → no build is
+started and no AI call is made); /quality-view.js is served.
 
 Phases 2–3 live in their own module, `src/server/public/quality-view.js`
 (+ `quality-view.test.mjs`), not in `agent-page.js` (already 200 lines).
