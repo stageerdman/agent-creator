@@ -1,5 +1,7 @@
 # Three to Thrive: gaps and decided fixes (draft)
 
+> **Superseded. Do not build from this file.** The signed version is `Reports/three-to-thrive-gaps-and-decided-fixes.md`. It has 4 final cuts that this draft lacks: G9 (no Ask it), G10 (Paused means "changed since", not "unchanged"), G23 (Leave out, not Remove) and W2 (no separate plan line).
+
 *Jony (UI Design), 1 Dec 2026. Draft for Eraser. Ids G1–G20 and W1–W5 come from Columbo's "Three to Thrive gaps: what users will hit". New ids start at G21. The spec of record is `updates/2026-11-30 THREE-TO-THRIVE - OPEN/design-jony.md` (cited as §). Where a fix says "as §x", Rauno builds that section as written. Nothing new is added on top.*
 
 ## Summary
