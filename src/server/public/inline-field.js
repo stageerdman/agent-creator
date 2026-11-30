@@ -17,7 +17,7 @@ export function cleanText(raw, { multiline = false, max = 0 } = {}) {
  * empty: shown (quiet) at rest when there is neither. required: an empty field never saves (the old text comes back).
  * count: show "n / max" once the text is past this many characters. render(node, text): how the text looks at rest. */
 export function inlineField({ doc = document, node, label, value = '', auto = '', empty = '', multiline = false, max = 0, count = 0,
-  required = false, save, onSaved = () => {}, render = null, win = doc.defaultView }) {
+  required = false, save, onSaved = () => {}, render = null, undo = false, win = doc.defaultView }) {
   let saved = String(value || ''), open = false, busy = false, timer = 0;
   const note = doc.createElement('p'); note.className = 'field-note'; note.hidden = true; node.after(note);
   node.classList.add('field');
@@ -28,7 +28,7 @@ export function inlineField({ doc = document, node, label, value = '', auto = ''
   const say = (text, kind) => {
     if (timer) { (win || globalThis).clearTimeout(timer); timer = 0; }
     note.textContent = text; note.hidden = !text; note.className = 'field-note' + (kind ? ' ' + kind : '');
-    if (kind === 'err') note.setAttribute('role', 'alert'); else if (kind === 'ok') note.setAttribute('role', 'status'); else note.removeAttribute('role');
+    if (kind === 'err') note.setAttribute('role', 'alert'); else if (kind === 'ok' || kind === 'kept') note.setAttribute('role', 'status'); else note.removeAttribute('role');
     if (kind === 'ok') timer = (win || globalThis).setTimeout(() => { note.hidden = true; timer = 0; }, SAVED_MS);
   };
   const rest = () => {
@@ -59,7 +59,21 @@ export function inlineField({ doc = document, node, label, value = '', auto = ''
     if (required && !t) { cancel(); return; }
     busy = true; say('');
     try { await save(t); } catch { busy = false; say(FAILED, 'err'); return; }   // the text stays, the field stays open
-    busy = false; saved = t; close(); say('Saved', 'ok'); onSaved(t);
+    const before = saved;
+    busy = false; saved = t; close(); onSaved(t);
+    if (undo) offerUndo(before); else say('Saved', 'ok');
+  };
+  // undo: the one field whose save can be taken back (the instructions). `Saved · Undo` stays until the next edit.
+  const offerUndo = before => {
+    say('Saved · ', 'kept');
+    const b = doc.createElement('button'); b.type = 'button'; b.className = 'undo'; b.textContent = 'Undo';
+    b.setAttribute('aria-label', 'Undo: put back the ' + label.toLowerCase() + ' as they were');
+    b.addEventListener('click', async () => {
+      if (busy) return; busy = true;
+      try { await save(before); } catch { busy = false; say(FAILED, 'err'); return; }
+      busy = false; saved = before; rest(); say(''); onSaved(before);
+    });
+    note.append(b);
   };
 
   node.addEventListener('click', () => begin());

@@ -1,0 +1,57 @@
+/* file-row.js: one file on the DNA tab (design/profile-dna-switch.md §2.3, §2.4). One row verb: Remove.
+ * Remove → `Taking out…` → the Undo line in the same place (the name at 40 %, a state) → Undo puts it back,
+ * lit once. A failed call puts the row back as it was, with one plain line. Nothing moves on Remove. */
+export const FAILED = 'Couldn’t change it. Try again.';
+
+/* Pure: the row's next state. rest → taking → removed → putting → rest. A failure goes back one step. */
+const NEXT = {
+  rest: { remove: 'taking' },
+  taking: { ok: 'removed', fail: 'rest' },
+  removed: { undo: 'putting' },
+  putting: { ok: 'rest', fail: 'removed' },
+};
+export const nextState = (state, event) => (NEXT[state] && NEXT[state][event]) || state;
+
+/* path: the file's key; name: what shows. where: 'Knowledge' or the agent's name, for the Undo line.
+ * remove() / restore() → Promise; restore may resolve to { text }: 'ok', or why the file gave no text.
+ * learn: putting back means learning again (RAG), so the row says Learning…. light(node): the one flash. */
+export function fileRow({ doc = document, path, name = path, where, remove, restore, learn = false, light = () => {} }) {
+  const el = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const li = el('li', 'file-row'); li.setAttribute('data-path', path);
+  let state = 'rest', note = '', err = false, btn = null, label = null;
+
+  const verb = (text, aria, kind) => { const b = el('button', 'row-verb', text); b.type = 'button'; b.setAttribute('aria-label', aria); b.addEventListener('click', () => act(kind)); return b; };
+  const draw = () => {
+    li.setAttribute('data-state', state);
+    label = el('span', 'row-name', name); btn = null;
+    const line = text => { const s = el('span', 'row-note' + (err ? ' err' : ''), text); if (err) s.setAttribute('role', 'alert'); return s; };
+    if (state === 'rest') { btn = verb('Remove', 'Remove ' + name, 'remove'); li.replaceChildren(label, ...(note ? [line(note)] : []), btn); }
+    else if (state === 'taking') li.replaceChildren(label, el('span', 'row-note', 'Taking out…'));
+    else if (state === 'putting') li.replaceChildren(label, el('span', 'row-note', learn ? 'Learning…' : 'Putting back…'));
+    else { label.classList.add('out'); btn = verb('Undo', 'Undo taking out ' + name, 'undo');
+      li.replaceChildren(label, el('span', 'row-note', ` taken out of ${where} · still on this Mac · `), btn, ...(note ? [line(' ' + note)] : [])); }
+  };
+  const go = (event, text = '', bad = false) => { state = nextState(state, event); note = text; err = bad; draw(); };
+  const focus = () => { if (btn && btn.focus) btn.focus(); };
+  const flash = () => light(label);
+  const learned = r => { const t = r && r.text; go('ok', t && t !== 'ok' ? 'gave no text' : ''); if (!note) flash(); };
+  async function act(kind) {
+    if (state !== (kind === 'remove' ? 'rest' : 'removed')) return;
+    go(kind);
+    try { const r = await (kind === 'remove' ? remove() : restore()); if (kind === 'remove') go('ok'); else learned(r); }
+    catch { go('fail', FAILED, true); }
+    focus();
+  }
+  draw();
+  return {
+    li, path,
+    get state() { return state; },
+    /* A file just added: it starts at Learning…, then lights once (or says it gave no text). A failure takes it off. */
+    async add(job) {
+      state = 'putting'; draw();
+      try { learned(await job()); return true; } catch { li.remove && li.remove(); return false; }
+    },
+    light: flash,
+    focus,
+  };
+}

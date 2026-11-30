@@ -26,6 +26,18 @@ export function tinyDoc() {
 const field = (doc, opts = {}) => { const node = doc.createElement('h1'); doc.body.append(node); const f = inlineField({ doc, node, label: 'Name', value: 'Mira', ...opts }); return { node, f, note: node.nextSibling }; };
 const type = (node, text) => { node.textContent = text; return node.fire('input'); };
 
+test('undo: the instructions save shows Saved · Undo, and Undo puts the old text back', async () => {
+  const doc = tinyDoc(), saves = [];
+  const { node, f, note } = field(doc, { label: 'Instructions', value: 'Be brief.', multiline: true, undo: true, save: async t => { saves.push(t); } });
+  await node.fire('click'); await type(node, 'Be warm.'); await node.fire('keydown', { key: 'Enter', metaKey: true });
+  assert.equal(f.value, 'Be warm.'); assert.equal(note.textContent, 'Saved · Undo'); assert.equal(note.getAttribute('role'), 'status');
+  assert.equal(doc.timers.length, 0, 'it stays until the next edit');
+  const undo = note.children.find(c => c.tagName === 'button');
+  assert.match(undo.getAttribute('aria-label'), /instructions/);
+  await undo.fire('click');
+  assert.deepEqual(saves, ['Be warm.', 'Be brief.']); assert.equal(f.value, 'Be brief.'); assert.equal(node.textContent, 'Be brief.'); assert.ok(note.hidden);
+});
+
 test('cleanText: one line, trimmed, cut at max; multi-line keeps its breaks', () => {
   assert.equal(cleanText('  Clara\nB  '), 'Clara B');
   assert.equal(cleanText('abcdef', { max: 3 }), 'abc');
