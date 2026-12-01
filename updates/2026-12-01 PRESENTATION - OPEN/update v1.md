@@ -1,0 +1,67 @@
+# Presentation series: Agent Creator, v1
+
+Steve, 2026-12-01. Steve leads; Shutter builds the pieces.
+
+## What Agent Creator is (in one breath)
+
+A Mac app that turns a folder of someone's material (talks, books, notes,
+interviews) into an agent that thinks like them and answers from their real
+words. You drop the folder, chat with the Sketcher about what it's for, press
+**Build**, and talk to the result. Each answer shows **Where from**: the
+passages it stood on. Everything runs on your Mac through the AI CLI you
+already have. There's no API key and nothing to upload.
+
+## The one message (every piece serves it)
+
+**Drop in a life's work. Talk to it.**
+
+The benefit isn't "RAG" or "persona distillation". It's this: *the person's
+thinking is there when you need it, in their voice, and you can see where
+each answer came from.*
+
+## Three proof points (the series never adds a fourth)
+
+1. **One gesture in.** Drop a folder. The fireflies show every file arriving
+   and going home to its place (Instructions, Knowledge, Skills).
+2. **You can see what it is.** The face is made of its own files (Fireflies
+   DNA). The capability map says plainly what it's *Good at*, *Medium* at and
+   *Not trained for*.
+3. **You can trust what it says.** Every answer has **Where from**, the real
+   passage and file, or it says honestly that it's its *own view*.
+
+## Audience
+
+Mac people with a pile of material: coaches, authors, teachers, founders,
+and the teams around them. They know Finder well and they aren't prompt
+engineers. They decide in seconds whether something is "for me".
+
+## Phases
+
+| # | Piece | What "done" means | Owner | Status |
+|---|---|---|---|---|
+| 1 | **Loop video** (≤ 30 s, cut, loops) | Script (this phase, Steve) → Shutter builds it as a simulation of the real UI, renders MP4 + WebM at 1920×1080 / 60 fps, and gives a URL. The loop has no visible seam. Every on-screen word matches the app's word list. | Steve (script), Shutter (build) | Script done → build next |
+| 2 | **One-liner** | One sentence plus a 3-word tag, tested against the loop video. It starts from *"Drop in a life's work. Talk to it."* | Steve | Planned |
+| 3 | **HTML prototype** | A clickable, single-page walk-through of the same story (drop → Build → talk with Where from) that opens in any browser with no install. It reuses the loop video's scenes and the app's real CSS. | Shutter | Planned |
+| 4 | **3–5 core features** | One page or slide per proof point (above), each with one real screen, one line and one comparison, plus one closing surprise. | Steve + Shutter | Planned |
+
+## Rules for the whole series
+
+- **Invented people only.** No real person's name, face or material (the
+  repo's Tony Robbins instance isn't used). The demo person is **Ines
+  Duarte**, who already exists in the app's mock data.
+- **Real look, never a screen recording.** Never capture the user's real
+  screen (team rule). Shutter rebuilds the screens as HTML and canvas from
+  the app's real CSS tokens and firefly code, then renders them in a
+  headless browser.
+- **The app's own words.** Labels and lines come from the app (word list in
+  `updates/2026-11-25 FULL-UX - OPEN/magic-merlin.md` §6). The app never
+  says *born*, *alive* or *soul*. Marketing titles avoid them too, so the
+  video and the app speak one language.
+- **Publishing asks first.** We ask the user before any URL goes public.
+  Until they say yes, a local or unlisted preview link is the deliverable.
+
+## Status
+
+- [x] Phase 1a: understand the app and write the loop video script (`loop-video-script.md`)
+- [ ] Phase 1b: Shutter builds and renders the video, and gives a URL
+- [ ] Phase 2–4
