@@ -82,6 +82,88 @@ So the line has to carry three things, in this order:
   shines as the **trust section's** line further down the page, not as the first thing
   you read.
 
+## Columbo's check: the top 3 against how real users think
+
+*Columbo, 2026-12-01. Tested against the two jobs and six people in
+`updates/2026-11-25 FULL-UX - OPEN/journeys-columbo.md` and the audience in
+`update v1.md` (coaches, authors, teachers, founders; "decide in seconds whether
+it's for me").*
+
+**The visitor's two seconds.** A first-time visitor silently asks four things, in
+this order: *What is it? Is it for me? Why would I want it? Is it just another
+chatbot?* The last one decides it. The App Store is full of "Chat with any PDF" /
+"talk to your documents" apps, and clone tools sell "your digital clone" or "digital
+mind" (Delphi). A visitor who files us under either one stops reading.
+
+**What's in the user's head.** In the journeys, the Talk trigger is always a person,
+not a file: *"What would Tony say about this?"* (D1). Their worst fear is *"ChatGPT in
+a costume"* and *"a summary of the person, not the person"* (D1, D3). Their trust test
+is *"show me where he said it"* (D4). A line that lands has to point at that person
+and quietly promise "not a costume".
+
+### The verdict, next to each line
+
+| # | Steve's line | What a first-time visitor gets | Jargon / vague words | Verdict |
+|---|---|---|---|---|
+| 1 | **Turn a life's work into someone you can ask.** | "Material becomes a person I can ask." Matches the D1 trigger exactly. *Someone* moves it out of the "chat with PDF" category. | **"a life's work"**: whose? Mine, or a teacher's? Both readings work, but they slow down "is it for me?" by a beat. It also leans memorial: next to *someone you can ask*, some will read "talk to my late father" (grief-tech). **"someone"**: great, but on its own it doesn't say this is a chat. The sub-line has to fix that. | **Pick.** It passes all four questions. Fix the two risks in the sub-line, not the headline. |
+| 2 | **Drop in a life's work. Talk to it.** | "Drop files, chat with them." | **"it"** is the problem. You talk to *the files*, which is exactly "talk to your documents", the commodity category, and exactly the D1 fear (a summary, not the person). | **Agree: keep it for the video only.** In the video you *see* the face form, so "it" is fine there. As a headline it sells us as a PDF chat. |
+| 3 | **Their thinking, on call. Their words as proof.** | Nothing yet. | **"Their"** has no person to point at for a cold visitor. **"proof"** of what? **"on call"** is fine. | **Agree: third, trust section only.** Below a picture of an answer with **Where from**, "their" and "proof" have something to point at. |
+
+Also noted: line 1 is 9 words, so it breaks Steve's own "8 or fewer" rule. That's fine:
+it reads in one breath, and none of the 8-word versions I tried (*"Make a life's work
+someone you can ask."*) read as naturally. I'd relax the rule rather than the line.
+
+### Wording fixes
+
+**Headline: keep it word for word.** *Turn a life's work into someone you can ask.*
+Every swap I tested lost something. *"their life's work"* has no one to point at.
+*"anyone's"* sounds like it's about famous people. *"ask anything"* overclaims, and the
+capability map exists to say *Not trained for*.
+
+**Sub-line: rewrite it. It's doing the real work now.** Steve's version:
+*In their own words, with where every answer came from. On your Mac.*
+
+- **"every answer" isn't true, and the core user will catch it.** Answers from the
+  persona have no source and say so (*own view*, D4). The quiz-taker (D3) reads
+  "every", finds one answer with no source, and stops trusting *everything else*.
+  Don't promise "every".
+- **"with where … came from"** is clunky to read aloud. It's the app's label
+  (**Where from**) bent into a sentence.
+- **The material isn't named.** Naming it (books, talks, notes, Steve's #3) is the
+  fastest "for me" for authors, coaches and teachers. It also defuses the memorial
+  reading: books and talks mean *work*, not grandma.
+- **Nothing says it's a chat.** "Answers" fixes that with no jargon.
+
+Proposed sub-line:
+
+```
+Their books, talks and notes, answering in their own words, with the source to check.
+On your Mac.
+```
+
+Shorter fallback if the layout needs it:
+*Their books and talks, answering in their own words. Sources included.*
+
+**"On your Mac": watch out.** A visitor reads it as *private, nothing leaves my
+machine*, and the self-cloner dropping client calls (behavior #20) relies on that.
+The app answers through the AI CLI the user already has, so their text does go to that
+model. "On your Mac" is fine as *where the app and files live*. Never upgrade it to
+*private*, *offline* or *nothing leaves your Mac* unless that's checked to be true.
+
+**Short tag** *A life's work, on call.*: fine, keep it. It only shows up where the
+headline has already done the explaining.
+
+### Open questions (for Steve)
+
+- **Who is the main page talking to?** The journeys' core user clones *a teacher*
+  (the clone-maker). The audience list in `update v1.md` (coaches, authors) is just as
+  likely to clone *themselves*. Line 1 serves both, which is why it wins, but a later
+  page section should say *"yours, or someone you learn from"* so the self-cloner sees
+  themselves too. That's an assumption from our journeys, not tested with real
+  visitors.
+- **Grief-tech reading:** how strong it is is my guess, not data. A five-person
+  first-impression test (what do you think this is?) would settle it cheaply.
+
 ## Recommendation for the main page
 
 ```
