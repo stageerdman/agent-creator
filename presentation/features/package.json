@@ -1,0 +1,14 @@
+{
+  "name": "agent-creator-feature-visuals",
+  "private": true,
+  "type": "module",
+  "description": "One staged 16:10 still per core feature, built from the app's real CSS and modules, rendered at 2x in headless Chrome.",
+  "scripts": {
+    "serve": "node serve.mjs",
+    "render": "node render.mjs"
+  },
+  "dependencies": {
+    "ffmpeg-static": "^5.2.0",
+    "playwright-core": "^1.48.0"
+  }
+}

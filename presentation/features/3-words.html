@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>3 · Their way of thinking. Their exact words.</title>
+<link rel="stylesheet" href="/app-background.css">
+<link rel="stylesheet" href="/features/stage.css">
+<style>
+  /* One Talk answer and its Where from, in the agent page's own styles (agent-page.html #talk-log, .where),
+     zoomed for the slide. */
+  #talk { position: absolute; left: 50%; top: 50%; width: 600px; transform: translate(-50%, -54%) scale(1.42); font: 15px/1.5 var(--font); color: #E6EEE8; }
+  .who { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; font-size: 13px; color: var(--quiet); }
+  .agent .md p { margin: 0; }
+  .agent .md p + p { margin-top: 2px; }
+  .key { position: relative; }
+  .where { margin-top: 18px; font-size: 12px; color: var(--quiet); }
+  .where summary { cursor: pointer; }
+  /* Opened for the shot: the passage sits on a quiet card, the same --line edge the page draws everywhere. */
+  .where blockquote { margin: 10px 0 0; padding: 14px 16px 12px 16px; border-left: 2px solid rgba(232,239,224,.12); white-space: normal;
+    border-radius: 0 12px 12px 0; background: rgba(232,239,224,.035); box-shadow: 0 18px 50px rgba(0,0,0,.35); }
+  .where blockquote p { margin: 0; color: #E6EEE8; font-size: 14px; line-height: 1.6; }
+  .where cite { display: block; margin-top: 8px; font-style: normal; }
+  /* The matching sentence, underlined by a thin drawn line in the firefly gold. */
+  .hit { text-decoration: underline 1.2px var(--fly); text-underline-offset: 4px; text-decoration-skip-ink: none;
+    text-shadow: 0 0 14px rgba(216,242,106,.18); }
+  svg#thread { position: absolute; inset: 0; width: 1440px; height: 900px; pointer-events: none; overflow: visible; }
+  /* Its capability words, as quiet chips; one lit. */
+  #levels { position: absolute; right: 96px; bottom: 72px; display: flex; gap: 8px; font: 13px/1 var(--font); }
+  #levels span { padding: 8px 12px; border-radius: 9px; color: var(--quiet); background: rgba(232,239,224,.04); }
+  #levels span.on { color: #E8EFE0; background: rgba(216,242,106,.12); box-shadow: inset 0 0 0 1px rgba(216,242,106,.28); }
+</style>
+</head>
+<body>
+<svg id="thread" aria-hidden="true"></svg>
+<section id="talk">
+  <div class="who"><canvas id="dna"></canvas><span>Ines Duarte</span></div>
+  <div class="agent">
+    <div class="md"><p>Don't split the difference yet.</p><p>You don't know what they need.</p><p><span class="key">Ask what happens for them if this deal doesn't close.</span></p></div>
+    <details class="where" open><summary>Where from</summary>
+      <blockquote><p>Splitting the difference feels fair, and it almost always comes too early: you are trading numbers before you know what the numbers are for. <span class="hit">Ask what happens for them if this deal doesn't close.</span> The answer is the need they came in with.</p>
+      <cite>Negotiation Is a Conversation.pdf, p. 112</cite></blockquote>
+    </details>
+  </div>
+</section>
+<div id="levels"><span class="on">Good at</span><span>Medium</span><span>Not trained for</span></div>
+<script type="module">
+import { drawDna } from '/features/parts.js';
+drawDna(document.getElementById('dna'), 26);
+await document.fonts.ready;
+// A hair-thin thread of light from the answer's key sentence to the underlined one.
+const a = document.querySelector('.key').getBoundingClientRect(), h = document.querySelector('.hit').getClientRects();
+const end = h[0];
+const x0 = a.right + 10, y0 = a.top + a.height / 2, x1 = end.right + 0, y1 = end.top + end.height * .55;
+const ex = Math.max(x0, x1) + 70;
+const d = `M${x0} ${y0} C ${ex} ${y0}, ${ex + 10} ${y1}, ${x1 + 8} ${y1}`;
+document.getElementById('thread').innerHTML = `
+  <defs><linearGradient id="tg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#D8F26A" stop-opacity=".25"/><stop offset=".5" stop-color="#D8F26A" stop-opacity=".9"/><stop offset="1" stop-color="#D8F26A" stop-opacity=".35"/></linearGradient>
+  <filter id="gl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter></defs>
+  <path d="${d}" fill="none" stroke="#D8F26A" stroke-opacity=".35" stroke-width="3" filter="url(#gl)"/>
+  <path d="${d}" fill="none" stroke="url(#tg)" stroke-width=".9"/>
+  <circle cx="${x0}" cy="${y0}" r="2" fill="#D8F26A" opacity=".9"/><circle cx="${x1 + 8}" cy="${y1}" r="2" fill="#D8F26A" opacity=".9"/>`;
+window.ready = Promise.resolve();
+</script>
+</body>
+</html>

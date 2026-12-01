@@ -1,0 +1,18 @@
+/* The shared frame for all four stills: 16:10 (1440x900 css, rendered at 2x), the app's field colour
+   (app-background.css), one soft light from above, the app's tokens and type. */
+:root {
+  --fly: #D8F26A; --text: #E8EFE0; --quiet: #8C9A90; --line: rgba(232,239,224,.12);
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+}
+html, body { margin: 0; width: 1440px; height: 900px; overflow: hidden; }
+body { position: relative; color: var(--text); font: 15px/1.5 var(--font); -webkit-font-smoothing: antialiased;
+  background: radial-gradient(1100px 620px at 50% -8%, rgba(232,239,224,.055), rgba(232,239,224,0) 70%), var(--field); }
+canvas.full { position: absolute; inset: 0; width: 1440px; height: 900px; display: block; }
+/* A part's label, as in the menu (new-agent.html #menu .head): its icon and its name, lit like a first flash. */
+.part { position: absolute; display: flex; align-items: center; gap: 10px; transform: translate(-50%, -50%);
+  font: 600 22px/1.2 var(--font); color: var(--text); white-space: nowrap;
+  text-shadow: 0 0 6px rgba(216,242,106,.35), 0 0 22px rgba(216,242,106,.16); }
+.part svg { width: 28px; height: 28px; display: block; color: var(--fly); filter: drop-shadow(0 0 6px rgba(216,242,106,.55)); }
+.part svg.star { fill: currentColor; width: 24px; height: 24px; }
+.part::before { content: ""; position: absolute; left: 50%; top: 50%; width: 260px; height: 120px; transform: translate(-50%, -50%); z-index: -1;
+  background: radial-gradient(closest-side, rgba(216,242,106,.10), rgba(216,242,106,0)); }
