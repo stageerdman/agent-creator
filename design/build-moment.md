@@ -96,8 +96,11 @@ The link between a file and its category is **where its fly sits**. No hue, no l
 
 ### 4.1 When it shows
 
-- **Only when the user asks** ("build it", "ok, go", "what will you build?") **or the Sketcher offers it** after sorting.
-  The Sketcher's words before an offer never sound started: `Here's what I'd build. Press Build when you're ready.`
+- **The Sketcher offers it at the end of its first sorting turn** once ≥ 1 file is linked (X5), so the common path
+  needs no typing. After that it shows again only when the user asks ("build it", "what will you build?") or the links
+  change after a card was `Replaced below`. The Sketcher's words with an offer never sound started:
+  `Here's what I'd build. Press Build when you're ready.` Its `build` tool key only proposes the card (a `build-card`
+  event); it can't reach `POST …/build` (X8).
 - **The AI can never start a build.** No tool, stream event, timer or chat message changes build state. The only thing
   that starts a build is a user click (or Enter/Space) on `Build`, which sends `POST …/build` from the client with a
   user-gesture flag. The server has no tool that calls it.
@@ -142,17 +145,17 @@ breathes, hue never carries a state). This spec adds **the roost phase**, derive
 |---|---|---|
 | **waiting** (Build not pressed, or files queued) | `waiting` .30, wander inside the cluster. In Paused: `stopped` .22, still | — |
 | **filling** (some files transcribing or queued, some have text) | Transcribing ones kindle steps 1–5 and breathe on the shared clock; ones with text are lit with a halo | — |
-| **syncing** (every file in it has text or failed; its text is being written) | Lit flies stop drifting and **pulse together** on `breathAt` (full −.18 ↔ full, 2.4 s); the cluster tightens 10 % over 2 s | `writing…` (`--quiet`) |
+| **syncing** (every file in it has text or failed; its text is being written) | Lit flies stop drifting and **pulse together** on `breathAt` (full −.18 ↔ full, 2.4 s); cluster size unchanged (X6) | — (X3: the run line says it) |
 | **written** | Every lit fly full and still; one soft shared glow behind the cluster (alpha .10, radius = cluster) | `written` (`--quiet`, real text) |
 
 Failed files stay rings in their roost, never lit, never pulse (they're linked but gave no text).
 
 **Order of light must hold in greyscale:** waiting < filling < syncing < written.
 
-**Pressing Build (the call, ⚑ E1, kept for Eraser to judge):** in the click's frame (≤ 100 ms) the card becomes its record
+**Pressing Build (the call):** in the click's frame (≤ 100 ms) the card becomes its record
 line, the run spot shows `Building · 36 files · about 25 min · on this Mac` with `Stop`, and chat and Create lock with their
-words (§9). Then every **linked** fly blinks once together, .30 → .55 → .30, 500 ms. Meadow flies don't blink. No fly
-breathes until the server names the first file (FP note 16).
+words (§9). **No fly changes** on the click (⚑ E1 blink cut, X1). No fly breathes until the server names the first
+file (FP note 16).
 
 **Categories finish in their own time:** Instructions (3 files) is often `written` while Knowledge still fills. That is
 the B6 glance with 0 clicks.
@@ -165,7 +168,7 @@ the B6 glance with 0 clicks.
 | Transcribing | `Transcribing interview.m4a on this Mac · 5 of 32 · about 6 min left` (+ `· 1 has no text`) | `Stop` |
 | A roost writing | `Writing Knowledge · 31 files` (if two roosts write at once: `Writing Instructions and Knowledge`) | `Stop` |
 | Stopping | `Stopping…` | blank, holds focus (FP §2.2) |
-| Paused | `Paused · 12 of 32 have text · Instructions written` (+ `· interview.m4a starts over`) | `Resume` |
+| Paused | `Paused · 12 of 32 have text` (+ `· interview.m4a starts over`; written roosts are not named, X4) | `Resume` |
 | Paused after an error | `Paused · 12 of 32 have text · [plain message]` | `Resume` |
 | Stuck (a phase far past its time, W-J) | `Lost touch with the build · trying again` (FP Lost touch) | none; after 2 min → Paused with `Resume` |
 | Built (live) | `Built · 36 files` (+ `· 1 had no text`) in `--quiet` | none |
@@ -191,7 +194,7 @@ the B6 glance with 0 clicks.
 
 - On page open, `GET …/build` answers **before the first frame**. If it's paused: flies are drawn in their roosts in
   their states (lit with halo / ring / `stopped`), written roosts glow with `written`, the run spot says
-  `Paused · 12 of 32 have text · Instructions written` with `Resume`, and the chat and Create locks show their words at once.
+  `Paused · 12 of 32 have text` with `Resume`, and the chat and Create locks show their words at once.
 - One fade of ≤ 200 ms for the whole page. **No light-in, no call blink, no sync replay, no First light, no All lit.**
 - **No Build card** in chat. Resume is the only way on. The build **never restarts by itself**.
 - From Home, the agent's row says `Paused` (Findability F1.3); clicking it opens `/new?agent=…` in this state. 2 clicks to Resume.
@@ -203,11 +206,11 @@ Three signs, **all in one frame**, when the server says the build finished:
 
 1. **The roosts:** every roost in the build is `written` and glows steadily. This is the lasting sign; it survives a reopen.
 2. **The run spot:** `Built · 36 files` (+ `· 1 had no text`), no button, `--quiet`, while the page stays open. Hidden on
-   reopen. (⚑ E4: Eraser picks between `Built · 36 files` and verb-less `36 files`; my pick is `Built`, because
-   it names what happened to the files while `Create` names what happens to the agent.)
+   reopen. (⚑ E4 decided by Eraser: `Built` stays. It names what happened to the files, while `Create` names what
+   happens to the agent.)
 3. **The unlock:** chat takes typing again and Create loses `aria-disabled`, and gets one soft brighten (.45 → full, 600 ms, once).
 
-Live only: **All lit** across the roosts (halo .16 → .32 → .16, 1.2 s, once). Never on reopen.
+No All lit, no celebration (X2). The roosts already lit up one by one as they were written.
 
 **Mid-build drops (B10):** born in the meadow as `waiting`, never blink, never kindle, never join this build. The line adds
 `· 2 wait for the next build`. After Built, they're ordinary gathering files: the Sketcher may link them and offer a new
@@ -244,10 +247,9 @@ FP is not edited. Where they differ, **this spec wins** for builds on `/new`:
 | §2.3 Done (live) `Done · 18 files`, §5.5 "All done, live" | §8: `Built · …` + roosts `written` + unlock. No `Done` on `/new` |
 | §2.3 Hidden on `done` reopen, "every fly lit with its halo" | §7: same hidden spot, plus roosts show `written` |
 | §1.2 `Run building → every file with text is done` | §5 roost phases: syncing then written, per category |
-| §3.3 All lit (whole field) | §8 All lit across the roosts |
+| §3.3 All lit (whole field) | §8: no All lit on builds (X2) |
 | §1.4 fly placement (all flies in the field) | §3: a fly lives in its roost once linked; only unused and newly dropped files stay in the field |
-| §5.4 "announces each of these three once" | Adds `Built · …` and each roost's `written` (real text in its section) |
-| FP's gate (`n need you`, `Continue`) | Not shown in a build. Failed files are rings plus `· n has no text`; the build goes on without them |
+| §5.4 "announces each of these three once" | Adds `Built · …` and each roost's `written` (real text in its section) || FP's gate (`n need you`, `Continue`) | Not shown in a build. Failed files are rings plus `· n has no text`; the build goes on without them |
 
 Everything else in FP stands: per-file looks (§1.4), percent → step (§1.3), the run spot's place and the one button (§2.1,
 §2.2), Stopping… with the focus ring, Settle/Wake/Kept light, reduced motion and screen readers.
@@ -263,7 +265,7 @@ Everything else in FP stands: per-file looks (§1.4), percent → step (§1.3), 
 
 ### 11.2 Persisted build state
 
-One file per draft, written by the server on every change (atomic write), read by `GET /api/drafts/:id/build`
+One file per draft, written by the server on every change (atomic write), read by `GET /api/agents/:id/build` (X7)
 (`null` when no build has ever started).
 
 ```js
@@ -304,9 +306,11 @@ roostPhase(c) = no files → none · all done|failed → 'written' · all mergin
 
 ### 11.4 Server promises (Uncle Bob)
 
-1. `POST /api/drafts/:id/build` is the **only** way to create a build; only the client calls it, after a user gesture.
-   No engine tool reaches it. A second POST while one exists answers 409 (double click is harmless, B18).
-2. `POST …/build/stop` and `POST …/build/resume` act on the one build. Resume re-queues only `queued` and the `cut` file.
+1. `POST /api/agents/:id/build` is the **only** way to create a build; only the client calls it, after a user gesture.
+   No engine tool reaches it (the Sketcher's `build` key only emits `build-card`). A second POST while one is running
+   answers 409 (double click is harmless, B18).
+2. `POST …/build/stop` acts on the one build. Resume is `POST …/build/resume` if Uncle Bob adds it, else `POST …/build`
+   on a paused build (X7). Either way it re-queues only `queued` and the `cut` file. The UI calls it through one function.
 3. Live events on the existing stream: `file {fileId, state, progress?}`, `category {category, phase: 'merging'|'written'}`,
    `paused {cut?, message?}`, `built {}`. After Resume, the first `file … transcribing` is sent as soon as a file is picked (FP note 16).
 4. On app start, any build without `finishedAt` is set `paused: true` before the first GET answers.
@@ -319,23 +323,23 @@ roostPhase(c) = no files → none · all done|failed → 'written' · all mergin
 | **Empty** | `Select Folder`, no flies | empty hint | hidden | normal | normal |
 | **Gathering** | unused flies wander .30, nothing breathes | linked flies wander .30 | `36 files · waiting for Build` · none | normal | normal |
 | **Card shown** | as Gathering | as Gathering | as Gathering | card with `Build` | normal |
-| **The call** (≤ 100 ms) | still wanders, no blink | all linked flies blink once (500 ms) | `Building · 36 files · about 25 min · on this Mac` · `Stop` | lock line | `after the build` |
+| **The call** (≤ 100 ms) | still wanders | unchanged, no blink (X1) | `Building · 36 files · about 25 min · on this Mac` · `Stop` | lock line | `after the build` |
 | **Transcribing** | as before | one fly kindles and breathes; done ones lit with halo | `Transcribing … · 5 of 32 · about 6 min left` · `Stop` | lock | lock |
 | **A file failed** | — | ring in its roost | `· 1 has no text` added · `Stop` | lock | lock |
-| **Syncing** (per roost) | — | roost pulses together, `writing…` | `Writing Knowledge · 31 files` · `Stop` | lock | lock |
+| **Syncing** (per roost) | — | roost pulses together | `Writing Knowledge · 31 files` · `Stop` | lock | lock |
 | **Written** (per roost) | — | steady glow, `written` | line moves on | lock | lock |
 | **Mid-build drop** | new fly .30, never blinks or kindles | — | `· 2 wait for the next build` added | lock | lock |
 | **Stopping** | slows to still | kindling fly settles, sync lets go, written stays | `Stopping…` · blank, holds focus | lock | lock |
-| **Paused** (Stop, error, quit) | still | `stopped` .22, lit stay lit, written glows, all still | `Paused · 12 of 32 have text · Instructions written` · `Resume` | `Chat rests until the build is finished · Resume above the fireflies` | `after the build` |
+| **Paused** (Stop, error, quit) | still | `stopped` .22, lit stay lit, written glows, all still | `Paused · 12 of 32 have text` · `Resume` | `Chat rests until the build is finished · Resume above the fireflies` | `after the build` |
 | **Reopened mid-build** | as Paused, first frame | as Paused, first frame, one ≤ 200 ms fade | as Paused | as Paused | as Paused |
 | **Resumed** | wander back over 800 ms | nothing kindles until the server names a file | `Building · …` then `Transcribing …` · `Stop` | lock | lock |
 | **Stuck** | still | hold still | `Lost touch with the build · trying again` · none | lock | lock |
-| **Built (live)** | unused + new drops only | all `written`, All lit once | `Built · 36 files` · none | normal | live, brightens once |
+| **Built (live)** | unused + new drops only | all `written` | `Built · 36 files` · none | normal | live, brightens once |
 | **Built (reopened)** | unused + new drops | all `written` | hidden | normal | live |
 
-**Reduced motion:** no wander, no blink, link flights snap, syncing is a 2 s on/off switch on the shared clock, Settle,
-Wake and All lit snap. **Screen readers:** field and roosts `aria-hidden`; the run line (`role=status`, polite) and the
-lock lines are what's heard; `written` / `writing…` are real text in each section.
+**Reduced motion:** no wander, link flights snap, syncing is a 2 s on/off switch on the shared clock, Settle and Wake
+snap. **Screen readers:** field and roosts `aria-hidden`; the run line (`role=status`, polite) and the lock lines are
+what's heard; `written` is real text in each section.
 
 ## 13. Assumptions (check in the roadmap)
 
@@ -349,10 +353,24 @@ lock lines are what's heard; `written` / `writing…` are real text in each sect
 
 Every check runs on the app opened with Start, in an offscreen headless browser (never the real screen), and checks
 pixels or DOM the eye sees, not only state. Merlin's §11 checks 1–4, 6–22 apply, with these changes: check 5 is gone (E3
-cut); check 8 becomes "a linked fly lands in its own roost at link time"; checks 7 and 18 as written.
+cut); check 7 flips to "on the click, no fly changes light until the first `file … transcribing`" (X1); check 8 becomes
+"a linked fly lands in its own roost at link time"; check 18 as written.
 
 ---
 
 ## Eraser cuts
 
-*(For Eraser to fill: each cut with its ID and reason, applied to the sections above.)*
+Eraser, 2026-12-01. Verdict **APPROVED** with these cuts, which are already applied in the sections above. The full
+review is in `Reports/build-moment-signoff.md`. Common path: 4 actions (`+`, drop, `Build`, `Create`), down from 5.
+
+| ID | Cut | Applied in | Reason |
+|---|---|---|---|
+| **X1** | ⚑ E1 call blink: **cut** | §5, §12 | The run spot already confirms the click in the same frame. A shared blink reads as "all processed at once". Nothing on the field moves until the server names a file |
+| **X2** | All lit on the finish: **cut** | §8, §10, §12 | That's a fourth finish sign (a celebration). Roosts `written` + `Built ·` + Create's one brighten stay |
+| **X3** | `writing…` under a roost title: **cut** | §5, §12 | It was a second status place. The run line `Writing [Category] ·` and the pulse say it. `written` stays (the lasting fact, shown on reopen) |
+| **X4** | `· [Category] written` in the Paused line: **cut** | §5, §7, §12 | The roost already shows `written` |
+| **X5** | Typing to get the card: **automated** | §4.1 | The Sketcher offers the card at the end of its first sorting turn once ≥ 1 file is linked. Asking still works. The AI only offers; the click is the user's |
+| **X6** | Roost tightening 10 % while syncing: **cut** | §5 | Motion with no fact behind it. ⚑ E6 pulse kept |
+| **X7** | Routes follow the shipped backend: `/api/agents/:id/build` | §11 | One name per thing |
+| **X8** | "No build tool" means no tool reaches `POST …/build`; the Sketcher's `build` key only proposes a card | §4.1, roadmap P2 test 6 | Matches the backend as built |
+| E4 | `Built · 36 files` **kept** | §8 | A verb-less `36 files` reads as "nothing happened". `Built` (files) and `Create` (agent) name two acts |

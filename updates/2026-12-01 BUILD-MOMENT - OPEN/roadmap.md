@@ -49,12 +49,14 @@ only on the user's ask or the AI's offer, one live card, live counts, `Not used 
    and exactly one `button`, `Build`.
 4. Asking twice leaves exactly one card with a button. The older one reads `Replaced below`.
 5. Linking a file while the card is open updates its count in place.
-6. **The AI can never start a build:** a mock engine that sends every tool and event it has (incl. text "Building now",
-   "start the build") leaves `GET …/build` = `null`. The engine tool list has no build tool. Only a click on `Build`
-   creates one.
+6. **The AI can never start a build:** a mock engine that sends every tool and event it has (incl. its `build` key and
+   text "Building now", "start the build") leaves `GET …/build` with no build. The `build` key's only effect is a
+   `build-card` event; no engine tool reaches `POST …/build`. Only a click on `Build` creates one (Eraser X8).
 7. A double click on `Build` creates one build; the second POST answers 409.
 8. Sketcher offer text in the mock never contains "Starting", "Shall I start", "Building…" (lint over the prompt's
    offer templates).
+9. With 0 linked files no card shows, and the Sketcher says `Link at least one file first.` (BM §4.2).
+10. After the Sketcher's first sorting turn that links ≥ 1 file, the card is in the log with no extra user message (Eraser X5).
 
 ## P3. The build pipeline per category
 
@@ -72,6 +74,7 @@ category text as it finishes. Persists `BuildState` on every change (atomic). St
 5. A file dropped mid-build is not in `build.files` and is on the draft with its own category or `null`.
 6. Unused (meadow) files are never transcribed (spy).
 7. `message` on an error is plain words (no stack, no exception class name).
+8. Before Build, the engine prompt holds file names and kinds only, never file text (spy on the prompt; W-K, BM §13).
 
 ## P4. One Stop/Resume that survives a restart
 
@@ -92,26 +95,30 @@ no Build card (BM §6, §7). No confirm on quit.
 5. Written roosts don't change light (pixels) across Stop, Paused and Resume.
 6. Quitting the Mac app mid-build shows no sheet (Tauri close handler has no confirm path for builds).
 7. There's exactly one Stop/Resume element on `/new` at every state and width (no `button` with `Stop` in the card or chat).
+8. On Home, a paused draft's row reads `Paused`; clicking it opens `/new` already Paused with `Resume` in the run spot (2 clicks, BM §7).
 
 ## P5. The build visual and the `Done` replacement
 
-**Build:** roost phases (BM §5): filling, syncing (shared `breathAt` pulse, cluster tightens), written (steady glow +
-`written` text). The call blink on Build (⚑ E1, unless Eraser cuts it). Run spot lines from BM §5. The finish (BM §8):
-`Built · n files` (or Eraser's verb-less pick), roosts `written`, All lit across roosts once, live only. Remove `Done ·`
-from `/new`. Reduced motion per BM §12.
+**Build:** roost phases (BM §5): filling, syncing (shared `breathAt` pulse, cluster size unchanged), written (steady
+glow + `written` text). No call blink on Build (Eraser X1). Run spot lines from BM §5 (Paused names no written roost,
+X4). The finish (BM §8): `Built · n files` (E4 kept), roosts `written`, Create brightens once; no All lit (X2). Remove
+`Done ·` from `/new`. Reduced motion per BM §12.
 
 **Tests**
-1. Within 600 ms of the click, every linked fly's measured light rises and falls once; meadow flies don't change.
+1. From the click until the first `file … transcribing` event, no fly's measured light changes (no call blink, X1).
 2. While a category merges, its roost's flies change light at least twice in any 10 s, together (peaks within 100 ms
-   of each other and of the heartbeat dot). The section shows `writing…`.
+   of each other and of the heartbeat dot). The cluster's drawn size stays the same (±2 px), and the section shows no
+   `writing…` text; the run line reads `Writing [Category] · n files` (X3, X6).
 3. A written roost shows `written` as real text and doesn't change for 10 s.
 4. Greyscale screenshot mid-build: a filling, a syncing and a written roost are three distinct looks; and waiting <
    filling < syncing < written by measured light.
-5. On a live finish the line reads `Built · [n] files` (+ `· 1 had no text`) with no button; All lit plays once; on
-   reopen of a built draft there's no run spot, every built roost shows `written`, and no All lit.
+5. On a live finish the line reads `Built · [n] files` (+ `· 1 had no text`) with no button, and no fly's halo
+   changes after the last roost is written (no All lit, X2); on reopen of a built draft there's no run spot and every
+   built roost shows `written`.
 6. No `Done ·` text anywhere on `/new` in any state (DOM text search over a full fake build).
 7. Reduce Motion: no tweens; link flights snap; a syncing roost still changes light at least twice in 10 s.
-8. `written`, `writing…` and the run line pass 4.5:1 contrast.
+8. `written` and the run line pass 4.5:1 contrast.
+9. The Paused line never names a written category (no `written` in `section.run`), live and on reopen (X4).
 
 ## P6. Chat and Create locked until finished
 
@@ -149,4 +156,7 @@ server's `built`, Create brightens once (BM §8, §9).
 ## Open items
 
 - **Q-A** (Uncle Bob, before P2): does merging call Claude? Decides the card's `on this Mac` wording.
-- **⚑ E1, E4, E6** (Eraser): the call blink, `Built` vs verb-less, the syncing pulse.
+- ~~⚑ E1, E4, E6~~ decided by Eraser (`Reports/build-moment-signoff.md`): E1 cut, E4 `Built` kept, E6 pulse kept
+  without the tightening.
+- **Routes** (Uncle Bob): the UI uses `/api/agents/:id/build` as built on the backend branch (Eraser X7). Confirm whether
+  Resume is `…/build/resume` or `POST …/build` on a paused build before P4.
