@@ -110,7 +110,7 @@ export function mountRun({ doc = document, fetch, url, name = 'knowledge', line,
 
   function render() {
     const l = m.line();
-    line.hidden = !l || (!!l.done && !showDone);   // §3.1: Knowledge's line goes away when done; the /new card keeps `Done · n files`
+    line.hidden = !l || !l.text || (!!l.done && !showDone);   // §3.1: Knowledge's line goes away when done; the /new card keeps `Done · n files`
     if (l) {
       words.textContent = l.text;
       // Stopping…: the same button keeps its place and focus, blank and aria-disabled, until Resume shows in it.

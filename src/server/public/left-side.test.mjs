@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  gatheredFiles, flightGap, planRefresh, wholeDue, blinkAllowed, lookBack, closeFlash, showCreate, isKept, timings, blinkLevel,
+  gatheredFiles, flightGap, planRefresh, wholeDue, blinkAllowed, lookBack, closeFlash, isKept, timings, blinkLevel,
   isReady, parseEvents, markSize, SIT_MS, HINT_AFTER, markGrow, dotsOf, kept,
   menuSectionOf, glowLevel, sortLeave, streamChat, GLOW_MS, TOOK_MS, SORT_GAP, STILL_BLINK,
   flightPlan, sendArcAt, answerHold, BLOOM_MS, ANSWER_MS, RISE_MS, SEND_BOW, MIN_FLIGHT, landingPoint, inside,
@@ -255,10 +255,7 @@ test('10b. a whole flash while the panel is open is held: ONE flash plays on clo
   assert.equal(closeFlash({ held: false, changed: true, reduced: true }), false);
 });
 
-test('Create shows only on the server ready flag, and never once the agent is or was created', () => {
-  assert.equal(showCreate(true, false), true);
-  assert.equal(showCreate(true, true), false);
-  assert.equal(showCreate(false, false), false, 'no flag, no button, whatever Sketcher says');
+test('a saved draft is kept', () => {
   assert.equal(isKept({ draft: { status: 'saved' } }), true);
   assert.equal(isKept({ draft: { status: 'draft' } }), false);
   assert.equal(isKept(null), false);

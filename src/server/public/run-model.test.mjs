@@ -145,7 +145,7 @@ test('building and done', () => {
   m.apply('step', { name: 'embedding', done: 12, total: 18 });   // G21
   assert.equal(m.line().text, 'Learning… 12 of 18');
   m.apply('done', {});
-  assert.deepEqual(m.line(), { text: 'Built · 5 files · 1 had no text', action: null, done: true });
+  assert.deepEqual(m.line(), { text: '1 had no text', action: null, done: true });
   assert.equal(m.rowNote('a.mp3'), null);
 });
 
@@ -209,7 +209,7 @@ test('the one Build: Building · n files · time · on this Mac, then Transcribi
   m.apply('category', { category: 'instructions', state: 'done' });
   assert.equal(m.line().text, 'Writing Knowledge · 2 files');
   m.apply('done', {});
-  assert.deepEqual(m.line(), { text: 'Built · 3 files · 1 had no text', action: null, done: true });
+  assert.deepEqual(m.line(), { text: '1 had no text', action: null, done: true });
 });
 
 test('the Build never waits over a run: wait() is ignored once it started', () => {

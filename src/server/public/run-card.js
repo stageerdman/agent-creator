@@ -64,7 +64,8 @@ export function mountRunCard({ doc = document, host, fetch, agentId, win = doc.d
       for (const [path, r] of rows) if (!r.li.querySelector('.row-name.out')) { r.li.remove(); rows.delete(path); }
     }
     const l = m.line();
-    if (l) host.hidden = false;   // empty: the spot stays hidden; once shown it stays for the page (Done · n files)
+    // empty: the spot stays hidden; done with nothing to say (no file without text, no left-out row): it goes (Q-4)
+    if (l) host.hidden = !!l.done && !l.text && !host.querySelector('.file-row');
     drawTime(m, l);
     if (m.phase !== phase) {
       const was = phase; phase = m.phase;

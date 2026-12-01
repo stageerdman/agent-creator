@@ -216,10 +216,10 @@ export function runModel({ now = Date.now, build = false } = {}) {
       if (step !== 'embedding') return { text: 'Merging…', action: null };
       return { text: 'Learning…' + (count ? ` ${count.done} of ${count.total}` : ''), action: null };
     }
-    // Done: the run card ends on this line; the agent page lets it go (the view decides).
+    // Done: no `Built ·` line (one-card-build Q-4: the chat says `Agent built`); only the files that had no text.
     if (phase === 'done') {
       const none = all().filter(f => f.level === 'failed').length;
-      return { text: 'Built · ' + plural(total, 'file') + (none ? ` · ${none} had no text` : ''), action: null, done: true };
+      return { text: none ? `${none} had no text` : '', action: null, done: true };
     }
     return null;
   }
