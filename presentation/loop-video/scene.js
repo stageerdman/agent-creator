@@ -416,7 +416,9 @@ function renderAt(tIn) {
   frameA.style.transform = camCSS(camA); frameB.style.transform = camCSS(camB);
   frameA.style.visibility = (!showB || ten) ? 'visible' : 'hidden';
   // A's sky: drifters (shot 1), the files' fireflies (1-6), the face (6)
-  const sky = sizeCanvas(A.sky, W, H, DPR() * Math.min(3, camA.s));
+  // Backing resolution in 0.5 steps of the zoom: sharp under the camera, reallocated only at cuts (not every frame)
+  const step = s => Math.ceil(Math.min(3, s) * 2) / 2;
+  const sky = sizeCanvas(A.sky, W, H, DPR() * step(camA.s));
   if (t < 28) {
     if (t < 3) { sky.globalCompositeOperation = 'source-over'; for (let i = 0; i < 24; i++) { const p = driftAt(i, t); solid(sky, p.x, p.y, 1.8, .32); } }
     drawFlies(sky, t);
@@ -424,7 +426,7 @@ function renderAt(tIn) {
     sky.globalCompositeOperation = 'source-over'; sky.globalAlpha = 1;
   }
   // B's logo canvas: the same face, 112 css (shots 7-9)
-  const lg = sizeCanvas(B.logo, 112, 112, DPR() * Math.min(3, camB.s));
+  const lg = sizeCanvas(B.logo, 112, 112, DPR() * step(camB.s));
   if (t >= 19.5 && !ten) { lg.globalCompositeOperation = 'lighter'; for (let i = 0; i < 24; i++) { const d = faceDot(i, t, 56, 56, 112); sprite(lg, d.img, d.x, d.y, d.d, d.a); } lg.globalCompositeOperation = 'source-over'; lg.globalAlpha = 1; }
   // Screen space: the face for the end card, which drifts out into the opening's 24 field dots
   const f = sizeCanvas(fx, W, H, DPR());

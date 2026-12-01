@@ -15,18 +15,31 @@ const FPS = Number(arg('fps') || 60), FROM = Number(arg('from') || 0), TO = Numb
 const port = Number(process.env.PORT) || 3505;
 
 const server = await startServer(port);
-const browser = await chromium.launch({ channel: 'chrome', args: ['--force-color-profile=srgb', '--hide-scrollbars', '--font-render-hinting=none'] });
+// Software compositing: headless Chrome's GPU process crashed every few hundred frames on this scene.
+const launch = () => chromium.launch({ channel: 'chrome', args: ['--force-color-profile=srgb', '--hide-scrollbars', '--font-render-hinting=none', '--disable-gpu'] });
+let browser = await launch();
 try {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 810 }, deviceScaleFactor: 4 / 3, colorScheme: 'dark', reducedMotion: 'no-preference' });
-  page.on('pageerror', e => console.error('page error:', e.message));
-  page.on('console', m => { if (m.type() === 'error') console.error('console:', m.text()); });
-  await page.goto(`http://127.0.0.1:${port}/loop/scene.html`, { waitUntil: 'load' });
-  await page.evaluate(() => window.ready);
-  // Chrome now and then refuses one capture ("Unable to capture screenshot"): wait a beat and take it again.
+  // A fresh tab per 300 frames, and a fresh tab after any failure: every frame is a pure function of t,
+  // so a new tab picks up exactly where the old one stopped.
+  let page = null, used = 0;
+  const open = async () => {
+    if (page) await page.close().catch(() => {});
+    if (!browser.isConnected()) { console.error('browser gone: relaunching'); browser = await launch(); }
+    page = await browser.newPage({ viewport: { width: 1440, height: 810 }, deviceScaleFactor: 4 / 3, colorScheme: 'dark', reducedMotion: 'no-preference' });
+    page.on('pageerror', e => console.error('page error:', e.message));
+    await page.goto(`http://127.0.0.1:${port}/loop/scene.html`, { waitUntil: 'load' });
+    await page.evaluate(() => window.ready);
+    used = 0;
+  };
+  await open();
   const shot = async t => {
     for (let k = 0; ; k++) {
-      try { await page.evaluate(t => window.renderAt(t), t); return await page.screenshot({ type: 'png', animations: 'disabled', caret: 'hide' }); }
-      catch (e) { if (k >= 4) throw e; console.error(`retry frame t=${t.toFixed(3)}: ${e.message.split('\n')[0]}`); await new Promise(r => setTimeout(r, 300)); }
+      try {
+        if (used >= 300) await open();
+        used++;
+        await page.evaluate(t => window.renderAt(t), t);
+        return await page.screenshot({ type: 'png', animations: 'disabled', caret: 'hide' });
+      } catch (e) { if (k >= 4) throw e; console.error(`retry frame t=${t.toFixed(3)}: ${e.message.split('\n')[0]}`); await open(); }
     }
   };
 
