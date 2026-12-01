@@ -88,7 +88,7 @@ export function createAgents({
     await memory.forgetCopies(id, paths);
     await knowledge.forget(id, paths);
   };
-  const material = createMaterial({ store, memory, forget, now });
+  const material = createMaterial({ store, forget, now });
   const capability = createCapabilityBuilder({ store, engine, memory, now });
   const lanes = createTurnLanes();
   const book = createTalkBook({ store, now });
@@ -168,7 +168,8 @@ export function createAgents({
     const chat = withTurn(latest.chat, message, turn.say);
     await store.saveDraft(id, { draft, handEdited, handLines, files: sorted.files, sessionId: turn.sessionId, promptId: prompt.id, chat });
     await decideByCreator(id, turn.patch?.decide);
-    const files = sorted.changed.length ? await memory.copySources(id, { traceId }) : sorted.files;
+    // Routing only records where files go; nothing is read until the user presses Build.
+    const files = sorted.files;
     // A kept agent is never "ready to create" again, nor is an empty draft.
     const ready = turn.ready === true && draft.status !== "saved" && !isEmpty(draft);
     const intake = sorted.rules.length ? { added: 0, skipped: [], rules: sorted.rules } : null;

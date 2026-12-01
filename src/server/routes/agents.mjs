@@ -4,7 +4,6 @@
 
 import { allocations } from "../../creator/index.mjs";
 import { readJson, requireMessage, requireQuery, sendJson, streamEvents } from "../http.mjs";
-import { embedEvents } from "./embeds.mjs";
 
 export function agentRoutes(agents) {
   return {
@@ -22,8 +21,8 @@ export function agentRoutes(agents) {
     // Sketcher opened a folder card → draft { draft, changed } and/or files { files, changed }
     // (each only if something changed) → intake { added, skipped,
     // rules: [{ to, picked, only }] } once when rules were asked, then allocate { file, section } per
-    // changed file and section it now goes to ("none" if it feeds nothing) → embedded { file } or
-    // embed-failed { file, reason } per Knowledge file newly searchable or not → ready { type, ready: true }
+    // changed file and section it now goes to ("none" if it feeds nothing; nothing is read
+    // until the user presses Build) → build-card { card } when the Sketcher proposes a Build → ready { type, ready: true }
     // only when the creator flags the agent ready (never once kept) → done { say, sessionId, ready } | error.
     // A stopped turn (running or waiting) ends with error { kind: "cancelled" } and saves nothing.
     "POST /api/agents/:id/chat": async (req, res, { params, traceId }) => {
@@ -38,7 +37,6 @@ export function agentRoutes(agents) {
         if (turn.filesChanged.length) send("files", { files: turn.files, changed: turn.filesChanged });
         if (turn.intake) send("intake", turn.intake);
         for (const allocation of allocations(turn.files, turn.filesChanged)) send("allocate", allocation);
-        if (turn.filesChanged.length) for (const event of await embedEvents(agents, params.id, traceId)) send(event.type, event);
         if (turn.ready) send("ready", { type: "ready", ready: true });
         send("done", { say: turn.say, sessionId: turn.sessionId, ready: turn.ready });
       });

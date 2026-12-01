@@ -16,7 +16,7 @@ async function setup() {
   const forgotten = [];
   const forget = async (_id, paths) => forgotten.push(...paths);
   const scans = [];
-  const material = createMaterial({ store, memory: {}, forget });
+  const material = createMaterial({ store, forget });
   const counted = { ...material, scan: (...args) => { scans.push(args[1]); return material.scan(...args); } };
   let n = 0;
   const access = createFolderAccess({ store, material: counted, forget, home: HOME, newId: () => `c${++n}` });

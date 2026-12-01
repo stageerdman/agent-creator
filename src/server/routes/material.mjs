@@ -48,11 +48,11 @@ export function materialRoutes(agents) {
     "GET /api/agents/:id/sections/:section/files":async (_req, res, { params }) =>
       sendJson(res, 200, { files: await agents.sectionFiles(params.id, params.section) }),
 
-    // Dropped onto a section: { files: [{ path, size }] } → { files, changed, dna, embeds },
-    // `files` being the section's files after the drop.
-    "POST /api/agents/:id/sections/:section/files": async (req, res, { params, traceId }) => {
+    // Dropped onto a section: { files: [{ path, size }] } → { files, changed, dna },
+    // `files` being the section's files after the drop. Nothing is read until Build.
+    "POST /api/agents/:id/sections/:section/files": async (req, res, { params }) => {
       const { section, changed, dna } = await agents.assign(params.id, params.section, requireFiles(await readJson(req)));
-      sendJson(res, 200, { files: section, changed, dna, embeds: await embedEvents(agents, params.id, traceId) });
+      sendJson(res, 200, { files: section, changed, dna });
     },
 
     "GET /api/agents/:id/system-prompt": async (_req, res, { params }) =>

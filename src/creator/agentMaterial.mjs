@@ -8,9 +8,8 @@ import { changeFiles as changeFileList } from "./fileList.mjs";
 import { scanPaths } from "./folderScan.mjs";
 import { assignFiles, feedFor, markProcessed, rebuilt, removeFile, sectionFiles } from "./sections.mjs";
 
-// `memory` (sourceText/memory.mjs) keeps the used files' plain-text copies;
 // `forget(id, paths)` lets go of a file's copy and chunks once it is gone.
-export function createMaterial({ store, memory, forget, now = () => new Date() }) {
+export function createMaterial({ store, forget, now = () => new Date() }) {
   const changeFiles = (id, change) => changeFileList(store, id, change);
 
   const material = {
@@ -39,15 +38,14 @@ export function createMaterial({ store, memory, forget, now = () => new Date() }
     },
 
     // Dropped onto a section: new files join the list, then all go into it.
-    // → { section: [section files], changed: [paths newly in it], dna }.
-    // Their plain-text copies are kept before answering.
+    // → { files, section: [section files], changed: [paths newly in it], dna }.
+    // Only the association is saved: nothing is read until the user presses Build.
     async assign(id, section, entries) {
-      const { feed, changed, dna } = await changeFiles(id, (files, record) => {
+      const { feed, changed, dna, files } = await changeFiles(id, (files, record) => {
         const feed = feedFor(section, record.skills);
         const joined = addFiles(files, entries, now().toISOString()).files;
         return { ...assignFiles(joined, feed, entries.map((entry) => entry.path)), feed };
       });
-      const files = await memory.copySources(id);
       return { files, section: sectionFiles(files, feed), changed, dna };
     },
 
