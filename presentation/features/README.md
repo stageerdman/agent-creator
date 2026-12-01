@@ -8,10 +8,10 @@ Chrome: 1440x900 css at 2x = **2880x1800 PNG** (16:10), plus a WebP (quality 92)
 
 | File | Shows |
 |---|---|
-| `feature_01_one-drop_2x.png/.webp` | The moment after the drop: a tilted folder, a stream of fireflies with three file names, splitting into lit **Instructions / Knowledge / Skills** |
-| `feature_02_say-what-its-for_2x.png/.webp` | One Sketcher card: "Who will ask Ines, and when?" / "Me, before a deal.", the three parts with counts, the real Build card and its glowing **Build** button |
-| `feature_03_their-exact-words_2x.png/.webp` | Ines's Talk answer, **Where from** open on `Negotiation Is a Conversation.pdf, p. 112`, the sentence underlined in firefly gold and joined by a thread; quiet **Good at · Medium · Not trained for** chips |
-| `feature_04_one-file_2x.png/.webp` | The three parts folding into one file with Ines's Fireflies DNA as its emblem, labelled **Coming next** |
+| `feature_01_one-drop_2x.png/.webp` | The moment after the drop: Ines Duarte's tilted folder, a stream of fireflies with three file names, splitting and landing in still roosts above **Instructions / Knowledge / Skills** (Knowledge fullest) |
+| `feature_02_say-what-its-for_2x.png/.webp` | One Sketcher card: "Who will ask Ines, and when?" / "Me, before a deal.", the three parts with counts, and the one glowing **Build** button under them |
+| `feature_03_their-exact-words_2x.png/.webp` | A quiet question ("They want to meet in the middle. Do I?"), Ines's answer, **Where from** open on `Negotiation Is a Conversation.pdf, p. 112`, the sentence underlined in firefly gold and joined by a thread |
+| `feature_04_one-file_2x.png/.webp` | One file with Ines's Fireflies DNA as its emblem, the three parts tucked behind it like a deck, the last fireflies slipping in at the folded corner, labelled **Coming next** |
 
 ## Make them again
 
