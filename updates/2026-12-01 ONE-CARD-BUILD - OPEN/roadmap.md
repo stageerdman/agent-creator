@@ -111,7 +111,8 @@ button: the user keeps chatting, or uses the agent page's `Sketcher` link to cha
 ### P1: done when (the whole phase)
 - [ ] The common path is 4 actions: `+`, drop, `Build`, `Finish` (plus typing to the agent, which is the point).
 - [ ] Old checks for the BM card rows, `Started … · n files`, `Replaced below` and `Create` are rewritten to expect none.
-- [ ] People check (not a gate): after the build, asked "who are you talking to now?", the person says the new agent.
+- [ ] People check (not a gate): after the build, asked "who are you talking to now?", the person says the new agent (OC W-1).
+- The full list of buttons and notes these asks make redundant, for Eraser, is in OC "Named buttons and notes".
 
 ---
 
@@ -166,9 +167,9 @@ its list, `chat-history-mock.js`).
 ---
 
 ## Open items
-- **Q-1** (Jony): exactly when the Finish card shows: after the agent's first answer, or at once after the build. OC C6
-  argues for after the first answer.
-- **Q-2** (Uncle Bob): does `Finish` call the same route `Create` used? The roadmap assumes yes.
-- **Q-3** (Eraser): with sources gone from the reply too, is `Used · …` still needed under an answer? Kept for now: it's
+The report's open questions OC Q-1 to Q-6 also apply (Finish timing, landing tab, one talk or many, `Agent built` vs
+`Built ·`, a way back to the Sketcher, nothing under a sourceless answer). Roadmap-only items:
+- **R-1** (Uncle Bob): does `Finish` call the same route `Create` used? The roadmap assumes yes.
+- **R-2** (Eraser): with `own view · no reference` gone, is `Used · …` still needed under an answer? Kept for now: it's
   the only path from an answer to its file (profile-dna-switch §2.5).
-- **Q-4** (Merlin): the slowed-build minimum time per beat.
+- **R-3** (Merlin): the slowed-build minimum time per beat.
