@@ -95,10 +95,14 @@ test("Stop pauses the whole Build; after a restart it is still paused and Resume
   assert.equal((await first.build.status(id)).state, "running");
   assert.equal(first.build.stop(id), true);
   await assert.rejects(running, { kind: "cancelled", cut: { path: "t.mp3", name: "t.mp3", elapsedSec: 0 } });
-  assert.deepEqual(await first.build.status(id), { state: "paused", category: "knowledge" });
+  const paused = await first.build.status(id);
+  assert.equal(paused.state, "paused");
+  assert.equal(paused.category, "knowledge");
+  assert.deepEqual([paused.done, paused.total], [1, 2], "a.md has text, t.mp3 doesn't");
+  assert.deepEqual(paused.plan.files.map((f) => [f.path, f.category, f.level ?? null]), [["a.md", "instructions", "ok"], ["t.mp3", "knowledge", null]]);
 
   const restarted = makeBuild();
-  assert.deepEqual(await restarted.build.status(id), { state: "paused", category: "knowledge" });
+  assert.deepEqual(await restarted.build.status(id), paused, "the same after a restart");
   const { events, send } = collect();
   await restarted.build.run(id, { send });
   assert.deepEqual(restarted.calls, ["/d/t.mp3"], "only the cut-off file is read again");
@@ -110,5 +114,16 @@ test("Stop pauses the whole Build; after a restart it is still paused and Resume
 test("a Build that broke off while the app quit reads as paused", async () => {
   const id = await agentWith([media("t.mp3", ["rag"])]);
   await store.saveDraft(id, { build: { state: "running", category: "knowledge", updatedAt: "x" } });
-  assert.deepEqual(await makeBuild().build.status(id), { state: "paused", category: "knowledge" });
+  const status = await makeBuild().build.status(id);
+  assert.deepEqual([status.state, status.category, status.done, status.total], ["paused", "knowledge", 0, 1]);
+});
+
+test("the Build's first event is one plan of every file, without a category", async () => {
+  const id = await agentWith([media("a.mp4", ["instructions"]), file("k.md", ["rag"]), file("s.md", ["skill:x"])]);
+  const { build } = makeBuild();
+  const { events, send } = collect();
+  await build.run(id, { send });
+  const first = events.find((e) => e.type === "plan");
+  assert.equal(first.category, undefined);
+  assert.deepEqual(first.files.map((f) => [f.path, f.category]), [["a.mp4", "instructions"], ["k.md", "knowledge"], ["s.md", "skills"]]);
 });

@@ -13,20 +13,38 @@
 import { Stopped } from "../errors.mjs";
 import { createSingleFlight } from "../singleFlight.mjs";
 import { createCutTracker, isAbort } from "../workflows/cut.mjs";
-import { isBuilt, isWorkflowBuilt, problemsOf, workflowFiles } from "../workflows/gate.mjs";
+import { gateKind, isBuilt, isWorkflowBuilt, needsReading, problemsOf, workflowFiles } from "../workflows/gate.mjs";
+import { levelOf } from "../sourceText/marks.mjs";
 import { createLogger } from "../../log/logger.mjs";
 
 const log = createLogger("build");
 
 export const ORDER = ["instructions", "knowledge", "skills"];
 
+// Every file of the whole Build at once (no `category`), so the screen counts
+// all of them from the start and after a reopen. Files with text carry `level`.
+export function outlineOf(record) {
+  const seen = new Map();
+  for (const category of ORDER) {
+    for (const file of workflowFiles(record.files ?? [], category)) {
+      if (seen.has(file.path)) continue;
+      seen.set(file.path, {
+        path: file.path, name: file.name, kind: gateKind(file.path), category,
+        ...(!needsReading(file, null) ? { level: levelOf(file.text) } : {}),
+      });
+    }
+  }
+  return { files: [...seen.values()] };
+}
+
 // Live state for a screen that rejoins a running Build.
 function tracked(send) {
-  const now = { state: "running", category: null, categories: {}, plans: {}, files: {} };
+  const now = { state: "running", category: null, categories: {}, plan: null, plans: {}, files: {} };
   const cut = createCutTracker();
   const tell = (type, data) => {
     if (type === "category") (now.category = data.category), (now.categories[data.category] = data.state);
-    if (type === "plan") now.plans[data.category] = data;
+    if (type === "plan" && !data.category) now.plan = data;
+    else if (type === "plan") now.plans[data.category] = data;
     if (type === "file") (now.files[data.path] = data), cut.follow(data);
     send(type, data);
   };
@@ -46,6 +64,7 @@ export function createBuild({ store, phases, clock = () => new Date() }) {
 
   async function buildAll(id, { tell, signal, traceId }) {
     await save(id, "running");
+    tell("plan", outlineOf(await store.loadAgent(id)));
     for (const category of ORDER) {
       tell("category", { category, state: "reading" });
       await phases.read(id, category, { send: tagged(tell, category), signal, traceId });
@@ -96,10 +115,14 @@ export function createBuild({ store, phases, clock = () => new Date() }) {
     const record = await store.loadAgent(id);
     if (isBuilt(id, record)) return { state: "built" };
     const saved = record.build;
-    if (saved?.state === "running" || saved?.state === "paused") return { state: "paused", category: saved.category };
+    const plan = outlineOf(record);
+    if (saved?.state === "running" || saved?.state === "paused") {
+      const done = plan.files.filter((file) => file.level).length;
+      return { state: "paused", category: saved.category, plan, done, total: plan.files.length };
+    }
     if (saved?.state === "stopped") {
       const problems = problemsOf(workflowFiles(record.files ?? [], saved.category));
-      if (problems.length) return { state: "stopped", category: saved.category, problems };
+      if (problems.length) return { state: "stopped", category: saved.category, plan, problems };
     }
     return { state: "ready" };
   }
