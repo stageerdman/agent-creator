@@ -26,7 +26,8 @@ try {
     if (page) await page.close().catch(() => {});
     if (!browser.isConnected()) { console.error('browser gone: relaunching'); browser = await launch(); }
     page = await browser.newPage({ viewport: { width: 1440, height: 810 }, deviceScaleFactor: 4 / 3, colorScheme: 'dark', reducedMotion: 'no-preference' });
-    page.on('pageerror', e => console.error('page error:', e.message));    await page.goto(`http://127.0.0.1:${port}/loop/scene.html`, { waitUntil: 'load' });
+    page.on('pageerror', e => console.error('page error:', e.message));
+    await page.goto(`http://127.0.0.1:${port}/loop/scene.html`, { waitUntil: 'load' });
     await page.evaluate(() => window.ready);
     used = 0;
   };
