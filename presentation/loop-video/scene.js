@@ -374,7 +374,7 @@ function camera(t) {
   if (t < 21.5) return { page: 'B', c: mix(camAt(720, 128, 2.5), camAt(720, 360, 1.15), ease(seg(t, 19.5, 20.4))) };
   if (t < 28) {
     const talk = talkCam();
-    if (t < 26) return { page: 'B', c: clampCam({ ...talk, s: talk.s * lerp(1, 1.03, seg(t, 21.5, 26)) }) };
+    if (t < 26) return { page: 'B', c: clampCam({ ...talk, s: talk.s * lerp(1, 1.03, seg(t, 21.5, 26)) }, 900) };
     // Punch in on the passage and its file as "Where from" opens (a cut, so the header never slides
     // half out of the top edge), then a slow push. The top edge stays in the gap between the tagline
     // and the question; the left edge keeps the text column's margin.
@@ -388,7 +388,9 @@ function talkCam() {
   const top = B.logo.getBoundingClientRect().top - 12, bottom = B.box.getBoundingClientRect().bottom + 16;
   // logo to Talk box in the top 600 css px, so the title sits under the box on the same line as the others
   const s = Math.min(1.3, 590 / (bottom - top));
-  return { cx: 720, cy: top + (H / 2 - 24) / s, s };
+  // the "← Agents" link stays wholly above the top edge, never half in frame
+  const back = B.q('a.back'), clear = back ? back.getBoundingClientRect().bottom + H / 2 / s + 2 / s : -Infinity;
+  return { cx: 720, cy: Math.max(top + (H / 2 - 24) / s, clear), s };
 }
 
 /* Cursor path per shot (page coords of the page on screen), with its press. */

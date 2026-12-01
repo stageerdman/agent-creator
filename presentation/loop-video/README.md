@@ -17,15 +17,15 @@ The presentation's loop ("Drop in a life's work. Talk to it."). It is rendered f
 
 | t (s) | Page | What happens |
 |---|---|---|
-| 0–3 | new agent | Bare field, 24 drifting fireflies. A Finder folder "Ines Duarte · 412" is dragged in and dropped, and 412 fireflies spill out. Title "Drop in a life's work." |
+| 0–3 | new agent | Bare field, 24 drifting fireflies. A Finder folder "Ines Duarte · 412" is dragged in and dropped near the centre, and 412 fireflies spill out across the whole frame. Title "Drop in a life's work." |
 | 3–6.5 | Sketcher, menu | Close-up: "She coaches negotiation…" is typed and the Sketcher replies. Cut to the menu: the name lands and lights up |
 | 6.5–10.5 | wide | 397 fireflies fly to Instructions / Knowledge / Skills, the counts tick, and 15 unused files stay in the field |
-| 10.5–13 | Build card | Macro shot on the real Build card; the cursor presses Build, which leaves "Started 09:41 · 397 files" |
+| 10.5–13 | Build card | Macro shot on the real Build card, fitted and centred (the Sketcher is widened so no line wraps; it narrows back to 480 at the press, 12.32 s); the cursor presses Build, which leaves "Started 09:41 · 397 files" |
 | 13–17 | wide | The run line ("Transcribing … on this Mac", "Writing Knowledge", "Built") with every firefly lighting up as its file is written. Title "Built on your Mac." |
-| 17–19.5 | field | The agent's face (24 dots, the logo maths, its own look from its name) lands and flashes |
+| 17–19.5 | field | Opens on bare field (the menu is fully out of frame). The agent's face (24 dots, the logo maths, its own look from its name) lands and flashes |
 | 19.5–21.5 | agent page | Match cut to the same face as the page logo; the capability rows type in |
-| 21.5–25.5 | talk | "They want my number first. Do I give it?" gets an answer, with "First words" lighting up. Title "Talk to it." |
-| 25.5–28 | Where from | The cursor opens "Where from"; push in on the passage and `workshops/lisbon-workshop-2019.txt` |
+| 21.5–25.5 | talk | "They want my number first. Do I give it?" gets an answer, with "First words" lighting up. Title "Talk to it." on the same line as the other titles, the Talk box above it and "← Agents" out of frame |
+| 25.5–28 | Where from | The cursor opens "Where from"; a cut-in punch on the passage and `workshops/lisbon-workshop-2019.txt` (2.45x pushing to 2.52x), the tagline fully out of frame |
 | 28–30 | end card | "Drop in a life's work. Talk to it." / "Agent Creator · for Mac"; the face drifts apart into the opening's 24 fireflies |
 
 ## How it works
