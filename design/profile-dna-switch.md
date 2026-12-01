@@ -33,7 +33,7 @@ just text you can click. A file row carries the one verb it needs.
 | **Swap… on any row** (Merlin ★4) | `Remove` + `Add…` already replace a file (B9, 6/4, occasional: one extra step). Swap would be a second verb on every row, its own states and its own magic. The server's swap route stays; this page doesn't use it (Eraser D2). |
 | **The same file in two lists** | A Knowledge file was in Made from *and* RAG files, with two Removes that do different things. Each file now has one row and one `Remove` (Eraser D1). |
 | **Double-click for the instructions** | One inline field, one gesture: a single click opens every field. Hover and focus do the lighting (Eraser D3). |
-| **A Talk box on the DNA tab** | Talk is already on the page under both tabs. F14's talk-over-DNA lives on the build screen only. |
+| **A Talk box on the DNA tab** | Talk is already on the page under both tabs. F14's talk-over-DNA lives on the build screen only. (Replaced by `design/one-card-build.md` §4, §10: talk lives only in the Chat tab; F14 is no longer mounted on `/new`.) |
 | **Magic on Remove, on errors and on Quality** | World rule: no magic on deletion, errors or scores. |
 
 ---
@@ -121,6 +121,9 @@ hover state on the face beyond today's `notice()`.
 ### 1.5 Chips move between levels (kept on this Mac)
 
 Each P12 line (`.levels .lines li`) becomes a button. Its text is the line, followed by the existing `· from …`.
+
+> **The `· from …` part is replaced by `design/one-card-build.md` §5** (2026-12-01): the chip's text is the line only.
+> The chip menu and `yours` stay.
 
 | State | What shows |
 |---|---|

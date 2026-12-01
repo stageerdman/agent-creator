@@ -2,6 +2,10 @@
 
 Where `design/profile-dna-switch.md` differs from this file, it wins.
 
+> **Replaced in part by `design/one-card-build.md`** (2026-12-01): the switch is now `Profile | DNA | Chat` and the talk
+> lives only in the Chat tab (§4, §6); Profile lines have no `· from …` and rows have no hints (§5); the Draft line and
+> `Create` (§6, §10). Where they differ, `one-card-build.md` wins.
+
 Files: `src/server/public/agent-page.html`, `agent-page.js`, tests in `agent-page.test.mjs`, browser check `checks/agent-page-check.cjs`.
 
 ## User goal
@@ -31,6 +35,8 @@ Sketcher (top right) → `/new?agent=<id>` → build screen with that agent.
    - Plain: no colour, no motion.
 5. DNA, in this order: **Instructions** (markdown) → **Skills** (only if any) → **Made from** (DNA files not in Knowledge) → **RAG files** (Knowledge) → **Quality** (drawn by `quality-view.js`). A file shows in one list only.
 6. Talk (the primary action): log + one text box. Enter sends, Shift+Enter is a new line.
+
+> Items 3, 4 (hints and `· from` lines) and 6: replaced by `design/one-card-build.md` §4–§6 (Chat tab, no source notes).
 
 ## States
 | State | What shows |
