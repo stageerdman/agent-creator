@@ -90,10 +90,14 @@ flies. One rule on both pages beats one less line on one page.
 
 | Cut | Done | Checked where |
 |---|---|---|
-| J1 | ☐ | |
-| J2 | ☐ | |
-| J3 | ☐ | |
-| J4 | ☐ | |
-| J5 | ☐ | |
+| J1 | ☑ | §5.2 and §6 Looks: two greyscale shots, mid-run (4 looks) and Paused (3 looks) |
+| J2 | ☑ | §2.2 `Stopping…`: word blank, `:focus-visible` ring kept on the box; §6 Stop check asks for it |
+| J3 | ☑ | §5.4: what gets announced is written out; all three steps listed (`Stopping…`, `Paused …`, the line after Resume) |
+| J4 | ☑ | Header: table of every override (§2.1, §2.2, §3 incl. design-jony.md:146, §4); §3.2 "Goes" has the :146 row |
+| J5 | ☑ | §4: the client guess is cut; Resume gives `Stop` + dot within 100 ms, Wake starts on the server's first `file` event; §6 check rewritten |
 
-**Sign-off:** not yet. This waits on J1–J5.
+The captain (Columbo) made these five text fixes while integrating, word for word from the fixes above, because
+Eraser's review asked for nothing beyond them. Merlin's report (§5, Wake row) still describes the client-side guess.
+That's history now: the spec wins, and the builders read the spec.
+
+**Sign-off:** J1–J5 are closed in the spec. The spec is ready for Uncle Bob and Rauno.
