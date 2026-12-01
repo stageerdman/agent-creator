@@ -5,6 +5,8 @@ import { mountRun } from './run-view.js';
 import { fileRow } from './file-row.js';
 import { breathDelay } from './breath.js';
 
+const WHERE = { instructions: 'Instructions', knowledge: 'Knowledge', skills: 'Skills' };
+
 /* host: the page's `<section class="run" hidden>`. onPlan(secondsLeft | null), onGate(n) and onDone(total): once each
  * time the run gets there (the notifications, G3). now(): the breath clock's time (performance.now). */
 export function mountRunCard({ doc = document, host, fetch, agentId, win = doc.defaultView,
@@ -29,7 +31,7 @@ export function mountRunCard({ doc = document, host, fetch, agentId, win = doc.d
   const isProblem = (m, path) => m.phase === 'gate' && m.problems.some(p => p.path === path);
   const addRow = f => {
     if (!isProblem(run.model, f.path)) return null;
-    const r = fileRow({ doc, path: f.path, name: f.name || f.path, where: 'Knowledge', remove: async () => {} });
+    const r = fileRow({ doc, path: f.path, name: f.name || f.path, where: WHERE[f.category] || 'Knowledge', remove: async () => {} });
     rows.set(f.path, r); list.append(r.li);
     return r;
   };
@@ -38,8 +40,8 @@ export function mountRunCard({ doc = document, host, fetch, agentId, win = doc.d
   // F2.3: a 2 px track, its fill the share with text, the dot at the fill's end. It breathes only while a file is
   // transcribed, from the shared clock; otherwise it holds .45. Gone when the run is done.
   function drawTime(m, l) {
-    time.hidden = !l || !!l.done;
-    if (!l) { if (flying) { flying = false; onFlies(null); } return; }
+    time.hidden = !l || !!l.done || !!l.waiting;
+    if (!l || l.waiting) { if (flying) { flying = false; onFlies(null); } return; }
     flying = true;
     if (l.done) { onFlies(m.flies(), { moving: true }); return; }
     const fl = m.flies();
@@ -72,7 +74,7 @@ export function mountRunCard({ doc = document, host, fetch, agentId, win = doc.d
     }
   }
 
-  const run = mountRun({ doc, fetch, url: `/api/agents/${encodeURIComponent(agentId)}`, name: 'knowledge',
+  const run = mountRun({ doc, fetch, url: `/api/agents/${encodeURIComponent(agentId)}`, path: '/build', build: true,
     line, list, rowFor, addRow, win, showDone: true, onChange });
 
   return {
@@ -80,6 +82,8 @@ export function mountRunCard({ doc = document, host, fetch, agentId, win = doc.d
     start: () => run.start(),
     /* The page opened again: a GET redraws the spot, or leaves it hidden when there is nothing to show. */
     resume: () => run.resume(),
+    /* Files placed, nothing read (build-moment §2): `n files · waiting for Build`, no button. */
+    waiting: n => { run.model.wait(n); run.render(); },
     /* Coming back to the gate (G3): focus on the first problem row's fix. */
     toFirst,
     get model() { return run.model; },

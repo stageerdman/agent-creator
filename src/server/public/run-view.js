@@ -18,7 +18,7 @@ const ACT_WORDS = { stop: 'Stop', continue: 'Continue', resume: 'Resume' };
 /* line: the <p> under the part's title. list: the <ul> of rows. rowFor(path) → a fileRow (file-row.js) or null;
  * addRow(file) → a new row for a file the list doesn't have yet. onDone({ read, out }): the run finished. */
 export function mountRun({ doc = document, fetch, url, name = 'knowledge', line, list, rowFor, addRow = () => null,
-  now = Date.now, win = doc.defaultView, onDone = () => {}, showDone = false, onChange = () => {} }) {   // onChange(model): after every draw
+  now = Date.now, win = doc.defaultView, onDone = () => {}, showDone = false, onChange = () => {}, path = '/workflows/' + name, build = false }) {   // onChange(model): after every draw
   const el = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const button = (cls, text, aria, on) => { const b = el('button', cls, text); b.type = 'button'; if (aria) b.setAttribute('aria-label', aria); b.addEventListener('click', on); return b; };
   const call = async (method, path, body) => {
@@ -26,7 +26,7 @@ export function mountRun({ doc = document, fetch, url, name = 'knowledge', line,
     const r = await fetch(url + path, o); if (!r.ok) throw new Error(method + ' ' + path + ': ' + r.status); return r.json().catch(() => null);
   };
   const timers = win || globalThis;
-  const m = runModel({ now });
+  const m = runModel({ now, build });
 
   // The status line: its words and one action, made once so focus survives updates.
   line.classList.add('run-line'); line.setAttribute('role', 'status'); line.setAttribute('aria-live', 'polite'); line.hidden = true;
@@ -226,8 +226,8 @@ export function mountRun({ doc = document, fetch, url, name = 'knowledge', line,
     ctl = new AbortController();
     const signal = ctl.signal;
     tick = timers.setInterval(() => { if (m.ticking || m.phase === 'running') render(); }, 1000);
-    active = postStream({ fetch, url: url + '/workflows/' + name, label: 'workflow', signal, onEvent: (e, d) => {
-      if (e === 'plan') clearLocal();
+    active = postStream({ fetch, url: url + path, label: 'workflow', signal, onEvent: (e, d) => {
+      if (e === 'plan' && !d.category) clearLocal();
       m.apply(e, d); render();
       if (e === 'problems') return 'gate';
       if (e === 'done') return 'done';
@@ -258,7 +258,7 @@ export function mountRun({ doc = document, fetch, url, name = 'knowledge', line,
     if (!ctl || stopping) return stopping;
     const c = ctl;
     m.askStop(); render();
-    stopping = call('POST', '/workflows/' + name + '/stop')
+    stopping = call('POST', path + '/stop')
       .then(() => (ctl === c ? (m.stop(), c.abort()) : m.stopRefused()), () => m.stopRefused())   // stopRefused only shows while it still runs
       .then(() => { stopping = null; render(); });
     return stopping;
@@ -266,8 +266,8 @@ export function mountRun({ doc = document, fetch, url, name = 'knowledge', line,
 
   /* On mount: a run going on joins in; a stopped one comes back as the gate; a paused one waits for Resume. */
   async function resume() {
-    const s = await call('GET', '/workflows/' + name).catch(() => null);
-    if (!m.load(s)) return null;
+    const s = await call('GET', path).catch(() => null);
+    if (!m.load(s)) return (s && s.state) || null;   // ready | built: nothing to draw
     render();
     return s.state === 'running' ? start() : s.state === 'paused' ? 'paused' : 'gate';
   }

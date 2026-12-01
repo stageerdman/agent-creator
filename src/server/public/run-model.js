@@ -53,15 +53,31 @@ const TICK_MS = 60000;   // G8: the time on the line changes at most once a minu
 const UP = 1.2;          // … and goes up only when the new guess is 20 % or more higher
 const STARTS_OVER_SEC = 60;   // a file cut off sooner isn't worth a word: little is lost
 
-export function runModel({ now = Date.now } = {}) {
+// The Build's categories in its order, as the screen names them (build-moment.md §5).
+const CATEGORY = { instructions: 'Instructions', knowledge: 'Knowledge', skills: 'Skills' };
+const ORDER = ['instructions', 'knowledge', 'skills'];
+
+/* build: the one Build of the whole agent (its words say Building / Transcribing / Built); else one workflow's run. */
+export function runModel({ now = Date.now, build = false } = {}) {
   let phase = 'idle', error = '', step = null, count = null, total = 0, files = new Map(), problems = [], decided = new Map(), shown = null, shownAt = 0;
   let had = 0, stopping = false, stopFailed = false;   // had: files with text when a paused run came back with no plan
   let cut = null;   // { path, name, elapsedSec }: the file the Stop cut off (F8 note 13)
+  let writing = new Set();   // the Build's categories being written now (after all reading)
 
   const reset = plan => {
     files = new Map(); problems = []; decided = new Map(); error = ''; step = null; count = null; shown = null; shownAt = 0;
-    had = 0; stopping = false; stopFailed = false; cut = null;
+    had = 0; stopping = false; stopFailed = false; cut = null; writing = new Set();
     for (const f of (plan && plan.files) || []) files.set(f.path, { ...f, step: f.level ? 'done' : 'todo', before: !!f.level });
+    total = files.size;
+  };
+  // A category's own plan inside the Build: its files join the whole plan; nothing already counted starts over.
+  const join = plan => {
+    for (const p of plan.files || []) {
+      const f = files.get(p.path);
+      if (!f) { files.set(p.path, { ...p, step: p.level ? 'done' : 'todo', before: !!p.level }); continue; }
+      if (p.durationSec != null) f.durationSec = p.durationSec;
+      if (p.level && f.step !== 'done') Object.assign(f, { step: 'done', level: p.level, before: true });
+    }
     total = files.size;
   };
   // live: the event came while this page watched (a done file may play First light); never from the GET.
@@ -111,7 +127,14 @@ export function runModel({ now = Date.now } = {}) {
   const outCount = () => problems.filter(p => decided.get(problemKey(p)) === 'leave-out').reduce((n, p) => n + problemPaths(p).length, 0);
 
   function apply(event, d = {}) {
-    if (event === 'plan') { reset(d); phase = 'plan'; }
+    if (event === 'plan') {
+      if (d.category && files.size && phase !== 'idle' && phase !== 'done') join(d);
+      else { reset(d); phase = 'plan'; }
+    }
+    else if (event === 'category') {
+      if (d.state === 'building') writing.add(d.category); else writing.delete(d.category);
+      if (d.state === 'building') phase = 'building';
+    }
     else if (event === 'file') { merge(d, { live: true }); phase = 'running'; }
     else if (event === 'problems') { problems = (d.problems || []).slice(); phase = 'gate'; }
     else if (event === 'step') { step = d.name; count = d.total ? { done: d.done || 0, total: d.total } : null; phase = 'building'; }
@@ -135,8 +158,11 @@ export function runModel({ now = Date.now } = {}) {
     }
     if (!s || !s.plan || (s.state !== 'running' && s.state !== 'stopped')) return false;
     reset(s.plan);
+    for (const p of Object.values(s.plans || {})) join(p);
     for (const d of Object.values(s.files || {})) merge(d);
     phase = s.state === 'running' ? (s.files && Object.keys(s.files).length ? 'running' : 'plan') : 'gate';
+    for (const [c, st] of Object.entries(s.categories || {})) if (st === 'building') writing.add(c);
+    if (s.state === 'running' && writing.size) phase = 'building';
     if (s.state === 'stopped') problems = (s.problems || []).slice();
     return true;
   }
@@ -144,6 +170,24 @@ export function runModel({ now = Date.now } = {}) {
   function line() {
     if (stopping) return { text: 'Stopping…', action: null, stopping: true };   // the button stays, blank (firefly-progress §2.2)
     if (stopFailed && (phase === 'plan' || phase === 'running')) return { text: "Couldn't stop", action: 'stop', again: true };
+    if (phase === 'waiting') return total ? { text: `${plural(total, 'file')} · waiting for Build`, action: null, waiting: true } : null;
+    if (build && writing.size && (phase === 'building' || phase === 'running')) {
+      const cs = ORDER.filter(c => writing.has(c));
+      const n = all().filter(f => cs.includes(f.category)).length;
+      return { text: 'Writing ' + cs.map(c => CATEGORY[c]).join(' and ') + (n ? ' · ' + plural(n, 'file') : ''), action: 'stop' };
+    }
+    if (build && phase === 'plan') {
+      const media = all().filter(f => !f.before && isMedia(f.kind));
+      return { text: `Building · ${plural(total, 'file')}` + (media.length ? ` · ${timeText(left())}` : '') + ' · on this Mac', action: 'stop' };
+    }
+    if (build && phase === 'running') {
+      const todo = all().filter(f => !f.before), k = todo.filter(f => f.step === 'done').length;
+      const at = all().find(f => f.step === 'transcribing') || all().find(f => f.step === 'reading');
+      const time = left(), none = todo.filter(f => f.step === 'done' && f.level === 'failed').length;
+      const verb = at ? (at.step === 'transcribing' ? `Transcribing ${at.name} on this Mac` : `Reading ${at.name}`) : 'Reading';
+      return { text: `${verb} · ${k} of ${todo.length}` + (time != null ? ' · ' + leftText(time) : '')
+        + (none ? ` · ${none} ${none === 1 ? 'has' : 'have'} no text` : ''), action: 'stop' };
+    }
     if (phase === 'plan') {
       const media = all().filter(f => !f.before && isMedia(f.kind)), cant = all().filter(f => f.before && f.level === 'failed').length;
       const time = media.length ? left() : null;
@@ -173,7 +217,10 @@ export function runModel({ now = Date.now } = {}) {
       return { text: 'Learning…' + (count ? ` ${count.done} of ${count.total}` : ''), action: null };
     }
     // Done: the run card ends on this line; the agent page lets it go (the view decides).
-    if (phase === 'done') return { text: 'Done · ' + plural(total, 'file'), action: null, done: true };
+    if (phase === 'done') {
+      const none = all().filter(f => f.level === 'failed').length;
+      return { text: 'Built · ' + plural(total, 'file') + (none ? ` · ${none} had no text` : ''), action: null, done: true };
+    }
     return null;
   }
 
@@ -201,6 +248,8 @@ export function runModel({ now = Date.now } = {}) {
 
   return {
     apply, load, line, rowNote, flies,
+    /* Files placed, no Build yet (build-moment §2): one quiet line, no button. Never over a run. */
+    wait(n) { if (phase === 'idle' || phase === 'waiting') { phase = 'waiting'; total = n; } },
     /* cut: the server's { path, name, elapsedSec } when it came with the Stop; else the file last said transcribing. */
     stop(c) {
       if (phase === 'idle' || phase === 'done') return;
