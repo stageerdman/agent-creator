@@ -39,7 +39,7 @@ BM §2.
 roost with today's tap flight. Hand moves set `byHand` and the AI never moves them back. The Build card (BM §4): shown
 only on the user's ask or the AI's offer, one live card, live counts, `Not used · they stay put`, time, `on this Mac`
 (or `on this Mac, then Claude`, per Q-A), one `Build`. Pressed → record line `Started [time] · [n] files`.
-`POST /api/drafts/:id/build` creates the `BuildState` (BM §11.2) and is only reachable from the client click.
+`POST /api/agents/:id/build` creates the `BuildState` (BM §11.2) and is only reachable from the client click.
 
 **Tests**
 1. A mock engine turn calling `link([...], 'knowledge')` moves those flies into the Knowledge roost (DOM position inside

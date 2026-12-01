@@ -249,7 +249,8 @@ FP is not edited. Where they differ, **this spec wins** for builds on `/new`:
 | §1.2 `Run building → every file with text is done` | §5 roost phases: syncing then written, per category |
 | §3.3 All lit (whole field) | §8: no All lit on builds (X2) |
 | §1.4 fly placement (all flies in the field) | §3: a fly lives in its roost once linked; only unused and newly dropped files stay in the field |
-| §5.4 "announces each of these three once" | Adds `Built · …` and each roost's `written` (real text in its section) || FP's gate (`n need you`, `Continue`) | Not shown in a build. Failed files are rings plus `· n has no text`; the build goes on without them |
+| §5.4 "announces each of these three once" | Adds `Built · …` and each roost's `written` (real text in its section) |
+| FP's gate (`n need you`, `Continue`) | Not shown in a build. Failed files are rings plus `· n has no text`; the build goes on without them |
 
 Everything else in FP stands: per-file looks (§1.4), percent → step (§1.3), the run spot's place and the one button (§2.1,
 §2.2), Stopping… with the focus ring, Settle/Wake/Kept light, reduced motion and screen readers.
