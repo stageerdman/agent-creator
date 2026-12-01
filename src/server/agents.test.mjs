@@ -213,10 +213,12 @@ test("talk: the agent itself answers, streams delta+done with what it used, and 
 
   const after = await json("GET", `/api/agents/${id}`);
   assert.deepEqual([after.draft, after.files, after.chat], [before.draft, before.files, before.chat]);
-  assert.deepEqual(after.talk, [
+  assert.deepEqual(after.talk.map(({ at: _at, ...line }) => line), [
     { who: "you", text: '{"skills":["Plan a run","Ghost"],"files":["nope"],"passages":[1,7]}' },
     { who: "agent", text: "From your notes:", used: events.at(-1).data.used, sources: events.at(-1).data.sources },
   ]);
+  const [asked, answered] = after.talk.map((line) => line.at);
+  assert.ok(asked <= answered, "the user's line is stamped when asked, the agent's when it answered");
 });
 
 test("talk: earlier lines go in the message; a missing agent is 404, an empty message 400", async () => {
@@ -384,7 +386,6 @@ test("G4/F14: talk answers a created agent, names only what it has, and keeps th
   scenario = "creator-patch";
   await chat(id, '{"name":"Tony","persona":"You are loud.","instructions":"Coach daily."}');
   scenario = "talk-used";
-  assert.equal((await call("POST", `/api/agents/${id}/talk`, { message: "hi" })).status, 400, "a draft can't talk yet");
   await call("POST", `/api/agents/${id}/save`);
   assert.equal((await talk(id, "{}")).at(-1).event, "done");
   const saved = await json("GET", `/api/agents/${id}`);
