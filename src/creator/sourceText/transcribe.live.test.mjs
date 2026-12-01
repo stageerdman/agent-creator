@@ -19,9 +19,11 @@ test("clear speech is ok with a header and stamps", { skip, timeout: 120_000 }, 
   const file = join(dir, "speech.aiff");
   execFileSync("say", ["-o", file, "Bread needs flour, water, salt and time. Today we shape the dough and let it rest."]);
   const started = Date.now();
-  const { text, verdict, durationSec } = await createTranscriber().transcribe(file);
-  console.log(`live: ${durationSec?.toFixed(1)} s of speech in ${((Date.now() - started) / 1000).toFixed(1)} s`);
+  const progress = [];
+  const { text, verdict, durationSec } = await createTranscriber().transcribe(file, { onProgress: (fraction) => progress.push(fraction) });
+  console.log(`live: ${durationSec?.toFixed(1)} s of speech in ${((Date.now() - started) / 1000).toFixed(1)} s, progress ${progress}`);
   assert.equal(verdict, "ok");
+  assert.ok(progress.length > 0, "Parakeet's bar reached onProgress");
   assert.match(text, /^# speech\.aiff — transcript/);
   assert.match(text, /\[00:00\] .*dough/i);
 });

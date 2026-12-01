@@ -11,6 +11,7 @@ import { CantExtract, Stopped } from "../errors.mjs";
 import { createLogger } from "../../log/logger.mjs";
 import { resolveBinary } from "../../engine/resolveBinary.mjs";
 import { timeoutSecOf as defaultTimeoutSecOf } from "./marks.mjs";
+import { keepEnds, progressFrom } from "./progress.mjs";
 import { judgeTranscript, transcriptMarkdown } from "./transcript.mjs";
 
 const log = createLogger("transcribe");
@@ -44,15 +45,38 @@ export function probeDurationSec(path, { ffprobe = resolveBinary("ffprobe") } = 
   });
 }
 
-const withHomebrew = (env) => ({ ...env, PATH: `/opt/homebrew/bin:${env.PATH ?? "/usr/bin:/bin"}` });
+// Parakeet's progress bar (rich) draws only on a terminal; these make it draw
+// into the pipe too, wide enough that the percent isn't cut.
+const childEnv = (env) => ({
+  ...env,
+  PATH: `/opt/homebrew/bin:${env.PATH ?? "/usr/bin:/bin"}`,
+  TTY_COMPATIBLE: "1",
+  TTY_INTERACTIVE: "1",
+  COLUMNS: "120",
+});
+
+// Calls onProgress(0..1) each time the bar's percent rises.
+function progressReporter(onProgress) {
+  let last = -1;
+  return (chunk) => {
+    const fraction = progressFrom(chunk);
+    if (fraction === null || fraction <= last) return;
+    last = fraction;
+    onProgress(fraction);
+  };
+}
 
 // → { code, output, timedOut, missing }. Never rejects: every way it ends is an answer.
-function runParakeet({ command, args, timeoutSec, signal, spawn, env }) {
+function runParakeet({ command, args, timeoutSec, signal, spawn, env, onProgress }) {
   return new Promise((resolve) => {
-    const child = spawn(command, args, { stdio: ["ignore", "pipe", "pipe"], env: withHomebrew(env) });
+    const child = spawn(command, args, { stdio: ["ignore", "pipe", "pipe"], env: childEnv(env) });
     let output = "";
     let timedOut = false;
-    const collect = (chunk) => (output += chunk);
+    const report = onProgress ? progressReporter(onProgress) : () => {};
+    const collect = (chunk) => {
+      output = keepEnds(output + chunk);
+      report(String(chunk));
+    };
     child.stdout.on("data", collect);
     child.stderr.on("data", collect);
     const timer = setTimeout(() => {
@@ -91,13 +115,14 @@ export function createTranscriber({
 
   return {
     // → { text, verdict: "ok" | "little-speech" | "low-confidence", durationSec }.
-    async transcribe(path, { name = basename(path), durationSec, signal, traceId } = {}) {
+    // `onProgress(0..1)`: called as Parakeet gets through the file.
+    async transcribe(path, { name = basename(path), durationSec, signal, traceId, onProgress } = {}) {
       const seconds = durationSec ?? (await probeDuration(path));
       const outputDir = await mkdtemp(join(tmpdir(), "agent-creator-transcript-"));
       const args = [...parakeet.prefixArgs, path, "--output-format", "json", "--output-dir", outputDir,
         "--output-template", OUTPUT_NAME, "--local-attention"];
       try {
-        const run = await runParakeet({ command: parakeet.command, args, timeoutSec: timeoutSecOf(seconds), signal, spawn, env });
+        const run = await runParakeet({ command: parakeet.command, args, timeoutSec: timeoutSecOf(seconds), signal, spawn, env, onProgress });
         if (signal?.aborted) throw new Stopped();
         return await judgeRun(name, run, outputDir, seconds);
       } catch (error) {

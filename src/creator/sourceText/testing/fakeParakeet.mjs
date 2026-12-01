@@ -22,6 +22,11 @@ const good = [
 
 const scenarios = {
   ok: () => writeJson(transcript(good)),
+  // The bar's frames as rich draws them into a pipe with TTY_COMPATIBLE=1, the file name holding a percent too.
+  progress: () => {
+    for (const percent of [0, 40, 40, 30, 90]) process.stdout.write(`\r\x1b[2K⠋ Processing 50% off.m4a... ━━━ ${percent}% 0:00:01`);
+    writeJson(transcript(good));
+  },
   "low-confidence": () => writeJson(transcript(good.map((one) => ({ ...one, confidence: 0.3 })))),
   "few-words": () => writeJson(transcript([sentence("Hello.", 30, 31, 0.9)])),
   empty: () => writeJson({ text: "", sentences: [] }),
