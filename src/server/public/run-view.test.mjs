@@ -80,7 +80,7 @@ test('plan, then running: the status line with Stop; rows say what is happening'
   assert.equal(p.rows.get('b.pdf').li.querySelector('button'), null);   // Remove hidden while a run is on
 });
 
-test('Stop: asks the app (Stopping…), then Paused with Continue; Continue posts again', async () => {
+test('Stop: asks the app (Stopping…), then Paused with Resume; Resume turns Stop at once and posts again', async () => {
   const p = page();
   const going = p.run.start(); await flush();
   p.stream.send('plan', plan);
@@ -91,10 +91,12 @@ test('Stop: asks the app (Stopping…), then Paused with Continue; Continue post
   assert.equal(await going, 'paused'); await flush();
   assert.ok(p.calls.some(c => c.url === '/api/agents/x/workflows/knowledge/stop' && c.method === 'POST'));
   assert.equal(words(p), 'Paused · 1 of 4 have text');
-  assert.equal(act(p).textContent, 'Continue');
+  assert.equal(act(p).textContent, 'Resume');
   assert.ok(act(p).classList.contains('go'));
   assert.equal(p.run.running, false);
-  act(p).click(); await flush();
+  act(p).click();
+  assert.equal(act(p).textContent, 'Stop');   // the click visibly worked, before the server answers
+  await flush();
   assert.equal(p.calls.filter(c => c.method === 'POST' && c.url.endsWith('/workflows/knowledge')).length, 2);
 });
 
@@ -110,11 +112,11 @@ test("Stop refused: Couldn't stop · Try again, and the run goes on", async () =
   assert.equal(act(p).textContent, 'Try again');
 });
 
-test('resume: paused (no plan, after a restart) shows Paused · k of n with Continue', async () => {
+test('resume: paused (no plan, after a restart) shows Paused · k of n with Resume', async () => {
   const p = page({ status: { state: 'paused', done: 5, total: 19, message: 'The disk is full' } });
   assert.equal(await p.run.resume(), 'paused');
   assert.equal(words(p), 'Paused · 5 of 19 have text · The disk is full');
-  assert.equal(act(p).textContent, 'Continue');
+  assert.equal(act(p).textContent, 'Resume');
   act(p).click(); await flush();
   assert.equal(p.calls.at(-1).method, 'POST');
 });

@@ -101,7 +101,7 @@ test('paused, with and without an error', () => {
   m.apply('plan', plan);
   m.apply('file', { path: 'a.mp3', step: 'done', level: 'ok' });
   m.stop();
-  assert.deepEqual(m.line(), { text: 'Paused · 2 of 5 have text', action: 'continue' });
+  assert.deepEqual(m.line(), { text: 'Paused · 2 of 5 have text', action: 'resume' });
   m.apply('error', { kind: 'disk', message: 'The disk is full' });
   assert.equal(m.line().text, 'Paused · 2 of 5 have text · The disk is full');
   m.apply('error', { kind: 'cancelled', message: 'x' });
@@ -153,7 +153,7 @@ test('G10: a paused run comes back with no plan, with its counts and plain messa
   const m = runModel({ now: clock() });
   assert.equal(m.load({ state: 'paused', done: 5, total: 19 }), true);
   assert.equal(m.phase, 'paused');
-  assert.deepEqual(m.line(), { text: 'Paused · 5 of 19 have text', action: 'continue' });
+  assert.deepEqual(m.line(), { text: 'Paused · 5 of 19 have text', action: 'resume' });
   m.load({ state: 'paused', done: 5, total: 19, message: 'The disk is full' });
   assert.equal(m.line().text, 'Paused · 5 of 19 have text · The disk is full');
   m.apply('plan', plan);   // Continue: the fresh plan counts again

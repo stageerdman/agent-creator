@@ -1,5 +1,5 @@
 /* run-view.js: one workflow run drawn on a list of file rows (design-jony.md §3–4).
- * The status line (with its one action: Stop or Continue), each row's run state in its own note slot,
+ * The status line (with its one action: Stop, Resume or Continue), each row's run state in its own note slot,
  * and the gate: problem rows at the top with their fixes. No second list. State lives in run-model.js. */
 import { runModel, problemKey, problemPaths, markOf, cleanStart, whyOf } from './run-model.js';
 import { postStream } from './post-stream.js';
@@ -13,6 +13,7 @@ const WORD = { keep: 'Use it', 'read-with-claude': 'Read with Claude', 'leave-ou
 const ARIA = { keep: n => `Use it: ${n}`, 'read-with-claude': n => `Read ${n} with Claude`, 'leave-out': n => `Leave out ${n}`, 'fix-text': n => `Fix text of ${n}` };
 const TOKENS = 'Sends the pages to Claude. Uses your Claude plan.';
 const OUT = 'taken out of Knowledge · still on this Mac · ';
+const ACT_WORDS = { stop: 'Stop', continue: 'Continue', resume: 'Resume' };
 
 /* line: the <p> under the part's title. list: the <ul> of rows. rowFor(path) → a fileRow (file-row.js) or null;
  * addRow(file) → a new row for a file the list doesn't have yet. onDone({ read, out }): the run finished. */
@@ -113,8 +114,8 @@ export function mountRun({ doc = document, fetch, url, name = 'knowledge', line,
     if (l) {
       words.textContent = l.text;
       act.hidden = !l.action;
-      act.textContent = l.again ? 'Try again' : l.action === 'stop' ? 'Stop' : 'Continue';
-      act.classList.toggle('go', l.action === 'continue');
+      act.textContent = l.again ? 'Try again' : ACT_WORDS[l.action] || '';
+      act.classList.toggle('go', l.action === 'continue' || l.action === 'resume');
       if (l.ready === false) act.setAttribute('aria-disabled', 'true'); else act.removeAttribute('aria-disabled');
     }
     const gate = m.phase === 'gate', probs = gate ? m.problems : [];
@@ -213,6 +214,7 @@ export function mountRun({ doc = document, fetch, url, name = 'knowledge', line,
   function onAct() {
     const l = m.line(); if (!l) return;
     if (l.action === 'stop') return stop();
+    if (l.action === 'resume') { m.askResume(); render(); return start(); }   // the button turns Stop at once
     if (l.ready === false) { const p = undecided()[0], b = p && firstFix.get(problemKey(p)); if (b) b.focus(); return; }
     start();
   }
@@ -260,7 +262,7 @@ export function mountRun({ doc = document, fetch, url, name = 'knowledge', line,
     return stopping;
   }
 
-  /* On mount: a run going on joins in; a stopped one comes back as the gate; a paused one waits for Continue. */
+  /* On mount: a run going on joins in; a stopped one comes back as the gate; a paused one waits for Resume. */
   async function resume() {
     const s = await call('GET', '/workflows/' + name).catch(() => null);
     if (!m.load(s)) return null;

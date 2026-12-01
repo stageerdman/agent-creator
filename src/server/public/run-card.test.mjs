@@ -107,9 +107,9 @@ test('reload: a GET at the gate redraws the card with its problem rows', async (
   assert.equal(p.log.querySelectorAll('.file-row.problem').length, 2);
 });
 
-test('reload: paused comes back as `Paused · k of n have text` · Continue', async () => {
+test('reload: paused comes back as `Paused · k of n have text` · Resume', async () => {
   const p = page({ status: { state: 'paused', done: 1, total: 3 } });
   assert.equal(await p.card.resume(), 'paused');
   assert.equal(words(p), 'Paused · 1 of 3 have text');
-  assert.equal(p.log.querySelector('.run-act').textContent, 'Continue');
+  assert.equal(p.log.querySelector('.run-act').textContent, 'Resume');
 });

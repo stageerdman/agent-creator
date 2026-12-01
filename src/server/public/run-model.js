@@ -2,6 +2,8 @@
  * Fed the server's events (plan, file, problems, step, done, error) and the user's decisions;
  * line() → the status line and its one action, rowNote(path) → the note on one file row. */
 
+import { fliesOf, isActive } from './run-flies.js';
+
 // The one plain line for each reason. Same words as whyOf in src/creator/sourceText/marks.mjs (a test checks).
 export const WHY = {
   'no-transcriber': "The transcriber isn't on this Mac",
@@ -49,21 +51,37 @@ export const markOf = level => (level === 'failed' ? 'No text' : 'Needs a look')
 
 const TICK_MS = 60000;   // G8: the time on the line changes at most once a minute
 const UP = 1.2;          // … and goes up only when the new guess is 20 % or more higher
+const STARTS_OVER_SEC = 60;   // a file cut off sooner isn't worth a word: little is lost
 
 export function runModel({ now = Date.now } = {}) {
   let phase = 'idle', error = '', step = null, count = null, total = 0, files = new Map(), problems = [], decided = new Map(), shown = null, shownAt = 0;
   let had = 0, stopping = false, stopFailed = false;   // had: files with text when a paused run came back with no plan
+  let cut = null;   // { path, name, elapsedSec }: the file the Stop cut off (F8 note 13)
 
   const reset = plan => {
     files = new Map(); problems = []; decided = new Map(); error = ''; step = null; count = null; shown = null; shownAt = 0;
-    had = 0; stopping = false; stopFailed = false;
+    had = 0; stopping = false; stopFailed = false; cut = null;
     for (const f of (plan && plan.files) || []) files.set(f.path, { ...f, step: f.level ? 'done' : 'todo', before: !!f.level });
     total = files.size;
   };
-  const merge = d => {
+  // live: the event came while this page watched (a done file may play First light); never from the GET.
+  const merge = (d, { live = false } = {}) => {
     const f = files.get(d.path) || { path: d.path, name: d.path.split('/').pop() };
-    if (d.step === 'transcribing' && f.step !== 'transcribing') f.startedAt = now();
-    Object.assign(f, d, { before: false }); files.set(d.path, f);
+    if (isActive(d.step) && f.step !== d.step) { f.startedAt = now(); f.peak = 0; delete f.progress; }
+    Object.assign(f, d, { before: false, live: live && d.step === 'done' }); files.set(d.path, f);
+  };
+  const etaOf = f => f.etaSec ?? etaSecOf(f.durationSec);
+  const goneSec = f => (now() - (f.startedAt ?? now())) / 1000;
+  // §1.3: the server's percent when it sends one, else the time estimate; never back within a file.
+  const progressOf = f => {
+    const p = f.progress != null ? f.progress : Math.min(0.95, Math.max(0, goneSec(f) / etaOf(f)));
+    f.peak = Math.max(f.peak || 0, p);
+    return f.peak;
+  };
+  // Without the server's word (the Stop's answer came first): the file it last said it was transcribing.
+  const cutNow = () => {
+    const f = all().find(x => x.step === 'transcribing');
+    return f ? { path: f.path, name: f.name, elapsedSec: Math.round(goneSec(f)) } : null;
   };
 
   // Seconds left: the media still to transcribe, plus 2 s for every other file not done. null: no media left.
@@ -73,8 +91,7 @@ export function runModel({ now = Date.now } = {}) {
       if (f.step === 'done') continue;
       if (!isMedia(f.kind)) { sec += 2; continue; }
       media = true;
-      const eta = f.etaSec ?? etaSecOf(f.durationSec);
-      sec += f.step === 'transcribing' ? eta - (now() - (f.startedAt ?? now())) / 1000 : eta;
+      sec += f.step === 'transcribing' ? etaOf(f) - goneSec(f) : etaOf(f);
     }
     return media ? sec : null;
   };
@@ -95,21 +112,25 @@ export function runModel({ now = Date.now } = {}) {
 
   function apply(event, d = {}) {
     if (event === 'plan') { reset(d); phase = 'plan'; }
-    else if (event === 'file') { merge(d); phase = 'running'; }
+    else if (event === 'file') { merge(d, { live: true }); phase = 'running'; }
     else if (event === 'problems') { problems = (d.problems || []).slice(); phase = 'gate'; }
     else if (event === 'step') { step = d.name; count = d.total ? { done: d.done || 0, total: d.total } : null; phase = 'building'; }
     else if (event === 'done') phase = 'done';
-    else if (event === 'error') { phase = 'paused'; stopping = false; error = d.kind === 'cancelled' ? '' : d.message || ''; }
+    else if (event === 'error') {
+      const stopped = d.kind === 'cancelled';
+      cut = d.cut || (stopped ? cut || cutNow() : null);
+      phase = 'paused'; stopping = false; error = stopped ? '' : d.message || '';
+    }
     if (event !== 'error' && event !== 'file') stopFailed = false;   // a refused Stop shows until the run moves on a stage
   }
 
   /* The GET status. running → drawn as running; stopped → the gate (both with their plan);
-   * paused { done, total, message? } → Paused with Continue (G10: it may have no plan, after a restart). */
+   * paused { done, total, message?, cut? } → Paused with Resume (G10: it may have no plan, after a restart). */
   function load(s) {
     if (s && s.state === 'paused') {
       reset(s.plan); total = files.size || s.total || 0; had = s.done || 0;
       for (const d of Object.values(s.files || {})) merge(d);
-      phase = 'paused'; error = s.message || '';
+      phase = 'paused'; error = s.message || ''; cut = s.cut || null;
       return true;
     }
     if (!s || !s.plan || (s.state !== 'running' && s.state !== 'stopped')) return false;
@@ -136,7 +157,10 @@ export function runModel({ now = Date.now } = {}) {
       if (behind) return { text: `Waiting for ${behind}'s files` + (time != null ? ` · then ${timeText(time)}` : ''), action: 'stop' };
       return { text: `${doneCount()} of ${total}` + (time != null ? ' · ' + leftText(time) : ''), action: 'stop' };
     }
-    if (phase === 'paused') return { text: `Paused · ${files.size ? hasText() : had} of ${total} have text` + (error ? ' · ' + error : ''), action: 'continue' };
+    if (phase === 'paused') {
+      const over = cut && cut.elapsedSec > STARTS_OVER_SEC ? ` · ${cut.name} starts over` : '';
+      return { text: `Paused · ${files.size ? hasText() : had} of ${total} have text` + over + (error ? ' · ' + error : ''), action: 'resume' };
+    }
     if (phase === 'gate') {
       const u = undecided(), out = outCount();
       const need = u.reduce((n, p) => n + problemPaths(p).length, 0);
@@ -158,20 +182,35 @@ export function runModel({ now = Date.now } = {}) {
     const f = files.get(path);
     if (!f || phase === 'idle' || phase === 'done') return null;
     if (f.step === 'waiting' || f.step === 'todo') return phase === 'paused' ? null : { text: 'Waiting' };
+    if (isActive(f.step) && phase === 'paused') return null;   // cut off by the Stop: nothing is moving
     if (f.step === 'reading') return { text: 'Reading…' };
-    if (f.step === 'transcribing') {
-      const eta = f.etaSec ?? etaSecOf(f.durationSec), gone = (now() - (f.startedAt ?? now())) / 1000;
-      return { text: 'Transcribing · ' + leftText(eta - gone), strong: true, bar: Math.min(0.95, Math.max(0, gone / eta)) };
-    }
+    if (f.step === 'transcribing') return { text: 'Transcribing · ' + leftText(etaOf(f) - goneSec(f)), strong: true, bar: progressOf(f) };
     if (f.level === 'doubtful') return { text: 'Needs a look · ' + whyOf(f.reason), strong: true, mark: 'doubt' };
     if (f.level === 'failed') return { text: 'No text · ' + whyOf(f.reason), strong: true, mark: 'fail' };
     if (f.before) return null;
     return { text: 'Text ready' };
   }
 
+  /* §1: each file as a firefly state, in plan order; past `cap` files the drawn ones stand for the run by share. */
+  function flies(o) {
+    const shown = all().map(f => (isActive(f.step) ? { ...f, progress: progressOf(f) } : f));
+    const needYou = new Set(undecided().flatMap(problemPaths));
+    const leftOut = new Set(problems.filter(p => decided.get(problemKey(p)) === 'leave-out').flatMap(problemPaths));
+    return fliesOf(shown, { phase, stopping, needYou, leftOut, cutPath: cut && cut.path }, o);
+  }
+
   return {
-    apply, load, line, rowNote,
-    stop() { if (phase !== 'idle' && phase !== 'done') { phase = 'paused'; error = ''; stopping = false; stopFailed = false; } },
+    apply, load, line, rowNote, flies,
+    /* cut: the server's { path, name, elapsedSec } when it came with the Stop; else the file last said transcribing. */
+    stop(c) {
+      if (phase === 'idle' || phase === 'done') return;
+      cut = c || cutNow(); phase = 'paused'; error = ''; stopping = false; stopFailed = false;
+    },
+    /* Resume clicked: the planned line and Stop at once; files with text stay, the rest wait. The server says which file is next. */
+    askResume() {
+      for (const f of files.values()) if (f.step !== 'done') { f.step = 'todo'; delete f.progress; f.peak = 0; }
+      phase = 'plan'; cut = null; error = ''; shown = null;
+    },
     /* G16: Stop asked of the server: Stopping… until it says yes (then stop()) or no (Couldn't stop · Try again). */
     askStop() { stopping = true; stopFailed = false; },
     stopRefused() { stopping = false; stopFailed = true; },
