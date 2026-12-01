@@ -6,7 +6,7 @@
 // from the dummy data (src/dummy-data.js), the one block to swap.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -54,8 +54,14 @@ for (const [key, file] of Object.entries(PAGES)) {
 const asJs = x => JSON.stringify(x).replace(/</g, '\\u003c');   // U+2028/9 are fine in strings since ES2019
 const data = readFileSync(join(here, 'src', 'dummy-data.js'), 'utf8');
 const runtime = readFileSync(join(here, 'src', 'runtime.js'), 'utf8');
+// The app's own built-ins, not dummy data: the Sketcher's default instructions and its tools (Settings shows both).
+const creator = join(here, '..', '..', 'src', 'creator');
+const { DEFAULT_INSTRUCTIONS } = await import(pathToFileURL(join(creator, 'creatorPrompt.mjs')).href);
+const { SKETCHER_TOOLS } = await import(pathToFileURL(join(creator, 'sketcher', 'sketcherTools.mjs')).href);
+const real = { sketcherInstructions: DEFAULT_INSTRUCTIONS, sketcherTools: SKETCHER_TOOLS };
 const head = data + '\n/* ---- the app\'s pages, built from src/server/public (do not edit here) ---- */\n'
-  + 'window.__PROTOTYPE_PAGES__ = ' + asJs(pages) + ';\n' + runtime;
+  + 'window.__PROTOTYPE_PAGES__ = ' + asJs(pages) + ';\n'
+  + 'window.__PROTOTYPE_REAL__ = ' + asJs(real) + ';\n' + runtime;
 if (/<\/script|<!--/i.test(head)) throw new Error('the head script holds </script or <!--');
 
 const out = '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'

@@ -32,7 +32,13 @@ test('prototype: the pages are the app’s own (styles, words)', { skip: !html &
   const css = readFileSync(join(pub, 'app-background.css'), 'utf8');
   const asStored = s => JSON.stringify(s).slice(1, -1).replace(/</g, '\\u003c');
   assert.ok(html.includes(asStored(css.slice(0, 200))), 'app-background.css is in it');
-  for (const word of ['Select Folder', 'Sketcher', 'Not created yet. Open the Sketcher to finish, then talk to it here.']) assert.ok(html.includes(word), word);
+  for (const word of ['Select Folder', 'Sketcher', 'Not finished yet. Open the Sketcher to finish, then talk to it here.',
+    'We have enough knowledge to build a proper agent.', 'Are you satisfied with the agent?']) assert.ok(html.includes(word), word);
+  for (const gone of ['Not created yet', 'Past talks', 'Replaced below']) assert.ok(!html.includes(gone), gone);
+});
+
+test('prototype: no prefilled boxes (a prototype shows only what the app shows)', { skip: !html && 'not built' }, () => {
+  assert.ok(!/box\.value\s*=\s*I\./.test(html), 'a box is prefilled from the dummy data');
 });
 
 const pw = join(dir, 'node_modules', 'playwright-core');

@@ -73,10 +73,11 @@
   function seed() {
     const now = Date.now();
     return { n: 0, agents: D.agents.map(a => {
-      const at = iso(now - a.daysAgo * DAY), dna = dnaOf(a.files, 'processed', at);
+      const t = now - a.daysAgo * DAY, at = iso(t), dna = dnaOf(a.files, 'processed', at);
       return { id: a.id, isDraft: false, createdAt: at, updatedAt: at, built: true, turns: 1,
-        sections: Object.fromEntries(dna.map(f => [f.id, 'knowledge'])),
-        draft: { name: a.name, persona: '', instructions: '', description: a.description, status: 'saved' },
+        build: { startedAt: iso(t - 9 * 6e4), endedAt: iso(t - 2 * 6e4) }, savedAt: at,
+        sections: Object.fromEntries(dna.map(f => [f.id, sectionOf(f.id)])),
+        draft: { name: a.name, persona: a.persona || '', instructions: a.instructions || '', description: a.description, status: 'saved' },
         sessionId: null, files: filesOf(dna), chat: [], talk: [], look: null, description: a.description, descriptionAuto: '',
         dna, folderCard: null, grants: [] };
     }) };
@@ -93,7 +94,8 @@
     const enc = new TextEncoder(); let i = 0;
     return new Response(new ReadableStream({
       async pull(c) {
-        while (i < steps.length && typeof steps[i] === 'number') await wait(steps[i++]);
+        // a number is a pause; a function runs at that point of the stream (state changes as the real server's do)
+        while (i < steps.length && typeof steps[i] !== 'object') { const x = steps[i++]; if (typeof x === 'number') await wait(x); else x(); }
         if (i >= steps.length) return c.close();
         const [event, data] = steps[i++];
         c.enqueue(enc.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
@@ -109,7 +111,9 @@
     x.files = a.files.map(f => ({ ...f, feeds: FEEDS[(sections || {})[f.path]] || [] }));
     return x;
   };
-  const sectionOf = p => (p.startsWith('notes/') ? 'system-prompt' : 'knowledge');
+  // Files in a "voice" folder (notes, letters…) shape the instructions; the rest is knowledge.
+  const sectionOf = p => (D.voiceFolders.includes(p.split('/')[0]) ? 'system-prompt' : 'knowledge');
+  const clock = () => iso(Date.now());
 
   async function api(method, path, query, body) {
     const s = load(), find = id => s.agents.find(a => a.id === id);
@@ -137,12 +141,12 @@
       if (rest === '/draft' && method === 'PUT') { Object.assign(a.draft, body); if (body.description != null) a.description = body.description; save(s); return json(a.draft); }
       if (rest === '/leave' && method === 'POST') return json(row(a));
       if (rest === '/stop' && method === 'POST') return json({ ok: true });
-      if (rest === '/save' && method === 'POST') { a.draft.status = 'saved'; a.isDraft = false; a.updatedAt = iso(Date.now()); save(s); return json(view(a)); }
+      if (rest === '/save' && method === 'POST') { a.draft.status = 'saved'; a.isDraft = false; a.updatedAt = a.savedAt = clock(); save(s); return json(view(a)); }
       if (rest === '/system-prompt' && method === 'PUT') { a.draft.instructions = body.text || ''; save(s); return json({ text: a.draft.instructions, parts: [] }); }
       if (rest === '/system-prompt') return json({ text: a.draft.instructions || '', parts: [] });
       if (rest === '/knowledge/sources' && method === 'GET') return json({ sources: a.dna.filter(f => (a.sections || {})[f.id] === 'knowledge')
         .map(f => ({ path: f.id, name: f.name, size: f.sizeBytes, state: f.state })) });
-      if (/^\/workflows\/[^/]+$/.test(rest) && method === 'GET') return json({ state: a.built ? 'built' : 'ready' });
+      if (/^\/workflows\/[^/]+$/.test(rest) && method === 'GET') return json({ state: a.built ? 'done' : 'idle' });
       if (rest === '/knowledge') return json({ text: a.dna.filter(f => (a.sections || {})[f.id] === 'knowledge').map(f => f.id).join('\n') });
       if ((m = rest.match(/^\/sections\/([^/]+)\/files$/))) {
         const sec = decodeURIComponent(m[1]); a.sections = a.sections || {};
@@ -158,18 +162,23 @@
       if (rest === '/capabilities' && method === 'GET') return json({ map: named() ? named().capabilities || null : a.mapped ? I.capabilities : null, stale: !named() && !!a.turns && !a.mapped });
       if (rest === '/capabilities/build') { a.mapped = true; save(s); }
       if (rest === '/capabilities/build') return sse([400, ['done', { map: named() ? named().capabilities || {} : I.capabilities }]]);
-      if (rest === '/build' && method === 'GET') return json({ state: a.built ? 'built' : 'ready' });
+      if (rest === '/build' && method === 'GET') return json(a.built ? { state: 'built', ...(a.build || {}) } : { state: 'ready' });
       if (rest === '/build/stop') return json({ ok: true });
       if (rest === '/build' && method === 'POST') return buildRun(s, a);
       if (rest === '/chat' && method === 'POST') return chatTurn(s, a, body.message || '');
-      if (rest === '/talk' && method === 'POST') return talkTurn(a, body.message || '');
+      if (rest === '/talk' && method === 'POST') return talkTurn(s, a, body.message || '');
     }
     if (path === '/api/sketcher/instructions') {
-      if (method === 'GET') return json({ text: ss.getItem('proto.sketcher') || 'You help a person make an agent from their files.', isDefault: !ss.getItem('proto.sketcher') });
-      if (method === 'PUT') { ss.setItem('proto.sketcher', body.text || ''); return json({ text: body.text || '', isDefault: false }); }
-      if (method === 'DELETE') { ss.removeItem('proto.sketcher'); return json({ text: 'You help a person make an agent from their files.', isDefault: true }); }
+      const BUILT_IN = window.__PROTOTYPE_REAL__.sketcherInstructions;
+      if (method === 'GET') return json({ text: ss.getItem('proto.sketcher') || BUILT_IN, isDefault: !ss.getItem('proto.sketcher') });
+      if (method === 'PUT') {
+        const text = String(body.text || '').trim(); if (!text) return json({ error: 'empty' }, 400);
+        if (text === BUILT_IN) ss.removeItem('proto.sketcher'); else ss.setItem('proto.sketcher', text);
+        return json({ text, isDefault: text === BUILT_IN });
+      }
+      if (method === 'DELETE') { ss.removeItem('proto.sketcher'); return json({ text: BUILT_IN, isDefault: true }); }
     }
-    if (path === '/api/sketcher/tools') return json([]);
+    if (path === '/api/sketcher/tools') return json(window.__PROTOTYPE_REAL__.sketcherTools);
     if (path === '/api/usage') {
       const since = iso(Date.now() - 30 * DAY), zero = { inputTokens: 0, outputTokens: 0, totalTokens: 0, calls: 0, estimatedCalls: 0 };
       return json({ range: query.get('range') || '30d', since, total: zero,
@@ -181,46 +190,56 @@
 
   function chatTurn(s, a, message) {
     a.turns = (a.turns || 0) + 1;
-    a.chat.push({ role: 'user', text: message });
+    a.chat.push({ who: 'you', text: message });
     if (a.turns > 1) {
-      const say = 'Noted. I’ve kept that in how she answers.';
-      a.chat.push({ role: 'assistant', text: say }); save(s);
-      return sse([...typed(say), ['done', { say, ready: true }]]);
+      const say = I.later[(a.turns - 2) % I.later.length];
+      a.chat.push({ who: 'sketcher', text: say }); save(s);
+      return sse([300, ...typed(say), ['done', { say, ready: true }]]);
     }
     Object.assign(a.draft, { name: I.name, persona: I.persona, instructions: I.instructions, description: I.description });
     a.description = I.description;
     a.sections = Object.fromEntries(a.dna.map(f => [f.id, sectionOf(f.id)]));
-    a.chat.push({ role: 'assistant', text: I.sketch }); save(s);
+    a.chat.push({ who: 'sketcher', text: I.sketch }); save(s);
     return sse([300, ...typed(I.sketch, 60),
       ['draft', { draft: a.draft, changed: ['name', 'persona', 'instructions', 'description'] }],
       ['files', { files: a.files, changed: true }],
       ...a.dna.flatMap(f => [60, ['allocate', { file: f.id, section: sectionOf(f.id) }]]),
       ['build-card', { card: { why: I.buildWhy } }],
-      ['ready', { ready: true }],
+      ['ready', { type: 'ready', ready: true }],
       ['done', { say: I.sketch, ready: true }]]);
   }
 
+  // The build, in the real server's order: plan → per category 'reading' + its files → 'building' + step → 'done' → done.
+  // Paced like a real one, a little slow (one-card-build §3.1): each file ~0.6s, each category's writing one breath (2.4s).
   function buildRun(s, a) {
     const files = a.dna.map(f => ({ path: f.id, name: f.name, kind: 'text', category: sectionOf(f.id) === 'system-prompt' ? 'instructions' : 'knowledge' }));
-    a.built = true; a.dna.forEach(f => { f.state = 'processed'; }); save(s);   // the GET after done sees it built
-    const steps = [['plan', { files, toDo: files.length, alreadyText: 0 }], 300];
+    a.build = { startedAt: clock() }; save(s);
+    const steps = [['plan', { files, toDo: files.length, alreadyText: 0 }], 600];
     for (const cat of ['instructions', 'knowledge']) {
-      const mine = files.filter(f => f.category === cat);
+      const mine = files.filter(f => f.category === cat); if (!mine.length) continue;
+      steps.push(['category', { category: cat, state: 'reading' }]);
+      mine.forEach(f => steps.push(['file', { path: f.path, step: 'reading' }], 600, ['file', { path: f.path, step: 'done', level: 'ok' }]));
       steps.push(['category', { category: cat, state: 'building' }]);
-      mine.forEach((f, k) => steps.push(['file', { path: f.path, step: 'reading' }], 260, ['file', { path: f.path, step: 'done', level: 'ok' }],
-        ['step', { name: cat, done: k + 1, total: mine.length }], 120));
-      steps.push(['category', { category: cat, state: 'built' }], 200);
+      mine.forEach((f, k) => steps.push(2400 / mine.length, ['step', { name: cat, done: k + 1, total: mine.length }]));
+      steps.push(['category', { category: cat, state: 'done' }], 800);
     }
-    steps.push(['done', {}]);
+    steps.push(() => {   // the GET after done sees it built, with its times
+      const now = load(), b = now.agents.find(x => x.id === a.id); if (!b) return;
+      b.built = true; b.build = { startedAt: a.build.startedAt, endedAt: clock() }; b.dna.forEach(f => { f.state = 'processed'; }); save(now);
+    }, ['done', {}]);
     return sse(steps);
   }
 
-  function talkTurn(a, message) {
-    const mine = !D.agents.some(x => x.id === a.id);
-    const t = mine ? I.talk : { say: D.talkFallback.say, sources: [] };
-    a.talk = a.talk || [];
-    const used = t.sources.map(x => ({ name: nameOfPath(x.file) }));
-    return sse([500, ...typed(t.say, 55), ['done', { say: t.say, used, sources: t.sources }]]);
+  // Talk: delta…, done { say, used, sources }; both lines are kept on the agent's one talk, with their time.
+  function talkTurn(s, a, message) {
+    const mine = !D.agents.some(x => x.id === a.id), home = D.agents.find(x => x.id === a.id);
+    const t = mine ? I.talk : { say: home.say, sources: [{ file: home.files[0], passage: home.passage }] };
+    const used = t.sources.map(x => ({ name: nameOfPath(x.file), kind: 'file' }));
+    a.talk = a.talk || []; a.talk.push({ who: 'you', text: message, at: clock() });
+    const keep = () => { const now = load(), b = now.agents.find(x => x.id === a.id); if (!b) return;
+      b.talk = [...a.talk, { who: 'agent', text: t.say, used, sources: t.sources, at: clock() }]; save(now); };
+    save(s);
+    return sse([500, ...typed(t.say, 55), keep, ['done', { say: t.say, used, sources: t.sources }]]);
   }
 
   const realFetch = window.fetch;
@@ -247,14 +266,7 @@
       e.preventDefault(); e.stopImmediatePropagation(); pick.click();
     }, true);
     window.addEventListener('dragover', e => e.preventDefault(), true);
-    // The first message to Sketcher waits in the box, ready to send.
-    const box = document.getElementById('sketcher-box');
-    if (box && !box.value) box.value = I.ask;
-  }
-  function onAgent() {
-    const box = document.getElementById('talk-box');
-    const id = decodeURIComponent(window.__PL.pathname.split('/').pop() || '');
-    if (box && !box.value && !D.agents.some(x => x.id === id)) box.value = I.talk.ask;
+    // The boxes start empty, as in the app (no prefill); the demo lines are in the README.
   }
 
   /* ---------------- the page ---------------- */
@@ -262,7 +274,7 @@
   const path = window.__PL.pathname;
   const page = path === '/new' ? 'new' : path.startsWith('/agents/') ? 'agent' : path === '/settings' ? 'settings' : 'home';
   const p = PAGES[page];
-  document.addEventListener('DOMContentLoaded', page === 'new' ? onNew : page === 'agent' ? onAgent : () => {});
+  document.addEventListener('DOMContentLoaded', page === 'new' ? onNew : () => {});
   document.write('<title>' + p.title + '</title><style>' + PAGES.css + '</style><style>' + p.style + '</style></head><body>' + p.body
     + '<script type="module">' + p.script + '<\/script></body></html>');
 })();
