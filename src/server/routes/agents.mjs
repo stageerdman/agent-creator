@@ -37,6 +37,7 @@ export function agentRoutes(agents) {
         if (turn.filesChanged.length) send("files", { files: turn.files, changed: turn.filesChanged });
         if (turn.intake) send("intake", turn.intake);
         for (const allocation of allocations(turn.files, turn.filesChanged)) send("allocate", allocation);
+        if (turn.buildCard) send("build-card", { card: turn.buildCard });
         if (turn.ready) send("ready", { type: "ready", ready: true });
         send("done", { say: turn.say, sessionId: turn.sessionId, ready: turn.ready });
       });

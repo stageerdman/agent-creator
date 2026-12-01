@@ -69,6 +69,12 @@ export const CHAT_KEEP = 200;
 export const withTurn = (chat = [], message, say) =>
   [...chat, { who: "you", text: message }, { who: "sketcher", text: say }].slice(-CHAT_KEEP);
 const isUnused = (record) => isEmpty(record.draft) && !record.sessionId && !record.files?.length;
+// The Sketcher's "build" key ({ why }): a card the user may press, never a build.
+const buildCardOf = (patch) => {
+  if (patch?.build === undefined) return null;
+  const why = typeof patch.build?.why === "string" ? patch.build.why.trim() : "";
+  return { why };
+};
 
 // The local model, kept next to the agents; loaded only when first used.
 const defaultEmbedder = () => createEmbedder({ cacheDir: join(defaultHome(), "models") });
@@ -145,7 +151,8 @@ export function createAgents({
   // of files still in reach (not in a folder taken back). It routes files
   // by path (patch.files) and by plain-word rules (patch.rules); `intake`
   // reports the rules, null when none. A typed folder path or the
-  // Sketcher's askFolder opens a folder card: `card`, else null.
+  // Sketcher's askFolder opens a folder card: `card`, else null. Its "build"
+  // only proposes a Build card (`buildCard`); the build starts when the user presses it.
   const chatTurn = async (id, message, { onSay, signal, traceId }) => {
     const before = await store.loadAgent(id);
     const capabilities = await capability.getCapabilities(id);
@@ -178,7 +185,7 @@ export function createAgents({
     // A kept agent is never "ready to create" again, nor is an empty draft.
     const ready = turn.ready === true && draft.status !== "saved" && !isEmpty(draft);
     const intake = sorted.rules.length ? { added: 0, skipped: [], rules: sorted.rules } : null;
-    return { say: turn.say, draft, changed, files, filesChanged: sorted.changed, intake, card, sessionId: turn.sessionId, ready };
+    return { say: turn.say, draft, changed, files, filesChanged: sorted.changed, intake, card, buildCard: buildCardOf(turn.patch), sessionId: turn.sessionId, ready };
   };
 
   // A hand edit: autosaved, and its fields are "yours" until the creator changes them.
