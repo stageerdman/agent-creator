@@ -112,7 +112,10 @@ function driftAt(i, t) {
 
 /* ---------- the 412 files' fireflies ---------- */
 const SPILL = 1.7, LEAVE_A = 6.75, LEAVE_B = 9.35, LEAVE_DUR = .9, CLOCK0 = 60000;
-const AREA = { w: 1060, h: 810 };
+const AREA = { w: 1060, h: 810 };          // the field beside the menu (the menu is in from 5.3 s)
+const AREA_WIDE = { w: 1440, h: 810 };     // the whole field before the menu comes in (shot 1 is wide)
+const areaAt = t => (t < 5.3 ? AREA_WIDE : AREA);
+const DROP = { x: 720, y: 400 };            // where the folder is dropped: the middle of the field
 const SECTIONS = ['system-prompt', 'knowledge', 'skills'];
 const FLIES = (() => {
   const r = rng(hash('loop:flies')), cats = [];
@@ -149,15 +152,15 @@ function drawFlies(ctx, t) {
     if (t < born) continue;
     // 1. spilling out of the dropped folder to its own wander spot (FLY_MS, the flight's cubic)
     if (t < born + FLY_MS / 1000) {
-      const u = (t - born) / (FLY_MS / 1000), from = { x: 560 + f.jx, y: 400 + f.jy };
-      const p = flightAt(from, f.tan, wanderAt(f.id, T, AREA), u), k = seg(u, .85, 1);
+      const u = (t - born) / (FLY_MS / 1000), from = { x: DROP.x + f.jx, y: DROP.y + f.jy };
+      const p = flightAt(from, f.tan, wanderAt(f.id, T, areaAt(t)), u), k = seg(u, .85, 1);
       ctx.globalCompositeOperation = 'lighter'; sprite(ctx, spriteOf(FLY), p.x, p.y, 4 * 4.5, flyerAlpha(u) * (1 - k));
       ctx.globalCompositeOperation = 'source-over'; solid(ctx, p.x, p.y, 1.8, .32 * k);
       continue;
     }
     // 2. wandering the field, dim (unsorted files stay here)
     if (!f.sec || t < f.leave) {
-      const p = wanderAt(f.id, T, AREA);
+      const p = wanderAt(f.id, T, areaAt(t));
       ctx.globalCompositeOperation = 'source-over'; solid(ctx, p.x, p.y, 1.8, .32 + p.glow);
       continue;
     }
@@ -205,12 +208,13 @@ const KILL = `*, *::before, *::after { transition: none !important; animation: n
   #sketcher-log { justify-content: flex-end; }
   .fake-focus { outline: none !important; border-color: rgba(216,242,106,.5) !important; }
   html, body { scrollbar-width: none; } ::-webkit-scrollbar { display: none; }`;
+const SK_W = 360, SK_W4 = 480;   // the Sketcher's width; wider in the Build card macro (shot 4)
 const loaded = f => new Promise(res => { if (f.contentDocument && f.contentDocument.readyState === 'complete' && f.contentDocument.body && f.contentDocument.body.children.length) res(); else f.addEventListener('load', () => res(), { once: true }); });
 
 function setupA(doc) {
   doc.head.append(Object.assign(doc.createElement('style'), { textContent: KILL }));
   const q = s => doc.querySelector(s);
-  const sk = q('#sketcher'); sk.removeAttribute('inert'); sk.style.width = '360px';
+  const sk = q('#sketcher'); sk.removeAttribute('inert'); sk.style.width = SK_W + 'px';
   const log = q('#sketcher-log');
   const you = Object.assign(doc.createElement('div'), { className: 'you' });
   const reply = Object.assign(doc.createElement('div'), { className: 'sketcher md' });
@@ -225,11 +229,16 @@ function setupA(doc) {
   const roost = {};
   for (const s of SECTIONS) { const r = sections[s].querySelector('h2').getBoundingClientRect(); roost[s] = { x: 1380, y: r.top + r.height / 2 }; }
   // Where the offered Build card and its button sit (shot 4 frames them; the record that replaces it is smaller)
+  // Shot 4 sets the Sketcher wider (SK_W4) so the card's lines don't wrap, so measure at that width.
+  sk.style.width = SK_W4 + 'px';
   sk.hidden = false; sk.classList.add('open'); you.textContent = Q1; replyP.innerHTML = mdHTML(A1, 999); log.append(you, reply);
   const probe = buildCard({ doc, view: buildCardView({ instructions: 3, knowledge: 388, skills: 6, unused: 15, sec: 1500 }, NAME), onBuild() {} });
   log.append(probe.el);
-  const cardAt = centre(probe.el.getBoundingClientRect()), btnAt = centre(probe.el.querySelector('button').getBoundingClientRect());
+  const cardRect = probe.el.getBoundingClientRect(), replyBottom = replyP.getBoundingClientRect().bottom;
+  const cardAt = { ...centre(cardRect), top: cardRect.top, bottom: cardRect.bottom, textAbove: replyBottom };
+  const btnAt = centre(probe.el.querySelector('button').getBoundingClientRect());
   probe.el.remove(); you.remove(); reply.remove(); sk.hidden = true; sk.classList.remove('open');
+  sk.style.width = SK_W + 'px';
   doc.body.classList.remove('split'); q('#name').textContent = '';
   for (const s of SECTIONS) lines[s].textContent = '';
   ROOST = roost;
@@ -272,6 +281,7 @@ function renderA(t) {
   // Sketcher: open from the cut at 3 s; closed from the cut into the build (13 s), so the run line reads clear
   const skOn = t >= 3 && t < 13 && !ten;
   put(k, 'skOn', skOn, v => { a.sk.hidden = !v; a.sk.classList.toggle('open', v); });
+  put(k, 'skW', t >= 10.5 && t < 13 ? SK_W4 : SK_W, v => { a.sk.style.width = v + 'px'; });
   put(k, 'box', t >= 3.1 && t < 4.35 ? typed(Q1, t, 3.1, 4.3) : '', v => { a.box.value = v; });
   put(k, 'focus', t >= 3 && t < 4.4, v => a.box.classList.toggle('fake-focus', v));
   put(k, 'boxShadow', t >= 3 && t < 4.4 ? '0 0 18px rgba(216,242,106,.16)' : '', v => { a.box.style.boxShadow = v; });
@@ -350,25 +360,32 @@ function camera(t) {
   if (t < 6.5) return { page: 'A', c: clampCam(camAt(1113, 184, lerp(2.2, 2.26, seg(t, 5.3, 6.5)))) };
   if (t < 10.5) return { page: 'A', c: camAt(720, 405, lerp(1, 1.03, seg(t, 6.5, 10.5))) };
   if (t < 13) {
-    const p = A.cardAt;
-    return { page: 'A', c: clampCam(camAt(p.x + 40, p.y - 8, lerp(2, 2.08, seg(t, 10.5, 13)))) };
+    // the card in the middle of the frame (the page's left edge is the frame's at the start); the top edge
+    // stays in the gap between the reply's last line and the card, so no line is cut
+    const p = A.cardAt, s = (W / 2 / p.x) * lerp(1, 1.04, seg(t, 10.5, 13));
+    return { page: 'A', c: camAt(p.x, (p.textAbove + p.top) / 2 + H / 2 / s, s) };
   }
   if (t < 17) return { page: 'A', c: camAt(720, 405, lerp(1, 1.03, seg(t, 13, 17))) };
-  if (t < 19.5) return { page: 'A', c: clampCam(mix(camAt(480, 405, 1.25), camAt(530, 405, 2.0), ease(seg(t, 17, 19.3)))) };
+  // the face, centred on the field (x 0-1060); from 1.4x the menu (x >= 1060) is fully out of frame
+  if (t < 19.5) return { page: 'A', c: clampCam(mix(camAt(530, 405, 1.4), camAt(530, 405, 2.0), ease(seg(t, 17, 19.3)))) };
   if (t < 21.5) return { page: 'B', c: mix(camAt(720, 128, 2.5), camAt(720, 360, 1.15), ease(seg(t, 19.5, 20.4))) };
   if (t < 28) {
     const talk = talkCam();
     if (t < 26) return { page: 'B', c: clampCam({ ...talk, s: talk.s * lerp(1, 1.03, seg(t, 21.5, 26)) }) };
-    // frame the passage and its file: the text column's left edge with a margin, cite in the middle
-    const cr = B.cite.getBoundingClientRect(), s9 = 2.45, cx = cr.left - 14 + W / 2 / s9;
-    return { page: 'B', c: clampCam(mix({ ...talk, s: talk.s * 1.03 }, camAt(cx, cr.top - 24, s9), ease(seg(t, 26, 27.4)))) };
+    // Punch in on the passage and its file as "Where from" opens (a cut, so the header never slides
+    // half out of the top edge), then a slow push. The top edge stays in the gap between the tagline
+    // and the question; the left edge keeps the text column's margin.
+    const cr = B.cite.getBoundingClientRect(), s9 = lerp(2.45, 2.52, seg(t, 26, 28)), cx = cr.left - 14 + W / 2 / s9;
+    const gapY = (B.q('#desc').getBoundingClientRect().bottom + B.you.getBoundingClientRect().top) / 2;
+    return { page: 'B', c: clampCam(camAt(cx, gapY + H / 2 / s9, s9)) };
   }
   return { page: 'B', c: camAt(720, 128 + (405 - 330) / 1.3, 1.3) };
 }
 function talkCam() {
   const top = B.logo.getBoundingClientRect().top - 12, bottom = B.box.getBoundingClientRect().bottom + 16;
-  const s = Math.min(1.3, 700 / (bottom - top));
-  return { cx: 720, cy: (top + bottom) / 2 + 34 / s, s };
+  // logo to Talk box in the top 600 css px, so the title sits under the box on the same line as the others
+  const s = Math.min(1.3, 590 / (bottom - top));
+  return { cx: 720, cy: top + (H / 2 - 24) / s, s };
 }
 
 /* Cursor path per shot (page coords of the page on screen), with its press. */
@@ -376,7 +393,7 @@ function cursorAt(t, cam) {
   if (t < 3) {
     if (t < .3) return null;
     const drag = ease(seg(t, .3, 1.5));
-    const p = { x: lerp(1520, 560, drag), y: lerp(560, 400, drag) + Math.sin(drag * Math.PI) * -30 };
+    const p = { x: lerp(1520, DROP.x, drag), y: lerp(560, DROP.y, drag) + Math.sin(drag * Math.PI) * -30 };
     if (t > 1.85) { const k = ease(seg(t, 1.85, 2.9)); p.x += 70 * k; p.y += 46 * k; }
     return { ...p, scr: true };
   }
@@ -454,7 +471,7 @@ function renderAt(tIn) {
     folder.style.transform = `translate(${(cu.x - 60).toFixed(2)}px, ${(cu.y - 36).toFixed(2)}px) scale(${(1 - .35 * rel).toFixed(3)})`;
   }
   // titles
-  const T = [["Drop in a life’s work.", .6, 2.8, 652], ['Built on your Mac.', 13.4, 16.8, 652], ['Talk to it.', 22.0, 25.3, 742]].find(x => t >= x[1] && t < x[2]);
+  const T = [["Drop in a life’s work.", .6, 2.8, 652], ['Built on your Mac.', 13.4, 16.8, 652], ['Talk to it.', 22.0, 25.3, 652]].find(x => t >= x[1] && t < x[2]);
   if (T) { const o = fade(t, T[1], T[2]); title.textContent = T[0]; title.style.opacity = o.toFixed(3); title.style.top = (T[3] + 8 * (1 - ease(seg(t, T[1], T[1] + .5)))).toFixed(2) + 'px'; }
   else title.style.opacity = '0';
   const eo = ten ? fade(t, 28.2, 29.8) : 0;
