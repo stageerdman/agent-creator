@@ -1,0 +1,14 @@
+{
+  "name": "agent-creator-loop-video",
+  "private": true,
+  "type": "module",
+  "description": "The 30 s loop video: a faithful HTML simulation of Agent Creator, rendered frame by frame in headless Chrome and encoded with ffmpeg.",
+  "scripts": {
+    "serve": "node serve.mjs",
+    "render": "node render.mjs"
+  },
+  "dependencies": {
+    "ffmpeg-static": "^5.2.0",
+    "playwright-core": "^1.48.0"
+  }
+}
