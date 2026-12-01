@@ -164,7 +164,33 @@ headline has already done the explaining.
 - **Grief-tech reading:** how strong it is is my guess, not data. A five-person
   first-impression test (what do you think this is?) would settle it cheaply.
 
-## Recommendation for the main page
+## Locked: the final line (Steve, after Columbo's check)
+
+```
+Turn a life's work into someone you can ask.
+Their books, talks and notes, answering in their own words, with sources you can check. On your Mac.
+[ loop video ]
+```
+
+- **Headline**: line 1, word for word. Columbo confirmed it passes the visitor's four
+  silent questions. The 8-word rule is relaxed for it; the line is not.
+- **Sub-line**: Columbo's rewrite, with one change: *"the source to check"* becomes
+  *"sources you can check"*. Plural and without "every", so it never promises a source
+  on an answer that has none (persona answers say *own view*). It names the material,
+  which answers "is it for me?" for authors, coaches and teachers and steers away from
+  the memorial reading. "Answering" says it's a conversation, with no jargon.
+- **Shorter fallback** (narrow layouts): *Their books and talks, answering in their own
+  words. Sources included.*
+- **"On your Mac"** stays exactly that. Never *private*, *offline* or *nothing leaves
+  your Mac*: answers go through the user's AI CLI.
+- The video plays right under it and closes on *Drop in a life's work. Talk to it.*
+- **Runners-up, and where they go instead**: *Drop in a life's work. Talk to it.* (the
+  video's end card) and *Their thinking, on call. Their words as proof.* (the trust
+  section, next to an answer showing **Where from**).
+- **Later on the page**: one line that says *"yours, or someone you learn from"*, so the
+  self-cloner sees themselves too.
+
+## Superseded draft (before Columbo's check)
 
 ```
 Turn a life's work into someone you can ask.
