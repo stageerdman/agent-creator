@@ -533,6 +533,9 @@ panel, never on a tab, and never below the fold.
 - The same `<section class="run">` in `header`, after `#desc` and **above the tabs**, so it shows on Profile and
   on DNA. It's drawn by the same `mountRun` (one component, same words as `/new`).
 - The per-file states stay on the RAG rows (§3.3). No second list.
+- **It never scrolls away.** While it isn't hidden, `section.run` is `position: sticky; top: 0` on the page
+  background (solid, not glass), with a 1 px `--line` rule under it once the page is scrolled. On a long DNA
+  tab it stays at the top. The same rule applies inside `#menu` on `/new`.
 - **At the gate**, on the agent page the problem rows stay in RAG files (one list per page). The header line says
   `2 need you · 17 have text · Continue`. There's no extra `Show` button: pressing the disabled `Continue`
   selects DNA (if needed), scrolls the first problem row to the top and puts
@@ -550,7 +553,8 @@ The run belongs to the agent, not to the page visit, so the "card" is wherever t
   `Waiting…` · `Paused` · `[n] need you` · `Learning…`. There are no numbers and no buttons. This is a
   pointer, not a second run (W6): the numbers and the actions live only under the name. When it ends, the
   description comes back.
-- A row click opens the agent where its name and line are (agent page; a draft opens `/new?agent=…` as today).
+- An idle agent's row shows its description, as today. Nothing else.
+- A row click opens the agent where its name and line are, so the line is in view on arrival (top of the page) (agent page; a draft opens `/new?agent=…` as today).
   **Resume from Home is 2 clicks:** the row, then `Resume`.
 
 ---
@@ -612,6 +616,15 @@ The time line moves from the transcribing row (agent page only) to **under the r
 ---
 
 ### F3. One Stop, one Resume, in the same spot (B11, W1, W2, W3)
+
+**One button per state, on the line's end, nowhere else** (problem rows carry only their fixes; no row has Stop):
+
+| State | The one button |
+|---|---|
+| Planned · Transcribing · Reading · Waiting | `Stop` |
+| Stopping · Building · Done · Lost touch | none |
+| Paused | `Resume` |
+| Gate · All set | `Continue` |
 
 - **Stop** is the line's end word while anything runs (planned, transcribing, reading, waiting). It's the only
   button on the line: 13 px, `--text`, a 28 px tall hit area, right-aligned at the line's end. On `/new` it's on
@@ -770,6 +783,10 @@ eye sees (design rule).
 - [ ] Walk audio, video and scanned PDF from drop to `Done · n files` on `/new`, then Create, with no reload.
       Every state from F2.1 appears on its own.
 - [ ] G3: still exactly one notice per gate, only when the app is in the background.
+- [ ] Home, with no reload: the row's word changes within 5 s after Stop (`Paused`), after Resume
+      (`Transcribing…`), at the gate (`[n] need you`) and at done (the description comes back). After an app
+      restart, it shows `Paused`. An idle agent shows its description only.
+- [ ] Agent page scrolled to the bottom of a long DNA tab: the run line is still in view (sticky).
 
 **F5, people** (Roadmap F5 as written): 5 first-time users, the four questions, each answered in 10 s or less, no
 reload. Note where each person looks first after the drop (F9).
