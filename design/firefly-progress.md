@@ -74,6 +74,9 @@ The run spot (the line and its button) keeps the existing `line()` → `{ text, 
 | Run `building` | every file with text is `done` |
 | Run `done` | every file is `done` (or `removed`) |
 
+**Step 5 is never done.** A fly sits at step 5 from 80 % until the server says it has text. It is bright, but it has no
+halo and it still breathes. Only `done` has a halo, and that is how the eye tells them apart (W-B).
+
 **`done` comes only from the server** (a `file` event with `step: 'done'` and a text level, or the GET). It never comes from
 `progress` reaching 1.
 
@@ -120,6 +123,11 @@ Merlin's §3 table, as tokens. **The order must hold in greyscale.** Values are 
 ## 2. The run spot
 
 ### 2.1 Where
+
+**One rule everywhere: the run spot sits at the top, level with the agent's name, beside what shows the run.** On `/new`
+that's the field (the fireflies), so the spot sits on the field's top edge, level with the name. On the agent page there's
+no field, so the spot sits under the name (F1.2). Below 640 px the field is covered, so it sits under the name there too.
+The user learns one thing: "the run is at the top, by the name".
 
 **On `/new`: the field's top edge, centred on the field, level with the agent's name.**
 
@@ -198,6 +206,7 @@ There's one `section.run` per page and no other element anywhere that shows run 
 | The `born` light-in for files restored from the GET (Kept light) | `creation-screen.js:575–580` |
 | The bar on the RAG row | already gone by F2.3; must not come back |
 | Words retired: `Continue` after a Stop; `n need you` on the handle | — |
+| Old checks that ask for any of the above (the card in the log, the handle's count, `Continue` on Paused, the light-in on restore). They are rewritten to check the opposite, not deleted | `run-card.test.mjs`, `new-agent.test.mjs`, `run-model.test.mjs`, `creation-field.test.mjs`, and the Phase 8 list in `design-jony.md` (read only here; Columbo marks them when merging) |
 
 What stays: the G3 notice (unchanged, the only notice), the Sketcher talking about files in its own words, the RAG
 rows' per-file words on the agent page.
@@ -268,7 +277,9 @@ red or salmon. **Check:** a greyscale headless screenshot shows all five looks a
 - The field stays `aria-hidden`. The line (`role=status`, polite) is what's heard, with F2.1's words and §3.2's rules
   (not every `k of n` tick: state changes, the file named, `· 1 has no text`, `Paused`, `Done`).
 - The button is a real `button`, in tab order right after Home. Enter or Space acts. Focus stays on it through Stop →
-  Stopping → Resume.
+  Stopping → Resume. Each of the three is announced once by the line: `Stopping…`, then `Paused · k of n have text`.
+  The button's accessible name follows its word (`Stop` / `Resume`). While blank it is `aria-disabled` and a click or
+  Enter sends nothing.
 - Contrast: the line's `--quiet` and `--text` both pass AA (4.5:1) on the spot's solid ground. The button's focus ring is
   1 px `--fly` at .45 (as `#home`).
 
