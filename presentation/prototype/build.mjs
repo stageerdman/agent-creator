@@ -54,8 +54,14 @@ for (const [key, file] of Object.entries(PAGES)) {
 const asJs = x => JSON.stringify(x).replace(/</g, '\\u003c');   // U+2028/9 are fine in strings since ES2019
 const data = readFileSync(join(here, 'src', 'dummy-data.js'), 'utf8');
 const runtime = readFileSync(join(here, 'src', 'runtime.js'), 'utf8');
+// The Sketcher's real default Instructions and tool list, as GET /api/sketcher/instructions and /tools give them.
+const { DEFAULT_INSTRUCTIONS } = await import(join(here, '..', '..', 'src', 'creator', 'creatorPrompt.mjs'));
+const { SKETCHER_TOOLS } = await import(join(here, '..', '..', 'src', 'creator', 'sketcher', 'sketcherTools.mjs'));
+const sketcher = { instructions: DEFAULT_INSTRUCTIONS, tools: SKETCHER_TOOLS };
 const head = data + '\n/* ---- the app\'s pages, built from src/server/public (do not edit here) ---- */\n'
-  + 'window.__PROTOTYPE_PAGES__ = ' + asJs(pages) + ';\n' + runtime;
+  + 'window.__PROTOTYPE_PAGES__ = ' + asJs(pages) + ';\n'
+  + '/* ---- the Sketcher\'s default Instructions and tools, from src/creator (do not edit here) ---- */\n'
+  + 'window.__PROTOTYPE_SKETCHER__ = ' + asJs(sketcher) + ';\n' + runtime;
 if (/<\/script|<!--/i.test(head)) throw new Error('the head script holds </script or <!--');
 
 const out = '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'

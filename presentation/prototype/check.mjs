@@ -22,6 +22,10 @@ const URL0 = pathToFileURL(FILE).href;
 const pause = (page, ms) => (SHOTS ? page.waitForTimeout(ms) : Promise.resolve());
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: join(SHOTS, name + '.png') }); };
 
+// What the presenter types (the README suggests the same lines); the boxes start empty, as in the app.
+const DEMO_ASK = 'She coaches negotiation. Make her someone I can ask before a deal.';
+const DEMO_TALK = 'They want my number first. Do I give it?';
+
 const problems = [];
 async function scene(name, { hash = '#/', state = null }, fn, tries = 6) {
   for (let k = 1; k <= tries; k++) {
@@ -78,12 +82,16 @@ const made = await scene('make', { hash: '#/new' }, async page => {
   await page.locator('#handle').waitFor({ state: 'visible', timeout: 15000 });
   await page.click('#handle');
   await page.locator('#sketcher-box').waitFor({ state: 'visible' });
-  if (!(await page.inputValue('#sketcher-box'))) throw new Error('the first message is not in the box');
+  // As in the app: the box starts empty, with its placeholder.
+  if (await page.inputValue('#sketcher-box')) throw new Error('the Sketcher box is not empty');
   await page.focus('#sketcher-box');
+  await page.keyboard.type(DEMO_ASK);
   await page.keyboard.press('Enter');
   await page.locator('.card.build button').waitFor({ timeout: 15000 });
   await pause(page, 800); await shot(page, '04_sketch');
   await page.click('.card.build button');
+  // The real Build reads every file first: "Reading ‹file› · k of n".
+  await page.getByText(/^Reading .+ · \d+ of 10/).first().waitFor({ timeout: 15000 });
   await page.locator('.card.create button:not([disabled]):not([aria-disabled="true"])').waitFor({ timeout: 30000 });
   await pause(page, 800); await shot(page, '05_built');
   await page.click('.card.create button');
@@ -97,21 +105,50 @@ if (made) await scene('talk', made, async page => {
   await pause(page, 1000); await shot(page, '06_profile');
   await page.click('#tab-dna');
   await page.locator('#dna:not([hidden])').waitFor();
+  await page.getByText('References · ', { exact: false }).first().waitFor({ timeout: 10000 });
   await pause(page, 800); await shot(page, '07_dna');
   await page.click('#tab-profile');
   await page.locator('#talk:not([hidden])').waitFor();
-  if (!(await page.inputValue('#talk-box'))) throw new Error('the question is not in the box');
+  if (await page.inputValue('#talk-box')) throw new Error('the Talk box is not empty');
   await page.focus('#talk-box');
+  await page.keyboard.type(DEMO_TALK);
   await page.keyboard.press('Enter');
   await page.getByText('Where from', { exact: false }).first().waitFor({ timeout: 15000 });
   await pause(page, 800); await shot(page, '08_talk');
+  // "Used · ‹file›" is a link that opens DNA.
+  await page.locator('p.used a').first().click();
+  await page.locator('#dna:not([hidden])').waitFor();
+  await page.click('#tab-profile');
   await page.click('a.back');
   await page.waitForFunction(() => location.hash === '#/');
   await page.locator('#rows .row').nth(3).waitFor();
 });
 
+// A Home agent's DNA: its instructions, Made from, Quality; Remove → the Undo line; Add… → read, no Paused.
+await scene('home-dna', { hash: '#/agents/tomas-varga' }, async page => {
+  await page.locator('#views:not([hidden])').waitFor({ timeout: 15000 });
+  await page.click('#tab-dna');
+  await page.locator('#dna:not([hidden])').waitFor();
+  await page.getByText('References · ', { exact: false }).first().waitFor({ timeout: 10000 });
+  if (await page.getByText('No instructions yet').count()) throw new Error('a Home agent has no instructions');
+  if (await page.getByText('No files yet').count()) throw new Error('Made from or Quality says No files yet');
+  await pause(page, 800); await shot(page, '10_home_dna');
+  for (const label of ['Remove set-lists-1998-2012.txt', 'Remove to-my-teacher.txt']) {
+    await page.getByRole('button', { name: label, exact: true }).click();
+    await page.getByText('still on this Mac', { exact: false }).first().waitFor({ timeout: 5000 });
+  }
+  if (await page.getByText('Couldn’t change it', { exact: false }).count()) throw new Error('Remove ended in an error');
+  await page.locator('#dna input[type=file]').setInputFiles({ name: 'new-standards.txt', mimeType: 'text/plain', buffer: Buffer.from('Autumn Leaves, in G minor.') });
+  await page.getByRole('button', { name: 'Remove new-standards.txt', exact: true }).waitFor({ timeout: 10000 });
+  await page.waitForTimeout(300);
+  if (await page.getByText('Paused', { exact: false }).count()) throw new Error('Add… ended in Paused');
+});
+
 await scene('settings', { hash: '#/settings' }, async page => {
   await page.locator('#instructions').waitFor();
+  await page.locator('#can-do-part:not([hidden])').waitFor({ timeout: 5000 });
+  const tools = await page.locator('#can-do-part ul.tools li').count();
+  if (tools !== 10) throw new Error(`${tools} Sketcher tools under What it can do, want 10`);
   await pause(page, 800); await shot(page, '09_settings');
 });
 

@@ -7,7 +7,7 @@
    PAGES is filled in by build.mjs. */
 (function () {
   'use strict';
-  const D = window.PROTOTYPE_DATA, I = D.ines;
+  const D = window.PROTOTYPE_DATA, I = D.ines, SK = window.__PROTOTYPE_SKETCHER__;
   const realLocation = window.location, realHistory = window.history, ss = window.sessionStorage;
 
   /* ---------------- routes ---------------- */
@@ -75,8 +75,8 @@
     return { n: 0, agents: D.agents.map(a => {
       const at = iso(now - a.daysAgo * DAY), dna = dnaOf(a.files, 'processed', at);
       return { id: a.id, isDraft: false, createdAt: at, updatedAt: at, built: true, turns: 1,
-        sections: Object.fromEntries(dna.map(f => [f.id, 'knowledge'])),
-        draft: { name: a.name, persona: '', instructions: '', description: a.description, status: 'saved' },
+        sections: Object.fromEntries(dna.map(f => [f.id, (a.madeFrom || []).includes(f.id) ? 'system-prompt' : 'knowledge'])),
+        draft: { name: a.name, persona: a.persona || '', instructions: a.instructions || '', description: a.description, status: 'saved' },
         sessionId: null, files: filesOf(dna), chat: [], talk: [], look: null, description: a.description, descriptionAuto: '',
         dna, folderCard: null, grants: [] };
     }) };
@@ -111,6 +111,27 @@
   };
   const sectionOf = p => (p.startsWith('notes/') ? 'system-prompt' : 'knowledge');
 
+  // GET /quality, shaped as qualityReport.mjs reportOf(): every used file (not removed, in a feed) as
+  // { path, role, state, structure, usefulness }. Structure is scored from the text in the app; here a steady
+  // number per path. Usefulness is there once the agent is built (the app scores it after a Build).
+  const ROLE = { knowledge: 'knowledge', 'system-prompt': 'persona' };
+  const USEFUL = ['Close to what this agent answers about', 'Part of how this agent works', 'Background for this agent’s answers'];
+  const steady = (p, lo, hi) => lo + [...p].reduce((n, c) => (n * 33 + c.charCodeAt(0)) % 9973, 11) % (hi - lo + 1);
+  function qualityOf(a) {
+    const used = a.dna.filter(f => f.state !== 'removed' && ROLE[(a.sections || {})[f.id]]);
+    const files = used.map(f => {
+      const role = ROLE[a.sections[f.id]], clean = steady(f.id, 82, 99);
+      const chunkFit = role === 'knowledge' ? steady(f.id + '#', 55, 96) : null;
+      const structure = { score: chunkFit == null ? clean : Math.round((chunkFit + clean) / 2), chunkFit, clean };
+      const score = steady(f.id + '*', 52, 94);
+      const usefulness = a.built ? { score, reason: USEFUL[score % USEFUL.length], stale: false } : null;
+      return { path: f.id, role, state: f.state === 'processed' ? 'processed' : 'unprocessed', structure, usefulness };
+    });
+    const learned = files.filter(f => f.state === 'processed').length;
+    return { files, persona: null, progress: { files: files.length, readable: files.length, learned, scored: a.built ? files.length : 0 },
+      stale: false, builtAt: a.built ? a.updatedAt : null };
+  }
+
   async function api(method, path, query, body) {
     const s = load(), find = id => s.agents.find(a => a.id === id);
     let m;
@@ -130,8 +151,17 @@
       if (!rest && method === 'DELETE') { s.agents = s.agents.filter(x => x !== a); save(s); return json({ ok: true }); }
       if (rest === '/files' && method === 'POST') {
         const at = iso(Date.now()), fresh = (body.files || []).filter(f => !a.dna.some(d => d.id === f.path));
+        // A file taken out earlier (DNA › Made from › Undo) comes back as it was.
+        const back = a.dna.filter(d => d.state === 'removed' && (body.files || []).some(f => f.path === d.id));
+        back.forEach(d => { d.state = a.built ? 'processed' : 'unprocessed'; });
         const dna = dnaOf(fresh, 'unprocessed', at); a.dna.push(...dna); a.files.push(...filesOf(dna)); save(s);
-        return json({ added: fresh.map(f => f.path), files: filesOf(dna), dna });
+        return json({ added: [...back.map(d => d.id), ...fresh.map(f => f.path)], files: filesOf(dna), dna: a.dna });
+      }
+      // Out of the agent; the file stays on the Mac (DNA › Made from › Remove).
+      if (rest === '/files' && method === 'DELETE') {
+        const f = a.dna.find(d => d.id === query.get('path'));
+        if (f) f.state = 'removed'; save(s);
+        return json({ removed: f ? [f.id] : [], dna: a.dna });
       }
       if (rest === '/sources' && method === 'PUT') { await wait(20); return json({ path: query.get('path'), text: 'ok', embeds: [] }); }
       if (rest === '/draft' && method === 'PUT') { Object.assign(a.draft, body); if (body.description != null) a.description = body.description; save(s); return json(a.draft); }
@@ -140,21 +170,37 @@
       if (rest === '/save' && method === 'POST') { a.draft.status = 'saved'; a.isDraft = false; a.updatedAt = iso(Date.now()); save(s); return json(view(a)); }
       if (rest === '/system-prompt' && method === 'PUT') { a.draft.instructions = body.text || ''; save(s); return json({ text: a.draft.instructions, parts: [] }); }
       if (rest === '/system-prompt') return json({ text: a.draft.instructions || '', parts: [] });
-      if (rest === '/knowledge/sources' && method === 'GET') return json({ sources: a.dna.filter(f => (a.sections || {})[f.id] === 'knowledge')
-        .map(f => ({ path: f.id, name: f.name, size: f.sizeBytes, state: f.state })) });
-      if (/^\/workflows\/[^/]+$/.test(rest) && method === 'GET') return json({ state: a.built ? 'built' : 'ready' });
+      const sources = () => a.dna.filter(f => f.state !== 'removed' && (a.sections || {})[f.id] === 'knowledge')
+        .map(f => ({ path: f.id, name: f.name, size: f.sizeBytes, state: f.state }));
+      if (rest === '/knowledge/sources' && method === 'GET') return json({ sources: sources() });
+      // Out of Knowledge only; the file stays in the agent (DNA › RAG files › Remove).
+      if (rest === '/knowledge/sources' && method === 'DELETE') {
+        if (a.sections) delete a.sections[query.get('path')]; save(s);
+        return json({ ok: true, sources: sources(), dna: a.dna });
+      }
+      if (rest === '/knowledge/sources' && method === 'PATCH') {
+        const f = a.dna.find(d => d.id === query.get('path'));
+        return json({ source: f ? { path: f.id, name: f.name, size: f.sizeBytes, state: f.state, text: 'ok' } : null, embeds: [] });
+      }
+      if (rest === '/sources/decide' && method === 'POST') return json({ changed: body.path ? [body.path] : body.paths || [] });
+      if (/^\/workflows\/[^/]+$/.test(rest) && method === 'GET') return json({ state: a.built ? 'done' : 'idle' });
+      if (rest === '/workflows/knowledge' && method === 'POST') return knowledgeRun(s, a);
       if (rest === '/knowledge') return json({ text: a.dna.filter(f => (a.sections || {})[f.id] === 'knowledge').map(f => f.id).join('\n') });
       if ((m = rest.match(/^\/sections\/([^/]+)\/files$/))) {
         const sec = decodeURIComponent(m[1]); a.sections = a.sections || {};
-        if (method === 'POST') { (body.files || []).forEach(f => { a.sections[f.path] = sec; }); save(s); }
-        return json({ files: a.dna.filter(f => a.sections[f.id] === sec).map(f => ({ path: f.id, name: f.name, size: f.sizeBytes, state: f.state })) });
+        if (method === 'POST') {
+          // A file added from DNA › Add… joins the agent too, waiting to be read.
+          const fresh = (body.files || []).filter(f => !a.dna.some(d => d.id === f.path));
+          const dna = dnaOf(fresh, 'unprocessed', iso(Date.now())); a.dna.push(...dna); a.files.push(...filesOf(dna));
+          (body.files || []).forEach(f => { a.sections[f.path] = sec; const d = a.dna.find(x => x.id === f.path); if (d && d.state === 'removed') d.state = 'unprocessed'; });
+          save(s);
+        }
+        return json({ files: a.dna.filter(f => f.state !== 'removed' && a.sections[f.id] === sec).map(f => ({ path: f.id, name: f.name, size: f.sizeBytes, state: f.state })) });
       }
       if (rest === '/skills') return json({ skills: [] });
+      if ((m = rest.match(/^\/skills\/([^/]+)$/))) return json({ id: decodeURIComponent(m[1]), body: method === 'PUT' ? body.body || '' : '' });
       if (rest === '/grants') return json({ grants: [] });
-      if (rest === '/quality') {
-        const n = a.dna.length, done = a.built ? n : 0;
-        return json({ files: [], persona: null, progress: { files: n, readable: done, learned: done, scored: 0 }, stale: false, builtAt: null });
-      }
+      if (rest === '/quality') return json(qualityOf(a));
       if (rest === '/capabilities' && method === 'GET') return json({ map: named() ? named().capabilities || null : a.mapped ? I.capabilities : null, stale: !named() && !!a.turns && !a.mapped });
       if (rest === '/capabilities/build') { a.mapped = true; save(s); }
       if (rest === '/capabilities/build') return sse([400, ['done', { map: named() ? named().capabilities || {} : I.capabilities }]]);
@@ -165,11 +211,11 @@
       if (rest === '/talk' && method === 'POST') return talkTurn(a, body.message || '');
     }
     if (path === '/api/sketcher/instructions') {
-      if (method === 'GET') return json({ text: ss.getItem('proto.sketcher') || 'You help a person make an agent from their files.', isDefault: !ss.getItem('proto.sketcher') });
+      if (method === 'GET') return json({ text: ss.getItem('proto.sketcher') || SK.instructions, isDefault: !ss.getItem('proto.sketcher') });
       if (method === 'PUT') { ss.setItem('proto.sketcher', body.text || ''); return json({ text: body.text || '', isDefault: false }); }
-      if (method === 'DELETE') { ss.removeItem('proto.sketcher'); return json({ text: 'You help a person make an agent from their files.', isDefault: true }); }
+      if (method === 'DELETE') { ss.removeItem('proto.sketcher'); return json({ text: SK.instructions, isDefault: true }); }
     }
-    if (path === '/api/sketcher/tools') return json([]);
+    if (path === '/api/sketcher/tools') return json(SK.tools);
     if (path === '/api/usage') {
       const since = iso(Date.now() - 30 * DAY), zero = { inputTokens: 0, outputTokens: 0, totalTokens: 0, calls: 0, estimatedCalls: 0 };
       return json({ range: query.get('range') || '30d', since, total: zero,
@@ -183,7 +229,7 @@
     a.turns = (a.turns || 0) + 1;
     a.chat.push({ role: 'user', text: message });
     if (a.turns > 1) {
-      const say = 'Noted. I’ve kept that in how she answers.';
+      const say = I.replies[(a.turns - 2) % I.replies.length];
       a.chat.push({ role: 'assistant', text: say }); save(s);
       return sse([...typed(say), ['done', { say, ready: true }]]);
     }
@@ -200,26 +246,49 @@
       ['done', { say: I.sketch, ready: true }]]);
   }
 
+  // The Build, in build/build.mjs's order: the whole plan; every category reads its files first
+  // (category reading → its plan → file reading/done); then each category is written
+  // (category building → step → category done); then done. Every event carries its category.
+  const CATEGORIES = ['instructions', 'knowledge', 'skills'];
   function buildRun(s, a) {
-    const files = a.dna.map(f => ({ path: f.id, name: f.name, kind: 'text', category: sectionOf(f.id) === 'system-prompt' ? 'instructions' : 'knowledge' }));
-    a.built = true; a.dna.forEach(f => { f.state = 'processed'; }); save(s);   // the GET after done sees it built
-    const steps = [['plan', { files, toDo: files.length, alreadyText: 0 }], 300];
-    for (const cat of ['instructions', 'knowledge']) {
-      const mine = files.filter(f => f.category === cat);
-      steps.push(['category', { category: cat, state: 'building' }]);
-      mine.forEach((f, k) => steps.push(['file', { path: f.path, step: 'reading' }], 260, ['file', { path: f.path, step: 'done', level: 'ok' }],
-        ['step', { name: cat, done: k + 1, total: mine.length }], 120));
-      steps.push(['category', { category: cat, state: 'built' }], 200);
+    const live = a.dna.filter(f => f.state !== 'removed' && (a.sections || {})[f.id]);
+    const files = live.map(f => ({ path: f.id, name: f.name, kind: 'text', category: a.sections[f.id] === 'system-prompt' ? 'instructions' : 'knowledge' }));
+    a.built = true; live.forEach(f => { f.state = 'processed'; }); save(s);   // the GET after done sees it built
+    const steps = [['plan', { files }], 300];   // outlineOf(): every file with its category
+    for (const category of CATEGORIES) {
+      const mine = files.filter(f => f.category === category).map(({ category: c, ...f }) => f);
+      steps.push(['category', { category, state: 'reading' }], ['plan', { category, files: mine, toDo: mine.length, alreadyText: 0 }]);
+      mine.forEach(f => steps.push(['file', { category, path: f.path, name: f.name, step: 'reading' }], 320,
+        ['file', { category, path: f.path, name: f.name, step: 'done', level: 'ok' }], 60));
+    }
+    for (const category of CATEGORIES) {
+      if (!files.some(f => f.category === category)) { steps.push(['category', { category, state: 'done' }]); continue; }
+      steps.push(['category', { category, state: 'building' }], ['step', { category, name: category === 'knowledge' ? 'embedding' : category }], 700,
+        ['category', { category, state: 'done' }], 150);
     }
     steps.push(['done', {}]);
     return sse(steps);
   }
 
+  // POST /workflows/knowledge (workflows/phases.mjs): plan → file reading/done for each file not read yet
+  // → step embedding → done. Files already read come in the plan with their level.
+  function knowledgeRun(s, a) {
+    const mine = a.dna.filter(f => f.state !== 'removed' && (a.sections || {})[f.id] === 'knowledge');
+    const todo = mine.filter(f => f.state !== 'processed');
+    const plan = mine.map(f => ({ path: f.id, name: f.name, kind: 'text', ...(f.state === 'processed' ? { level: 'ok' } : {}) }));
+    todo.forEach(f => { f.state = 'processed'; }); save(s);
+    const steps = [['plan', { files: plan, toDo: todo.length, alreadyText: mine.length - todo.length }], 200];
+    todo.forEach(f => steps.push(['file', { path: f.id, name: f.name, step: 'reading' }], 500, ['file', { path: f.id, name: f.name, step: 'done', level: 'ok' }], 80));
+    if (todo.length) steps.push(['step', { name: 'embedding' }], 400);
+    steps.push(['done', {}]);
+    return sse(steps);
+  }
+
   function talkTurn(a, message) {
-    const mine = !D.agents.some(x => x.id === a.id);
-    const t = mine ? I.talk : { say: D.talkFallback.say, sources: [] };
+    const named = D.agents.find(x => x.id === a.id);
+    const t = named ? named.talk : I.talk;
     a.talk = a.talk || [];
-    const used = t.sources.map(x => ({ name: nameOfPath(x.file) }));
+    const used = t.sources.map(x => ({ kind: 'file', name: nameOfPath(x.file) }));
     return sse([500, ...typed(t.say, 55), ['done', { say: t.say, used, sources: t.sources }]]);
   }
 
@@ -247,14 +316,6 @@
       e.preventDefault(); e.stopImmediatePropagation(); pick.click();
     }, true);
     window.addEventListener('dragover', e => e.preventDefault(), true);
-    // The first message to Sketcher waits in the box, ready to send.
-    const box = document.getElementById('sketcher-box');
-    if (box && !box.value) box.value = I.ask;
-  }
-  function onAgent() {
-    const box = document.getElementById('talk-box');
-    const id = decodeURIComponent(window.__PL.pathname.split('/').pop() || '');
-    if (box && !box.value && !D.agents.some(x => x.id === id)) box.value = I.talk.ask;
   }
 
   /* ---------------- the page ---------------- */
@@ -262,7 +323,7 @@
   const path = window.__PL.pathname;
   const page = path === '/new' ? 'new' : path.startsWith('/agents/') ? 'agent' : path === '/settings' ? 'settings' : 'home';
   const p = PAGES[page];
-  document.addEventListener('DOMContentLoaded', page === 'new' ? onNew : page === 'agent' ? onAgent : () => {});
+  if (page === 'new') document.addEventListener('DOMContentLoaded', onNew);
   document.write('<title>' + p.title + '</title><style>' + PAGES.css + '</style><style>' + p.style + '</style></head><body>' + p.body
     + '<script type="module">' + p.script + '<\/script></body></html>');
 })();
