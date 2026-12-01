@@ -229,6 +229,65 @@ Each phase ends with its own tests and `npm test` green.
 9. **Ship.** `npm test` green, Start still opens the newest app, the Mac app
    rebuilt and installed, feature updated.
 
+## Roadmap: findability (NEW, 2026-12-01)
+
+Why: Phases 1-5 work, but a first-time user can't find the run. On `/new`
+the run card sits inside the closed Sketcher panel. On the agent page it
+sits on the DNA tab, below three other parts. The main line never says
+"transcribing", and some states only show after a reload (⌘R). The
+breaks, with what the user sees, are in
+`Reports/three-to-thrive-findability.md` (B1-B14). Jony designs the fixes
+(`design-jony.md`, Findability), Eraser cuts (`cuts-eraser.md`, Findability).
+
+Rule for every phase: **no flow may need ⌘R.** Mac users don't know it.
+Every test below is checked by a person, in the Mac app opened with Start,
+with no help and no reload. Use the samples in
+`test/fixtures/three-to-thrive/`: an audio file, a video file and a scanned PDF.
+Each phase also adds a DOM or offscreen headless check that what the eye sees
+matches (design rule), and keeps `npm test` green.
+
+F1. **The run is never hidden.** While a run is going, on `/new` and on
+    the agent page, its line is on screen without opening a panel,
+    switching a tab or scrolling.
+    *Tests: a first-time user who just dropped a folder can point at the run
+    within 3 s, on `/new` and on the agent page. After Create, they find the
+    same run on the agent page without opening any tab. The card is in one
+    place only, with no second copy and no extra notice.*
+F2. **It says what it is doing.** The line names the work and shows that it
+    is moving: transcribing (which file, time left), reading, or waiting.
+    *Tests: a first-time user can say "it is transcribing" within 3 s. With
+    a 20-minute audio file, they can tell within 10 s that it hasn't frozen.
+    A scanned PDF says it has no text before the gate, in words they can
+    repeat back.*
+F3. **One Stop, one Resume, in the same spot.** Stop is on the run's line,
+    and the way to go on sits in exactly the same place. The word for going
+    on after a Stop is not the same word as going on after the gate.
+    *Tests: 5 of 5 first-time users find Stop without help. They find the way
+    to go on after a Stop without help, and can say what it will do. A Stop by
+    mistake loses no finished file and is undone in one click. After quitting
+    and reopening the app, they find the paused run and resume it in 2 clicks
+    or fewer from home.*
+F4. **Every state arrives by itself.** Running, need-you, paused, building
+    and done all show by themselves wherever the run is shown (the `/new`
+    handle too), including when a run was started somewhere else or the
+    stream drops.
+    *Tests: walk audio, video and scanned PDF from drop to done and never press
+    ⌘R. Start a run, go Home, come back: the run is there. Break the stream:
+    the page never says Paused while the app is still working. A run started
+    on `/new` shows on an open agent page within 3 s.*
+F5. **Check with people.** Five first-time users (one on battery, one in a
+    hurry), with the three files and no help. Ask four questions: Is it
+    transcribing right now? Where do you stop it? Where do you resume it?
+    Where is the new-project run card?
+    *Tests: every person answers all four. Each answer takes 10 s or less,
+    and nobody reloads. Every break in the report is closed or written down
+    as a known gap.*
+
+Order: F1 → F2 → F3 → F4 → F5. F1 comes first because nothing else can be
+found until the run is on screen. F4 can be built alongside F2-F3.
+
+Status: - [ ] F1  - [ ] F2  - [ ] F3  - [ ] F4  - [ ] F5
+
 ## Not doing (from the research)
 
 Claude polish of transcripts, Whisper, word timings, speakers, .docx, local
