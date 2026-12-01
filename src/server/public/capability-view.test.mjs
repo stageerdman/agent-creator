@@ -22,13 +22,13 @@ const map = {
   sources: ['kb/vat.md'], builtAt: '2026-11-30T10:00:00Z',
 };
 
-test('capabilityView: three rows in order, each line with its files, empty rows say so', () => {
+test('capabilityView: three rows in order, lines without source notes or row hints, empty rows say so', () => {
   const v = capabilityView(map, 'Clara');
   assert.equal(v.building, '');
   assert.deepEqual(v.rows.map(r => r.label), ['Good at', 'Medium', 'Not trained for']);
-  assert.deepEqual(v.rows.map(r => r.hint), ['plenty in the material', 'some in the material', 'not in the material yet']);
-  assert.deepEqual(v.rows[0].lines, [{ text: 'Dutch VAT for freelancers', from: 'from vat.md' }]);
-  assert.deepEqual(v.rows[1].lines, [{ text: 'Invoicing in euros', from: '' }]);
+  assert.deepEqual(v.rows.map(r => r.hint), [undefined, undefined, undefined]);
+  assert.deepEqual(v.rows[0].lines, [{ text: 'Dutch VAT for freelancers' }]);
+  assert.deepEqual(v.rows[1].lines, [{ text: 'Invoicing in euros' }]);
   assert.equal(v.rows[2].none, 'Nothing missing that we know of.');
 });
 
@@ -67,7 +67,8 @@ test('mountCapabilities: a fresh map draws and builds nothing', async () => {
   const doc = tinyDoc(); let built = 0;
   await mountCapabilities({ doc, host: doc.host, base: '/b', name: 'Clara', fetch: routes({ map, stale: false }, () => { built++; }) });
   assert.equal(built, 0);
-  assert.match(doc.host.textContent, /Dutch VAT for freelancers +· from vat\.md/);
+  assert.match(doc.host.textContent, /Dutch VAT for freelancers/);
+  assert.doesNotMatch(doc.host.textContent, /from vat\.md|in the material/, 'one-card-build §5: no source notes, no row hints');
 });
 
 test('mountCapabilities: stale builds and draws the new map; a failed build keeps the old one', async () => {

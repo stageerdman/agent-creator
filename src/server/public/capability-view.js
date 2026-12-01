@@ -5,16 +5,13 @@
 import { postStream } from './post-stream.js';
 import { openLevelMenu } from './level-menu.js';
 
-/* The hints speak about the material, never about the person. */
 const LEVELS = [
-  { key: 'good', label: 'Good at', hint: 'plenty in the material', none: 'Nothing here yet.' },
-  { key: 'medium', label: 'Medium', hint: 'some in the material', none: 'Nothing here yet.' },
-  { key: 'notTrained', label: 'Not trained for', hint: 'not in the material yet', none: 'Nothing missing that we know of.' },
+  { key: 'good', label: 'Good at', none: 'Nothing here yet.' },
+  { key: 'medium', label: 'Medium', none: 'Nothing here yet.' },
+  { key: 'notTrained', label: 'Not trained for', none: 'Nothing missing that we know of.' },
 ];
 
-const fileName = path => String(path || '').split('/').pop();
-const fromLine = from => { const names = [...new Set((from || []).map(fileName).filter(Boolean))]; return names.length ? 'from ' + names.join(', ') : ''; };
-const lineOf = item => ({ text: String((item && item.text) || ''), from: fromLine(item && item.from), ...(item && item.yours ? { yours: true } : {}) });
+const lineOf = item => ({ text: String((item && item.text) || ''), ...(item && item.yours ? { yours: true } : {}) });
 export const LEVEL_KEYS = LEVELS.map(l => l.key);
 export const LEVEL_LABELS = Object.fromEntries(LEVELS.map(l => [l.key, l.label]));
 
@@ -42,9 +39,9 @@ export const ownLevel = (map, text) => LEVEL_KEYS.find(k => ((map && map[k]) || 
 export function capabilityView(map, name, building = false) {
   return {
     building: building ? `Mapping what ${name} will be good at…` : '',
-    rows: LEVELS.map(({ key, label, hint, none }) => {
+    rows: LEVELS.map(({ key, label, none }) => {
       const lines = ((map && map[key]) || []).map(lineOf).filter(l => l.text);
-      return { key, label, hint, lines, none: lines.length ? '' : none };
+      return { key, label, lines, none: lines.length ? '' : none };
     }),
   };
 }
@@ -61,7 +58,6 @@ export function capabilityNodes(doc, view, { chip = null } = {}) {
   const dl = el('dl', 'levels');
   for (const r of view.rows) {
     const row = el('div', 'row'), dd = el('dd');
-    dd.append(el('p', 'hint', r.hint));
     if (r.none) dd.append(el('p', 'none', r.none));
     else {
       const ul = el('ul', 'lines');
@@ -70,7 +66,6 @@ export function capabilityNodes(doc, view, { chip = null } = {}) {
         const li = chip ? el('li') : el('li', '', l.text);
         if (chip) { const b = el('button', 'chip', l.text); b.type = 'button'; b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-expanded', 'false'); b.setAttribute('data-text', l.text); chip(b, r.key, l.text); li.append(b); }
         if (l.yours) li.append(el('span', 'yours', ' yours'));
-        if (l.from) li.append(el('span', 'from', ' · ' + l.from));
         ul.append(li);
       }
       dd.append(ul);

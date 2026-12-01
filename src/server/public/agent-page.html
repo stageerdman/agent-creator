@@ -48,10 +48,9 @@
   h2 { margin: 0 0 6px; font-size: 13px; font-weight: 500; color: var(--quiet); }
   .names { margin: 0; padding: 0; list-style: none; } .names li { overflow-wrap: anywhere; }
   .none { margin: 0; color: var(--quiet); }
-  /* P12: each row's hint, its lines and the files behind them. Quiet, no colour, no motion. */
-  .levels .hint { margin: 0 0 4px; font-size: 12px; color: var(--quiet); }
+  /* P12: each row's lines. Quiet, no colour, no motion. */
   .levels .lines { margin: 0; padding: 0; list-style: none; } .levels .lines li { overflow-wrap: anywhere; }
-  .levels .from, .levels .yours { font-size: 12px; color: var(--quiet); }
+  .levels .yours { font-size: 12px; color: var(--quiet); }
   /* 1.5: a line is a chip; at rest it reads as text. Its menu is a small popover under it. */
   .levels li { position: relative; }
   .chip { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; text-decoration: underline 1px transparent; text-underline-offset: 4px; }
@@ -72,9 +71,16 @@
   .instructions { max-height: 40vh; overflow: auto; padding-right: 4px; }
   #not-yet { margin: 32px 0 0; text-align: center; color: var(--quiet); }
   /* Talk: the log, then the box, held at the bottom of the window. */
-  #talk { margin-top: 36px; }
-  #talk-log > div, .past-log > div { margin-top: 14px; overflow-wrap: anywhere; }
-  #talk-log .you, .past-log .you { color: var(--quiet); white-space: pre-wrap; }
+  #talk { margin-top: 8px; }
+  #talk-log { display: flex; flex-direction: column; }
+  #talk-log > div { margin-top: 14px; overflow-wrap: anywhere; }
+  /* one-card-build §1.3: the user's words, right, in a green bubble. */
+  #talk-log .you { align-self: flex-end; margin-left: auto; max-width: 80%; padding: 8px 12px; border-radius: 12px;
+    background: rgba(216,242,106,.14); color: #E8EFE0; white-space: pre-wrap; }
+  /* §1.2: an event line, a quiet dot and its words. Lit: built, completed. */
+  #talk-log .event { margin: 14px 0 0; padding-left: 12px; font-size: 12px; line-height: 1.4; color: rgba(232,239,224,.72); }
+  #talk-log .event::before { content: ""; display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: var(--fly); opacity: .3; margin-right: 8px; vertical-align: middle; }
+  #talk-log .event.lit::before { opacity: 1; box-shadow: 0 0 5px rgba(216,242,106,.16); }
   #talk-log .wait .md { color: var(--quiet); }
   .used { margin: 4px 0 0; font-size: 12px; color: var(--quiet); }
   /* Where from: the passages an answer stood on, closed until asked for. */
@@ -92,15 +98,12 @@
   /* M4: before the first answer, the box breathes twice (the Sketcher box's breath); typing or blur stills it. */
   #talk-form.breath #talk-box:focus { animation: box-breath 4.8s ease-in-out 600ms 2; }
   @keyframes box-breath { 50% { box-shadow: 0 0 18px rgba(216,242,106,.11); } }
-  /* M5: First words · 30 Nov, a quiet divider above the first answer. Only the words glow, once. */
-  .first-words { display: flex; align-items: center; gap: 12px; margin: 18px 0 8px; font-size: 12px; color: var(--quiet); text-align: center; }
-  .first-words::before, .first-words::after { content: ""; flex: 1; height: 1px; background: var(--line); }
   @keyframes word-lit {
     0% { text-shadow: none; }
     12% { text-shadow: 0 0 6px rgba(216,242,106,.55), 0 0 18px rgba(216,242,106,.22); }   /* 120 of 1020 ms */
     100% { text-shadow: none; }
   }
-  .lit { animation: word-lit 1020ms ease-in 1; }
+  .lit:not(.event) { animation: word-lit 1020ms ease-in 1; }
   @media (prefers-reduced-motion: reduce) { .lit, #talk-form.breath #talk-box:focus { animation: none; } #talk-box { transition: none; } }
   #talk-err { margin: 6px 2px 0; font-size: 12px; color: #F2A08C; }
   .md > * + *, .md li > * + *, .md blockquote > * + * { margin-top: 6px; }
@@ -198,15 +201,6 @@
   @keyframes know-dot { 12% { box-shadow: 0 0 10px 3px var(--fly); } }
   @media (prefers-reduced-motion: reduce) { .travels.flash .dot { animation: none; } }
   .result { margin: 10px 0 0; color: var(--text); }
-  /* Past talks 4.1-4.4. */
-  .talk-line { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 28px 0 8px; font-size: 12px; color: var(--quiet); }
-  .past-search { width: 100%; box-sizing: border-box; font: 15px var(--font); color: var(--text); background: rgba(232,239,224,.05); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
-  .past-list { margin: 12px 0 0; padding: 0; list-style: none; }
-  .past-item { display: block; width: 100%; text-align: left; font: inherit; color: var(--text); background: none; border: 0; border-radius: 8px; padding: 8px 6px; cursor: pointer; }
-  .past-item:hover { background: rgba(232,239,224,.05); }
-  .past-item .when, .past-item .hit { display: block; font-size: 12px; color: var(--quiet); }
-  .past-item mark { background: none; color: var(--fly); }
-  .past .note { margin: 14px 0 0; font-size: 12px; color: var(--quiet); } .past .preview { margin-top: 12px; }
   #talk-log .glow { animation: know-lit 600ms ease-out both; }
   @media (prefers-reduced-motion: reduce) { #talk-log .glow { animation: none; } }
 </style>
@@ -221,13 +215,16 @@
     <div class="switch" role="tablist" aria-label="View">
       <button id="tab-profile" role="tab" aria-controls="profile" aria-selected="true">Profile</button>
       <button id="tab-dna" role="tab" aria-controls="dna" aria-selected="false" tabindex="-1">DNA</button>
+      <button id="tab-chat" role="tab" aria-controls="chat" aria-selected="false" tabindex="-1">Chat</button>
     </div>
     <section id="profile" role="tabpanel" aria-labelledby="tab-profile" aria-live="polite"></section>
     <section id="dna" role="tabpanel" aria-labelledby="tab-dna" hidden></section>
-    <p id="not-yet" hidden>Not created yet. Open the Sketcher to finish, then talk to it here.</p>
-    <section id="talk" aria-label="Talk" hidden>
-      <div id="talk-log" aria-live="polite"></div>
-      <form id="talk-form"><textarea id="talk-box" rows="1" aria-label="Message"></textarea><p id="talk-err" role="alert" hidden>It couldn’t answer. Press Enter to try again.</p></form>
+    <section id="chat" role="tabpanel" aria-labelledby="tab-chat" hidden>
+      <p id="not-yet" hidden>Not finished yet. Open the Sketcher to finish, then talk to it here.</p>
+      <div id="talk" hidden>
+        <div id="talk-log" aria-live="polite"></div>
+        <form id="talk-form"><textarea id="talk-box" rows="1" aria-label="Message"></textarea><p id="talk-err" role="alert" hidden>It couldn’t answer. Press Enter to try again.</p></form>
+      </div>
     </section>
   </div>
 </main>
@@ -261,6 +258,7 @@ function face(a, again = false) {
 }
 const id = decodeURIComponent(location.pathname.split('/').pop() || '');
 const demo = new URLSearchParams(location.search).get('demo');
+const tab = new URLSearchParams(location.search).get('tab') || 'profile';
 const back = document.querySelector('.back'); if (demo != null) back.href = '/?demo=' + encodeURIComponent(demo);
 const show = (name, desc) => { document.getElementById('name').textContent = name; document.getElementById('desc').textContent = desc; };
 try {
@@ -268,8 +266,10 @@ try {
   if (demo != null) { const r = await fetch('/mock/home/' + encodeURIComponent(demo)); a = r.ok ? (await r.json()).find(x => x.id === id) : null; }
   else { const r = await fetch('/api/agents/' + encodeURIComponent(id)); a = r.ok ? await r.json() : null; }
   if (a && demo == null && isDraft(a)) location.replace(designHref(a.id));   // a draft only ever opens in agent design
-  else if (a) { face(a); await mountAgentPage({ a, demo: demo != null, reduced: mq.matches, onRename: x => face(x, true) }); document.getElementById('views').hidden = false;
-    if (!document.getElementById('talk').hidden) document.getElementById('talk-box').focus({ preventScroll: true }); }   // M4: type at once
+  else if (a) { face(a); await mountAgentPage({ a, demo: demo != null, reduced: mq.matches, tab, onRename: x => face(x, true) }); document.getElementById('views').hidden = false;
+    // one-card-build §4: ?tab=chat (after Finish) opens Chat at its end, the box focused.
+    if (tab === 'chat' && !document.getElementById('talk').hidden && !document.getElementById('talk-form').hidden) {
+      const log = document.getElementById('talk-log'); log.scrollTop = log.scrollHeight; document.getElementById('talk-box').focus(); } }
   else show('This agent isn’t here', 'It may have been removed.');
 } catch (e) { console.error('agent page:', e); show('Couldn’t open this agent', 'Go back and try again.'); }
 </script>

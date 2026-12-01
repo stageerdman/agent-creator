@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { nameOf } from './agent-list.js';
 import { dnaSections, usedLine, whereFrom, editHref, canTalk, streamTalk,
-  hasAnswered, talkPlaceholder, isoDay, firstWordsText, firstWordsState, keepFirstWords, mountAgentPage } from './agent-page.js';
+  hasAnswered, talkPlaceholder, startTab, chatEvents, mountAgentPage } from './agent-page.js';
 
 test('G2. DNA in order: instructions, made from, RAG files (quality is quality-view.js)', () => {
   const ds = dnaSections({
@@ -47,12 +47,26 @@ test('G4/P8. streamTalk reads deltas, then done with used and sources', async ()
   assert.deepEqual(bare.sources, [], 'no sources sent = own view');
 });
 
-test('P8. Where from lists each passage with its file; none is the agent\'s own view', () => {
-  assert.deepEqual(whereFrom([{ file: 'a.md', passage: 'one' }, { file: 'b.md', passage: '' }, null], 'Coach'), {
+test('P8. Where from lists each passage with its file; none is nothing at all (no own-view line)', () => {
+  assert.deepEqual(whereFrom([{ file: 'a.md', passage: 'one' }, { file: 'b.md', passage: '' }, null]), {
     label: 'Where from', passages: [{ file: 'a.md', passage: 'one' }],
   });
-  assert.deepEqual(whereFrom([], 'Coach'), { label: "Coach's own view · no reference", passages: [] });
-  assert.deepEqual(whereFrom(undefined, 'Coach').passages, []);
+  assert.equal(whereFrom([]), null);
+  assert.equal(whereFrom(undefined), null);
+});
+
+test('§4. the opening tab: Profile, except ?tab=chat and ?tab=dna', () => {
+  assert.equal(startTab('chat'), 2); assert.equal(startTab('dna'), 1);
+  assert.equal(startTab('profile'), 0); assert.equal(startTab(null), 0); assert.equal(startTab('x'), 0);
+});
+
+test('§1.4. chat events: Agent built at endedAt when built, Agent completed at savedAt when finished', () => {
+  const a = { draft: { status: 'saved' }, savedAt: '2026-12-01T17:55:00Z' };
+  assert.deepEqual(chatEvents(a, { state: 'built', endedAt: '2026-12-01T17:48:00Z' }), [
+    { words: 'Agent built', at: '2026-12-01T17:48:00Z', lit: true }, { words: 'Agent completed', at: '2026-12-01T17:55:00Z', lit: true }]);
+  assert.deepEqual(chatEvents({ draft: { status: 'saved' } }, { status: 'built' }).map(e => e.at), [null, null], 'no times: lines without');
+  assert.deepEqual(chatEvents({ draft: { status: 'draft' } }, { state: 'running' }), []);
+  assert.deepEqual(chatEvents(a, null).map(e => e.words), ['Agent completed']);
 });
 
 test('G4. streamTalk throws on error, bad status and an empty answer', async () => {
@@ -70,22 +84,6 @@ test('M4. "Say hello to [Name]…" until it has answered once (from history), th
   assert.equal(hasAnswered([{ who: 'you', text: 'hi' }, { who: 'agent', text: 'Hello.' }]), true);
   assert.equal(talkPlaceholder('Clara', false), 'Say hello to Clara…');
   assert.equal(talkPlaceholder('Clara', true), 'Talk to Clara');
-});
-
-test('M5. the date reads "First words · 30 Nov", from the local ISO day', () => {
-  assert.equal(isoDay(new Date(2026, 10, 30, 23, 59)), '2026-11-30');
-  assert.equal(isoDay(new Date(2026, 0, 5)), '2026-01-05');
-  assert.equal(firstWordsText('2026-11-30'), 'First words · 30 Nov');
-  assert.equal(firstWordsText('2027-01-05'), 'First words · 5 Jan');
-});
-
-test('M5. who gets a mark: due when never answered; still after a reload; none for older agents (W6)', () => {
-  const said = [{ who: 'you', text: 'hi' }, { who: 'agent', text: 'Hello.' }];
-  assert.deepEqual(firstWordsState({}, 'a', []), { mode: 'due' });
-  assert.deepEqual(firstWordsState({}, 'a', said), { mode: 'none' }, 'answers from before this shipped: never faked');
-  const store = {}; keepFirstWords(store, 'a', new Date(2026, 10, 30));
-  assert.equal(store['talk.first.a'], '2026-11-30');
-  assert.deepEqual(firstWordsState(store, 'a', said), { mode: 'still', iso: '2026-11-30' });
 });
 
 /* A small DOM, just enough for mountAgentPage (no DOM library in this repo). */
@@ -107,6 +105,7 @@ function fakeDoc() {
     remove() { if (!this.parent) return; const p = this.parent; p.children.splice(p.children.indexOf(this), 1); this.parent = null; }
     setAttribute(k, v) { this.attrs[k] = String(v); if (k === 'id') byId.set(v, this); } getAttribute(k) { return this.attrs[k] ?? null; } removeAttribute(k) { delete this.attrs[k]; }
     addEventListener(t, fn, o) { (this.listeners[t] ||= []).push({ fn, once: o && o.once }); }
+    removeEventListener(t, fn) { this.listeners[t] = (this.listeners[t] || []).filter(l => l.fn !== fn); }
     fire(t, e = {}) { const ls = this.listeners[t] || []; this.listeners[t] = ls.filter(l => !l.once); return Promise.all(ls.map(l => l.fn({ preventDefault() {}, ...e }))); }
     scrollIntoView() {} focus() { doc.activeElement = this; this.fire('focus'); } requestSubmit() { return this.fire('submit'); }
     querySelectorAll(sel) { const cls = sel.replace(/^\./, ''), out = []; const walk = n => n.children.forEach(c => { if (c._cls.has(cls)) out.push(c); walk(c); }); walk(this); return out; }
@@ -115,7 +114,7 @@ function fakeDoc() {
   const doc = { activeElement: null, defaultView: { setTimeout: () => 0 }, title: '',
     createElement: t => new Node(t), createTextNode: t => Object.assign(new Node('#text'), { _text: String(t) }), createDocumentFragment: () => new Node('#frag'),
     querySelector: s => byId.get(s.replace(/^#/, '')) || null };
-  for (const id of ['name', 'desc', 'edit', 'dna', 'tab-profile', 'tab-dna', 'profile', 'talk', 'talk-log', 'talk-form', 'talk-box', 'talk-err', 'not-yet']) {
+  for (const id of ['name', 'desc', 'edit', 'dna', 'tab-profile', 'tab-dna', 'tab-chat', 'profile', 'chat','talk', 'talk-log', 'talk-form', 'talk-box', 'talk-err', 'not-yet']) {
     const n = new Node(id === 'talk-box' ? 'textarea' : 'div'); n.setAttribute('id', id); root.append(n);
   }
   return doc;
@@ -128,66 +127,82 @@ const talkFetch = answers => async url => {
 };
 const clara = talk => ({ id: 'c1', draft: { name: 'Clara', status: 'saved' }, dna: [], talk });
 const send = async (doc, text) => { const box = doc.querySelector('#talk-box'); box.value = text; await doc.querySelector('#talk-form').fire('submit'); };
-const marks = doc => doc.querySelector('#talk-log').querySelectorAll('.first-words');
+const log = doc => doc.querySelector('#talk-log');
+const kinds = doc => log(doc).children.map(c => c.className);
 
-test('M4/M5. a new agent: Say hello…, the mark sits in the first answer, is kept once, and the second answer gets none', async () => {
-  const doc = fakeDoc(), store = {};
-  await mountAgentPage({ doc, a: clara([]), store, fetch: talkFetch(['Hello, I am Clara.', 'Again.']) });
+test('§6/M4. Chat: Say hello…, the user right in .you, the answer in .agent; no First words, no Past talks', async () => {
+  const doc = fakeDoc();
+  await mountAgentPage({ doc, a: clara([]), store: {}, fetch: talkFetch(['Hello, I am Clara.', 'Again.']) });
   const box = doc.querySelector('#talk-box'), form = doc.querySelector('#talk-form');
   assert.equal(box.placeholder, 'Say hello to Clara…');
   box.focus(); assert.ok(form.classList.contains('breath'), 'the box breathes on its first focus');
   await box.fire('input'); assert.ok(!form.classList.contains('breath'), 'typing stills it');
   await send(doc, 'hi');
-  const ms = marks(doc);
-  assert.equal(ms.length, 1);
-  assert.equal(ms[0].textContent, firstWordsText(isoDay()));
-  assert.equal(ms[0].getAttribute('role'), 'note');
-  assert.ok(ms[0].parent.classList.contains('agent'), 'a child of the reply');
-  assert.equal(ms[0].parent.children[0], ms[0], 'its first child: the answer never jumps');
-  assert.ok(ms[0].classList.contains('lit'), 'it lights the first time');
-  assert.equal(store['talk.first.c1'], isoDay());
+  assert.deepEqual(kinds(doc), ['event lit', 'you', 'agent']);
+  assert.match(log(doc).children[0].textContent, /^Agent completed/);
+  assert.equal(log(doc).children[1].textContent, 'hi');
   assert.equal(box.placeholder, 'Talk to Clara');
   await send(doc, 'more');
-  assert.equal(marks(doc).length, 1, 'never on the second answer');
+  assert.equal(log(doc).querySelectorAll('first-words').length, 0);
+  assert.equal(log(doc).querySelectorAll('talk-line').length, 0);
+  assert.doesNotMatch(log(doc).textContent, /own view|First words|Past talks/);
 });
 
-test('M5/W3. a failed first answer: no mark, nothing kept, Say hello stays; the next success gets it', async () => {
-  const doc = fakeDoc(), store = {};
-  await mountAgentPage({ doc, a: clara([]), store, fetch: talkFetch(['fail', 'Hello.']) });
-  await send(doc, 'hi');
-  assert.equal(marks(doc).length, 0, 'the mark went with the removed reply');
-  assert.equal(store['talk.first.c1'], undefined);
-  assert.equal(doc.querySelector('#talk-box').placeholder, 'Say hello to Clara…');
-  assert.equal(doc.querySelector('#talk-box').value, 'hi', 'the words are back in the box');
-  await send(doc, 'hi');
-  assert.equal(marks(doc).length, 1);
-  assert.equal(store['talk.first.c1'], isoDay());
-});
-
-test('M5. after a reload: one mark, still, above the same first answer; reduced motion never lights', async () => {
-  const store = { 'talk.first.c1': '2026-11-30' };
-  const talk = [{ who: 'you', text: 'hi' }, { who: 'agent', text: 'Hello.' }, { who: 'you', text: 'x' }, { who: 'agent', text: 'y' }];
+test('§6. a failed answer: the words go back in the box and the error shows', async () => {
   const doc = fakeDoc();
-  await mountAgentPage({ doc, a: clara(talk), store, fetch: talkFetch([]) });
-  const ms = marks(doc);
-  assert.equal(ms.length, 1);
-  assert.equal(ms[0].textContent, 'First words · 30 Nov');
-  assert.ok(!ms[0].classList.contains('lit'), 'no fade on reload');
-  assert.equal(ms[0].parent, doc.querySelector('#talk-log').children[1], 'above the first agent turn');
-  assert.equal(doc.querySelector('#talk-box').placeholder, 'Talk to Clara');
-  doc.querySelector('#talk-box').focus();
-  assert.ok(!doc.querySelector('#talk-form').classList.contains('breath'), 'no breath once it has answered');
+  await mountAgentPage({ doc, a: clara([]), store: {}, fetch: talkFetch(['fail', 'Hello.']) });
+  await send(doc, 'hi');
+  assert.deepEqual(kinds(doc), ['event lit']);
+  assert.equal(doc.querySelector('#talk-box').value, 'hi');
+  assert.equal(doc.querySelector('#talk-err').hidden, false);
+  await send(doc, 'hi');
+  assert.deepEqual(kinds(doc), ['event lit', 'you', 'agent']);
+});
+
+test('§4. three tabs: ←/→ wrap, Home/End, roving tabindex; ?tab=chat opens Chat', async () => {
+  const doc = fakeDoc();
+  await mountAgentPage({ doc, a: clara([]), store: {}, fetch: talkFetch([]) });
+  const [p, d, c] = ['#tab-profile', '#tab-dna', '#tab-chat'].map(s => doc.querySelector(s));
+  const on = () => [p, d, c].map(t => t.getAttribute('aria-selected'));
+  assert.deepEqual(on(), ['true', 'false', 'false']);
+  await p.fire('keydown', { key: 'ArrowLeft' });
+  assert.deepEqual(on(), ['false', 'false', 'true'], 'wraps to Chat');
+  assert.equal(c.tabIndex, 0); assert.equal(p.tabIndex, -1);
+  assert.equal(doc.activeElement, c, 'keys keep focus on the tab');
+  assert.ok(!doc.querySelector('#chat').hidden && doc.querySelector('#profile').hidden);
+  await c.fire('keydown', { key: 'ArrowRight' }); assert.deepEqual(on(), ['true', 'false', 'false']);
+  await p.fire('keydown', { key: 'End' }); assert.deepEqual(on(), ['false', 'false', 'true']);
+  await c.fire('keydown', { key: 'Home' }); assert.deepEqual(on(), ['true', 'false', 'false']);
+  await c.fire('click'); assert.equal(doc.activeElement, doc.querySelector('#talk-box'), 'a click on Chat: the box');
 
   const d2 = fakeDoc();
-  await mountAgentPage({ doc: d2, a: clara([]), store: {}, reduced: true, fetch: talkFetch(['Hi.']) });
-  d2.querySelector('#talk-box').focus();
-  assert.ok(!d2.querySelector('#talk-form').classList.contains('breath'), 'Reduce Motion: no breath');
-  await send(d2, 'hi');
-  assert.equal(marks(d2).length, 1, 'Reduce Motion: the mark is still there');
-  assert.ok(!marks(d2)[0].classList.contains('lit'), 'Reduce Motion: no glow');
+  await mountAgentPage({ doc: d2, a: clara([]), store: {}, tab: 'chat', fetch: talkFetch([]) });
+  assert.ok(!d2.querySelector('#chat').hidden);
+  assert.equal(d2.activeElement, d2.querySelector('#talk-box'));
 });
 
-test('P12. the Profile draws the real capability map: three rows, each line with its files', async () => {
+test('§6. merged by time: Agent built, the talk, Agent completed, later talk; untimed talk before completed', async () => {
+  const fetch = async url => String(url).endsWith('/build') ? Response.json({ state: 'built', endedAt: '2026-12-01T10:00:00Z' }) : new Response('null', { status: 404 });
+  const a = { ...clara([{ who: 'you', text: 'old' }, { who: 'agent', text: 'Old.' }, { who: 'you', text: 'later', at: '2026-12-01T12:00:00Z' }]), savedAt: '2026-12-01T11:00:00Z' };
+  const doc = fakeDoc();
+  await mountAgentPage({ doc, a, store: {}, fetch });
+  assert.deepEqual(log(doc).children.map(c => c.textContent.split(' · ')[0]), ['Agent built', 'old', 'Old.', 'Agent completed', 'later']);
+});
+
+test('§6. a draft: the Not finished line, no talk; demo: sample talk and no box', async () => {
+  const doc = fakeDoc();
+  await mountAgentPage({ doc, a: { id: 'd', draft: { name: 'Dee', status: 'draft' }, dna: [] }, store: {}, fetch: talkFetch([]) });
+  assert.equal(doc.querySelector('#not-yet').hidden, false);
+  assert.equal(doc.querySelector('#talk').hidden, true);
+
+  const d2 = fakeDoc();
+  await mountAgentPage({ doc: d2, a: clara([{ who: 'you', text: 'hi' }, { who: 'agent', text: 'Hello.' }]), demo: true, store: {}, fetch: talkFetch([]) });
+  assert.equal(d2.querySelector('#talk').hidden, false);
+  assert.equal(d2.querySelector('#talk-form').hidden, true);
+  assert.deepEqual(kinds(d2), ['you', 'agent']);
+});
+
+test('P12. the Profile draws the real capability map: three rows, no source notes', async () => {
   const map = { good: [{ text: 'Tax returns', from: ['law/tax.md'] }], medium: [], notTrained: [{ text: 'Payroll', from: [] }] };
   const fetch = async url => String(url).endsWith('/capabilities') ? Response.json({ map, stale: false }) : new Response('null', { status: 404 });
   const doc = fakeDoc();
@@ -195,7 +210,8 @@ test('P12. the Profile draws the real capability map: three rows, each line with
   await new Promise(r => setTimeout(r, 0));   // the map is drawn without holding up the page
   const profile = doc.querySelector('#profile'), text = profile.textContent;
   assert.equal(profile.querySelectorAll('.row').length, 3);
-  assert.match(text, /Good at.*Tax returns · from tax\.md/);
+  assert.match(text, /Good at.*Tax returns/);
+  assert.doesNotMatch(text, /from tax\.md/);
   assert.match(text, /Medium.*Nothing here yet\./);
   assert.match(text, /Not trained for.*Payroll/);
 });
@@ -242,10 +258,3 @@ test('2.5/Phase 3. a used file links to its DNA row; a skill stays text; DNA ris
   assert.ok(!dna.classList.contains('enter'), 'never again');
 });
 
-test('W6. an agent with answers from before this shipped never gets a mark', async () => {
-  const doc = fakeDoc(), store = {};
-  await mountAgentPage({ doc, a: clara([{ who: 'you', text: 'hi' }, { who: 'agent', text: 'Hello.' }]), store, fetch: talkFetch(['More.']) });
-  await send(doc, 'again');
-  assert.equal(marks(doc).length, 0);
-  assert.equal(store['talk.first.c1'], undefined);
-});

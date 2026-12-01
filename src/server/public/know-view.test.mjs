@@ -66,7 +66,7 @@ test('1.2 demo: a sample map from the agent own files, a preview mark first, no 
   await mountCapabilities({ doc, host: knowHost({ doc, host, store: {}, key: 'k', lead: previewMark(doc, 'sample map') }), fetch, base: '/api/agents/home-01', name: 'Marcus', demo: true, levels: levels({}) });
   assert.equal(host.children[0].textContent, 'Preview · sample map');
   assert.match(host.textContent, /Stoic advice/);
-  assert.match(host.textContent, /from talks 1\.mp4/);
+  assert.doesNotMatch(host.textContent, /from talks 1\.mp4/, 'one-card-build §5: no source notes on Profile');
   assert.deepEqual(seen, ['/api/agents/home-01/capabilities']);
   assert.equal((await stub('/api/agents/home-01/quality')).ok, false);
 });
