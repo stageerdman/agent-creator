@@ -14,6 +14,8 @@ scratch/
 .tmp-test-out.txt
 # Browser-check screenshots (scripts live in updates/*/checks/)
 .tmp-test/
+.tmp-shots/
+presentation/prototype/.tmp-profile/
 
 # The built macOS app (npm run build:app): staged code, Tauri build output,
 # icons drawn at build time by scripts/stage-mac-app.mjs
