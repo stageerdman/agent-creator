@@ -60,8 +60,9 @@ test('T5. Esc: stop while a turn runs or waits, close when idle, nothing when th
   assert.deepEqual(call, { url: '/api/agents/a%20b/stop', method: 'POST' });
   assert.equal(await stopTurns({ fetch: async () => new Response('{"stopped":0}'), id: 'x' }), 0);
   await assert.rejects(stopTurns({ fetch: async () => new Response('{}', { status: 404 }), id: 'x' }));
-  assert.match(SRC, /const act = escAction\(\{ open, running: turns\.length > 0 \}\); if \(!act\) return;/);
-  assert.match(SRC, /if \(act === 'stop'\) stop\(\); else closePanel\(\);/);
+  // Sketcher's turns before the build, the agent's chat after it.
+  assert.ok(SRC.includes("const act = escAction({ open, running: mode === 'agent' ? !!(chat && chat.running()) : turns.length > 0 }); if (!act) return;"));
+  assert.ok(SRC.includes("if (act === 'stop') { if (mode === 'agent') chat.stop(); else stop(); } else closePanel();"));
   assert.equal(SRC.match(/await stopTurns\(\{/g).length, 1, 'one way to stop');
   assert.equal(SRC.match(/\/stop`/g).length, 1);
 });

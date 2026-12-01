@@ -67,23 +67,16 @@ async function run(kind, reduced) {
     ok(steps.length === 0 || Math.max(...steps) < 120, `3. ${tag}: one smooth motion, no jumps`, `max step ${Math.round(Math.max(0, ...steps))}px over ${flying.length} frames`);
   }
 
-  // 2. Create (the card's button in the log): no glow on the form or the button
-  const CREATE = '#sketcher-log .card button';
-  await page.fill('#sketcher-box', '{"name":"Probe","ready":true}'); await page.keyboard.press('Enter');
-  await page.waitForSelector(CREATE, { timeout: 8000 }).catch(() => {});
-  await wait(600);
-  const glow = await page.evaluate(C => {
-    const cs = s => { const e = document.querySelector(s); return e ? getComputedStyle(e).boxShadow : 'missing'; };
-    const pseudo = s => { const e = document.querySelector(s); return e ? ['::before', '::after'].map(p => getComputedStyle(e, p).content).filter(c => c !== 'none' && c !== 'normal') : []; };
-    return { form: cs('#sketcher-form'), create: cs(C), createShown: !!document.querySelector(C),
-      pseudos: [...pseudo('#sketcher-form'), ...pseudo(C)] };
-  }, CREATE);
+  // 2. No glow on the form (Create is gone: the one Build card is drawn by ask-card.js, tested on its own).
+  const glow = await page.evaluate(() => {
+    const e = document.querySelector('#sketcher-form');
+    return { form: e ? getComputedStyle(e).boxShadow : 'missing',
+      pseudos: e ? ['::before', '::after'].map(p => getComputedStyle(e, p).content).filter(c => c !== 'none' && c !== 'normal') : [] };
+  });
   ok(glow.form === 'none', `2. ${tag}: the form has no glow of its own`, glow.form);
-  ok(glow.createShown, `2. ${tag}: the Create card shows on ready`);
-  ok(glow.create !== 'missing' && !/rgba\(2(16|55), 2(42|55)/.test(glow.create), `2. ${tag}: Create casts no light`, glow.create);
-  ok(glow.pseudos.length === 0, `2. ${tag}: no glow pseudo-elements on form or Create`, JSON.stringify(glow.pseudos));
+  ok(glow.pseudos.length === 0, `2. ${tag}: no glow pseudo-elements on the form`, JSON.stringify(glow.pseudos));
   const P = await page.evaluate(() => { const r = document.querySelector('#sketcher').getBoundingClientRect(); return { x: r.left, y: r.top, width: r.width, height: r.height }; });
-  await page.screenshot({ path: path.join(out, `${tag.replace(' ', '-')}-panel-with-create.png`), clip: P });
+  await page.screenshot({ path: path.join(out, `${tag.replace(' ', '-')}-panel.png`), clip: P });
   await browser.close();
 }
 

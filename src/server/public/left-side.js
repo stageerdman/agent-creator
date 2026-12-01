@@ -377,7 +377,7 @@ export function mountLeftSide({ doc = document, reduced = false, store = localSt
   });
   win.addEventListener('keydown', e => {   // Esc is the panel's first: it never reaches the page's "go home"
     if (e.key !== 'Escape') return;
-    const act = escAction({ open, running: mode === 'agent' ? !!(chat && chat.busy()) : turns.length > 0 }); if (!act) return;
+    const act = escAction({ open, running: mode === 'agent' ? !!(chat && chat.running()) : turns.length > 0 }); if (!act) return;
     e.preventDefault(); e.stopImmediatePropagation();
     if (act === 'stop') { if (mode === 'agent') chat.stop(); else stop(); } else closePanel();
   }, true);

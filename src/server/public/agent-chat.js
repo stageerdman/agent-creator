@@ -105,7 +105,7 @@ export function mountAgentChat({ doc = document, fetch, log, form, box, err, id,
   return {
     addEvent,
     answered: () => answered,
-    busy: () => busy,
+    running: () => busy,
     /* Esc while it answers: stop that answer. → true when there was one. */
     stop() { if (!ctrl) return false; ctrl.abort(); return true; },
     destroy() { box.removeEventListener('keydown', onKey); form.removeEventListener('submit', onSubmit); },

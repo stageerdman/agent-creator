@@ -309,30 +309,14 @@ async function run(agents, isLost, setLost) {
   ok((c8.sections.knowledge || []).length === b.dna.length, '8. the Knowledge section now lists them', JSON.stringify(Object.keys(c8.sections)));
   await page.unroute('**/api/agents/*/chat');
 
-  /* ---------- 9. F10: the Create card shows only on the server's ready flag (real chat route, fake CLI), then creates ---------- */
-  // Needs the server from checks/mock-engine-server.mjs: the fake creator's <draft> block is what we type.
-  // Create lives only in the chat, as a card under the ready message; only the newest card keeps its button.
-  step('9. the Create card');
-  const createShown = () => page.evaluate(() => !!document.querySelector('#sketcher-log .card button'));
+  /* ---------- 9. no Create: a ready flag alone never puts a card in the chat (the one Build card comes only
+     from the server's build-card event; see chat-turns.test.mjs T1-T3 and ask-card.test.mjs) ---------- */
+  step('9. no Create card');
+  const cardShown = () => page.evaluate(() => !!document.querySelector('#sketcher-log .card button'));
   ok(!(await page.evaluate(() => document.querySelector('#sketcher-create'))), '9. there is no standalone Create button');
   const turn = async text => { const n = await page.$$eval('#sketcher-log > div', d => d.length); await page.fill('#sketcher-box', text); await page.keyboard.press('Enter');
     return until(async () => page.evaluate(n => { const d = document.querySelectorAll('#sketcher-log > div'); return d.length >= n + 2 && !d[d.length - 1].classList.contains('wait'); }, n), 8000); };
-  ok(await turn('{"name":"Tax Helper"}') >= 0 && !(await createShown()), '9. a turn without the ready flag: no Create');
-  ok(await turn('{"name":"Tax Buddy","ready":true}') >= 0 && await until(createShown, 4000) >= 0, '9. the creator flags ready: Create shows');
-  // The ready turn also renamed the agent: the card must name it as this turn left it, not as before.
-  const cardText = await page.evaluate(() => document.querySelector('#sketcher-log .card').textContent);
-  ok(cardText.includes('Ready to create Tax Buddy?'), '9. the card names the agent as the ready turn left it', JSON.stringify(cardText));
-  await page.click('#sketcher-log .card button');
-  const pressed = await page.evaluate(() => { const b = document.querySelector('#sketcher-log .card button'); return b ? { disabled: b.disabled, text: b.textContent } : 'gone'; });
-  ok(pressed === 'gone' || (pressed.disabled && pressed.text === 'Creating…'), '9. the pressed card button reads Creating… and can\'t be pressed twice', JSON.stringify(pressed));
-  const lastLine = () => page.evaluate(() => [...document.querySelectorAll('#sketcher-log > div')].pop().textContent);
-  const made = await until(async () => !(await createShown()) && (await lastLine()) === 'Created. You can keep changing it.', 6000);
-  const status = (await (await fetch(`${base}/api/agents/${id2}`)).json()).draft.status;
-  ok(made >= 0 && status === 'saved', '9. pressing Create keeps the agent and Create goes away', JSON.stringify({ made, status }));
-  const quiet = await page.evaluate(() => ({ buttons: document.querySelectorAll('#sketcher-log .card button').length, cards: document.querySelectorAll('#sketcher-log .card').length, quiet: document.querySelectorAll('#sketcher-log .card.quiet').length }));
-  ok(quiet.buttons === 0 && quiet.cards > 0 && quiet.quiet === quiet.cards, '9. the cards go quiet: no Create button left', JSON.stringify(quiet));
-  ok((await lastLine()) === 'Created. You can keep changing it.', '9. Sketcher says Created');
-  ok(await turn('{"ready":true}') >= 0 && !(await createShown()), '9. once created, no Create again');
+  ok(await turn('{"name":"Tax Buddy","ready":true}') >= 0 && !(await cardShown()), '9. the ready flag alone: no card');
 
   ok(errors.length === 0, 'no page errors or failed requests', errors.slice(0, 5).join(' | '));
   if (isLost()) throw new Error('browser lost');
