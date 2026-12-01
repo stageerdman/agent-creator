@@ -90,3 +90,84 @@ applied as written during integration. Eraser's final read of the files is the l
 | R3 | in | roadmap stream enum + Phase 4 contract |
 | R4 | in | roadmap Open questions: five marked answered |
 | R5 | in | roadmap Running a workflow (big media by path) + Phase 4 test; design §8.9 |
+
+---
+
+## Findability
+
+Eraser, 1 Dec 2026. Read: `design-jony.md` → "Findability" F0–F10 (commit 04db4c2), `Reports/three-to-thrive-findability.md`
+(B1–B14) and `update v1.md` → "Roadmap: findability" F1–F5. I had already counted F0–F10 from Jony's pastes
+(calls on 1 Dec, verdict APPROVED with watch-fors W-a–W-e and A–E). This is the read of the files themselves.
+
+**Note on my 30 Nov lines above:** E6 "keep the card" (in `#sketcher-log`), and "the handle `[n] need you`" and
+"one way out `Continue`" under *Looked at and kept*, are **replaced by Findability**. The card moved under the
+agent's name, the handle says only `Sketcher`, and after a Stop the word is `Resume`. Nobody should build them from this file.
+
+### Goal
+
+*"Is it working, how long, and how do I stop or go on?"* Answered with one glance and at most one click, on any page that shows the agent.
+
+### Step count (as designed)
+
+| # | Step | Actions | Mark |
+|---|---|---|---|
+| 1 | Drop the files (no Start, W-d) | 1 | Keep |
+| 2 | See it run: the line under the name, sticky, on `/new` and the agent page | 0 | Keep |
+| 3 | Stop (no confirm; Resume is the undo) | 1 | Keep |
+| 4 | Resume (same spot, same element, already focused) | 1 | Keep |
+| 5 | After a quit: Home row (`Paused`) → `Resume` | 2 | Keep |
+| 6 | Gate: `Continue` or `2 need you` jumps to the first fix → n fixes → `Continue` (focus lands on it, check C) | 2 + n | Keep |
+| 7 | Stream drop / Lost touch: nothing to do; falls back to `Paused` + `Resume` after 2 min | 0 | Keep |
+
+**Before:** Stop/Resume/the card could not be found (B1, B5a–B8), so the count had no end. **Now:** 0 to see, 1 to act,
+2 from Home. **Target met. The flow needs no cuts.**
+
+### The four checks from the brief
+
+| Check | Result |
+|---|---|
+| **One way to stop** | Yes. `Stop` exists only at the line's end (F3 table). There's no row Stop, no Sketcher Stop and no confirm. |
+| **One way to resume** | Yes. `Resume` is in the Stop's spot, and it's the only button while Paused. `Continue` is only for the gate, and the two never show together. Home has no button: it's a pointer to the line. |
+| **One place for the run card** | Yes, on screen. One `section.run` per page, under the name. The log card, the handle count, the RAG status line and the row time bar are all removed (F0 table). The Home word has no numbers except `[n] need you` (W-b) and no actions. |
+| **No second path, no extra notice, no ⌘R** | The user path passes: G3 stays the only notice, F4 draws every state by itself, and F10 never presses ⌘R. **The documents fail**: the old text still describes the removed second card, the handle count and `Continue` after a Stop, and Phase 8 says to check "every item in §10". See the cuts. |
+
+### Cuts (text only: the screens don't change)
+
+"Where this section differs, this section wins" is one sentence at the top of a 400-line file. A builder who works
+from §2, §3 or the §10 checklist builds the second card and the handle count again. That's a second path by
+mistake. Each stale line must say it's replaced, where it is.
+
+| ID | Where | Problem | Ruling | Owner |
+|---|---|---|---|---|
+| **J1** | design §10, the `Stop → Paused at once. Continue goes on…` item and the `handle says [n] need you` item | Two tests that require what Findability removed. Phase 8 makes builders check **every** §10 item. | Strike both, or rewrite them to point at F10 (F3 Stop/Resume test, F1 handle test). | Jony |
+| **J2** | design §2.1 (status line at the top of RAG files), §2.2 (card in `#sketcher-log`, handle `2 need you`), §2.3 row "unfinished → `Continue`", §3.1 Paused row `Continue`, Done-Knowledge "the line goes away", the bullets "Stop → at once Paused … Focus moves to Continue" and "`Continue` (Paused)", §3.3 the row's time bar, §0 line "One action out: Continue", §7 `[n] need you` (handle) | Second instructions for the same thing. | One marker per spot: *"Replaced by Findability F1.1 / F2.1 / F3"* (or strike the line). No rewrite needed. | Jony |
+| **J3** | design F1.2, the words `2 need you` do the same jump as `Continue` | It's right as a bigger click target (W-a). But if it becomes a second button, keyboard and screen-reader users meet two controls for one action. | Say it in one line: the words are a pointer target only (no `button` role, no tab stop). Keyboard and screen readers get `Continue`. | Jony |
+| **R-F1** | roadmap, Open questions: "Resume by itself after the app quits? … waits for `Continue`" | Wrong word after a quit (B11). | "… waits for `Resume`." | Columbo |
+| **R-F2** | roadmap F4: "wherever the run is shown (the `/new` handle too)" | The design took run state **off** the handle (F1.1, F4.4). Read as written, this adds back a second place. | Replace with "(the Home row word too)". | Columbo |
+| **R-F3** | roadmap Phase 8 tests: "Continue is disabled with a visible reason" | A real `disabled` makes the jump to the first fix do nothing (W-a). | "Continue is `aria-disabled` with a visible reason, and pressing it jumps to what's left." | Columbo |
+
+### Looked at and kept (so nobody reopens them)
+
+- Rows at the gate under the line on `/new`, but in RAG files on the agent page. That's one list per page, never two.
+- The Home state word: a pointer with no actions. Resume from Home takes 2 clicks, and a Home `Resume` would put back a second Resume.
+- `Stopping…`, Building and Lost touch have no button. That's honest, and Lost touch falls back after 2 min (W-c). Building: look again if it runs past a minute (D).
+- F4.1 "poll or one app-wide stream". That's a builder's choice, and the screen is the same either way.
+- `on this Mac` wraps to a second row at 320 px rather than being cut (W4, W-e). The button stays pinned.
+
+### Verdict
+
+**RETURNED (text only).** The flow is lean: 0 to see, 1 to act, 2 from Home, with one Stop, one Resume, one place
+and no new notice. I'm not cutting a single step from the screens. Before Roadmap F1 starts, J1–J3 go into
+`design-jony.md` (Jony) and R-F1–R-F3 into `update v1.md` (Columbo). These are about ten one-line edits. When
+they land, I tick the table below and sign.
+
+### Re-check
+
+| ID | Done? | Where |
+|---|---|---|
+| J1 | | |
+| J2 | | |
+| J3 | | |
+| R-F1 | | |
+| R-F2 | | |
+| R-F3 | | |
