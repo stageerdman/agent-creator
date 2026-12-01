@@ -25,6 +25,10 @@
   #sketcher-log > .card.ask { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 16px; border-radius: 12px; max-width: none;
     white-space: normal; box-shadow: inset 0 0 0 1px rgba(216,242,106,.28); }
   #sketcher-log > .card.ask p { flex: none; margin: 0 0 12px; }
+  /* Staged crop (Columbo 2.1, W7; Merlin 2): the card's own question is left out, so Build sits right under
+     the rows and the slide asks one thing. The real card's frame goes with it. */
+  #sketcher-log > .card.ask { padding: 6px 0 0; background: none; box-shadow: none; }
+  #sketcher-log > .card.ask > p:first-child { display: none; }
   #sketcher-log > .card.ask .ask-err[hidden] { display: none; }
   #sketcher-log > .card.ask button { width: 100%; min-height: 44px; padding: 0 18px; border: 0; border-radius: 10px;
     background: var(--fly); color: #0B1410; font: 600 15px/1 var(--font); cursor: pointer;
@@ -56,7 +60,7 @@ import { BUILD_ASK } from '/left-side.js';
 import { ICONS, PARTS } from '/features/parts.js';
 
 const parts = document.querySelector('.parts');
-const counts = { Instructions: '12 files', Knowledge: '31 files', Skills: '3' };
+const counts = { Instructions: '12 files', Knowledge: '31 files', Skills: '3 skills' };
 for (const n of PARTS) parts.insertAdjacentHTML('beforeend', `<div class="p">${ICONS[n]}<span class="n">${n}</span><span class="c">${counts[n]}</span></div>`);
 document.getElementById('sketcher-log').append(askCard({ text: BUILD_ASK, label: 'Build' }).el);
 window.ready = document.fonts.ready;
