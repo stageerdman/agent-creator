@@ -1,2 +1,3 @@
-out/
+out/*
+!out/agent-creator_loop_30s.mov
 node_modules/

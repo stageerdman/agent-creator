@@ -4,12 +4,14 @@ The presentation's loop ("Drop in a life's work. Talk to it."). It is rendered f
 (`new-agent.html` and `agent-page.html`, their real CSS and modules), driven frame by frame on dummy data
 (Ines Duarte, a negotiation coach, with 412 files). None of it is drawn by hand.
 
-**Watch it:** start the app server (`npm start`, or the project's Start) and open **`/loop`**, for example
-`http://127.0.0.1:3504/loop`. The files are in `src/server/public/loop/`.
+**Watch it:** open **`out/agent-creator_loop_30s.mov`** (QuickTime, Keynote, any player; set it to loop).
+That file is the hand-off and is kept in git; the app does not serve the video. The other files are made
+next to it by `render.mjs` and are not committed.
 
-| File | What it is |
+| File (in `out/`) | What it is |
 |---|---|
-| `agent-creator_loop_30s_1080p.mp4` | H.264, 1920x1080, 60 fps, 30.0 s, no audio. Seamless: the last frame flows into the first |
+| `agent-creator_loop_30s.mov` | **The hand-off.** H.264 in QuickTime .mov, 1920x1080, 60 fps, 30.0 s, no audio. Seamless: the last frame flows into the first |
+| `agent-creator_loop_30s_1080p.mp4` | The same stream as MP4 (the .mov is a lossless remux of it) |
 | `agent-creator_loop_30s_1080p.webm` | The same, in VP9 |
 | `agent-creator_loop_poster_1080p.png` | Poster still: the face and the headline (t = 29 s) |
 
@@ -38,8 +40,8 @@ The presentation's loop ("Drop in a life's work. Talk to it."). It is rendered f
   and the face (the app's `makeLook` / `layoutOf` / `flash`, drawn with the logo's sprite). Open
   `/loop/scene.html?t=12.3` to look at one moment.
 - `render.mjs`: headless Chrome (playwright-core, your installed Chrome) at 1440x810 css × 4/3 = 1920x1080.
-  It screenshots every frame and pipes it to ffmpeg (ffmpeg-static), libx264 crf 18, then makes the WebM and
-  the poster.
+  It screenshots every frame and pipes it to ffmpeg (ffmpeg-static), libx264 crf 18, then remuxes the MP4
+  to the .mov and makes the WebM and the poster.
 
 ## Run it
 
@@ -50,7 +52,7 @@ node render.mjs --frames=4,12.2,27.6   # check stills -> out/check/
 node render.mjs                        # the full loop -> out/ (about 8-10 min)
 ```
 
-Then copy `out/agent-creator_loop_*` to `src/server/public/loop/`.
+Then commit `out/agent-creator_loop_30s.mov` (the only file in `out/` that git keeps).
 
 Notes: headless Chrome drops out every few hundred frames on this machine, so `render.mjs` reopens the tab
 or browser and goes on from the same frame (frames don't depend on each other, so nothing changes).

@@ -1,6 +1,6 @@
 // Renders the loop scene frame by frame in headless Chrome and encodes it with ffmpeg.
 //   node render.mjs --frames=0.5,12.2     -> out/check/frame_<t>.png only (quick look at moments)
-//   node render.mjs                       -> out/agent-creator_loop_30s_1080p.mp4 (+ .webm, poster)
+//   node render.mjs                       -> out/agent-creator_loop_30s_1080p.mp4 (+ agent-creator_loop_30s.mov, .webm, poster)
 // Options: --fps=60  --from=0 --to=30 (seconds, for a partial render)
 // The page is 1440x810 css at deviceScaleFactor 4/3, so every frame is 1920x1080.
 import { chromium } from 'playwright-core';
@@ -64,6 +64,10 @@ try {
     }
     enc.stdin.end(); await done;
     console.log('wrote', mp4);
+    // The hand-off file: the same H.264 stream in a QuickTime .mov (lossless remux, no re-encode)
+    const mov = new URL('agent-creator_loop_30s.mov', OUT).pathname;
+    await run(ffmpegPath, ['-y', '-loglevel', 'error', '-i', mp4, '-c', 'copy', '-movflags', '+faststart', '-f', 'mov', mov]);
+    console.log('wrote', mov);
     // A VP9 WebM next to it, and a poster still (the face with the headline)
     const webm = mp4.replace(/\.mp4$/, '.webm'), poster = new URL('agent-creator_loop_poster_1080p.png', OUT).pathname;
     await run(ffmpegPath, ['-y', '-loglevel', 'error', '-i', mp4, '-c:v', 'libvpx-vp9', '-b:v', '0', '-crf', '32', '-row-mt', '1', '-pix_fmt', 'yuv420p', webm]);

@@ -39,7 +39,7 @@ engineers. They decide in seconds whether something is "for me".
 
 | # | Piece | What "done" means | Owner | Status |
 |---|---|---|---|---|
-| 1 | **Loop video** (≤ 30 s, cut, loops) | Script (this phase, Steve) → Shutter builds it as a simulation of the real UI, renders MP4 + WebM at 1920×1080 / 60 fps, and gives a URL. The loop has no visible seam. Every on-screen word matches the app's word list. | Steve (script), Shutter (build) | Done: `/loop` |
+| 1 | **Loop video** (≤ 30 s, cut, loops) | Script (this phase, Steve) → Shutter builds it as a simulation of the real UI, renders MP4 + WebM at 1920×1080 / 60 fps, and gives a URL. The loop has no visible seam. Every on-screen word matches the app's word list. | Steve (script), Shutter (build) | Done: `presentation/loop-video/out/agent-creator_loop_30s.mov` |
 | 2 | **One-liner** | One sentence plus a 3-word tag, tested against the loop video. It starts from *"Drop in a life's work. Talk to it."* | Steve | Planned |
 | 3 | **HTML prototype** | A clickable, single-page walk-through of the same story (drop → Build → talk with Where from) that opens in any browser with no install. It reuses the loop video's scenes and the app's real CSS. | Shutter | Planned |
 | 4 | **3–5 core features** | One page or slide per proof point (above), each with one real screen, one line and one comparison, plus one closing surprise. | Steve + Shutter | Planned |
@@ -63,5 +63,5 @@ engineers. They decide in seconds whether something is "for me".
 ## Status
 
 - [x] Phase 1a: understand the app and write the loop video script (`loop-video-script.md`)
-- [x] Phase 1b: Shutter builds and renders the video, and gives a URL. The app serves it at `/loop`; the files (MP4, WebM, poster) are in `src/server/public/loop/`, and the simulation source and renderer are in `presentation/loop-video/` (see its README)
+- [x] Phase 1b: Shutter builds and renders the video, and gives a URL. Changed: the app no longer serves it; the hand-off is one file, `presentation/loop-video/out/agent-creator_loop_30s.mov` (H.264, 1080p60), and the simulation source and renderer are in `presentation/loop-video/` (see its README)
 - [ ] Phase 2–4
