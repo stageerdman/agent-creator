@@ -30,7 +30,7 @@ test('T2. the card comes only from the server ready flag, after the answer, neve
   assert.match(fnBody('offerCreate'), /^function offerCreate\(after\) \{\n\s+quietCards\(\);/);
   assert.match(fnBody('offerCreate'), /after\.after\(card\)/, 'right under the AI message that asks');
   assert.match(fnBody('keep'), /wasKept = true; store\['left\.kept\.' \+ id\] = '1'; quietCards\(\);/);
-  assert.match(fnBody('keep'), /if \(b\.disabled\) return;/, 'one click, one request');
+  assert.match(fnBody('keep'), /if \(b\.disabled \|\| lockPhase\) return;/, 'one click, one request; nothing during a build');
   assert.match(SRC, /store\['left\.kept\.' \+ id\] = '1'; quietCards\(\); \}/);
 });
 
@@ -41,9 +41,10 @@ test('T3. the card line: short, names the agent, never blank', () => {
   assert.equal(cardLine(undefined), 'Ready to create this agent?');
 });
 
-test('T4. typing while Sketcher thinks: the box is never locked; a queued line waits until its turn starts', async () => {
+test('T4. typing while Sketcher thinks: the box is never locked (only a build rests it, build-moment §9); a queued line waits until its turn starts', async () => {
   assert.doesNotMatch(SRC, /\bbusy\b/);
-  assert.doesNotMatch(SRC, /box\.disabled|box\.readOnly|form\.inert|aria-busy/);
+  assert.doesNotMatch(SRC, /box\.disabled|form\.inert|aria-busy/);
+  assert.deepEqual(SRC.match(/box\.readOnly = [^;]+/g), ['box.readOnly = !!lockPhase'], 'read-only only from lock()');
   let queued = 0; const texts = [];
   const say = await streamChat({ fetch: async () => new Response(sse([['queued', {}], ['delta', { text: 'Next.' }], ['done', { say: 'Next.' }]])), id: 'x', message: 'and one more', onQueued: () => queued++, onText: t => texts.push(t) });
   assert.equal(queued, 1); assert.deepEqual(texts, ['Next.']); assert.equal(say, 'Next.');

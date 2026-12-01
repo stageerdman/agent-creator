@@ -145,7 +145,7 @@ test('building and done', () => {
   m.apply('step', { name: 'embedding', done: 12, total: 18 });   // G21
   assert.equal(m.line().text, 'Learning… 12 of 18');
   m.apply('done', {});
-  assert.deepEqual(m.line(), { text: 'Done · 5 files', action: null, done: true });
+  assert.deepEqual(m.line(), { text: 'Built · 5 files · 1 had no text', action: null, done: true });
   assert.equal(m.rowNote('a.mp3'), null);
 });
 
@@ -182,4 +182,40 @@ test('load: a stopped run comes back as the gate, a running one as running', () 
   m.load({ state: 'running', plan, files: { 'a.mp3': { path: 'a.mp3', step: 'transcribing' } } });
   assert.equal(m.phase, 'running');
   assert.equal(m.ticking, true);
+});
+
+test('the one Build: Building · n files · time · on this Mac, then Transcribing … on this Mac · k of n, Writing, Built', () => {
+  const m = runModel({ now: clock(), build: true });
+  m.wait(3);
+  assert.deepEqual(m.line(), { text: '3 files · waiting for Build', action: null, waiting: true });
+  m.apply('plan', { files: [
+    { path: 'talk.mp4', name: 'talk.mp4', kind: 'video', category: 'instructions', durationSec: 600 },
+    { path: 'a.md', name: 'a.md', kind: 'text', category: 'knowledge' },
+    { path: 'b.md', name: 'b.md', kind: 'text', category: 'knowledge', level: 'ok' },
+  ] });
+  assert.equal(m.line().text, 'Building · 3 files · less than a minute · on this Mac');
+  assert.equal(m.line().action, 'stop');
+  // a category's own plan joins the whole one: nothing counted twice
+  m.apply('plan', { category: 'instructions', files: [{ path: 'talk.mp4', name: 'talk.mp4', kind: 'video', durationSec: 600 }] });
+  assert.equal(m.line().text, 'Building · 3 files · less than a minute · on this Mac');
+  m.apply('file', { path: 'talk.mp4', step: 'transcribing', progress: 0.1 });
+  assert.match(m.line().text, /^Transcribing talk\.mp4 on this Mac · 0 of 2/);
+  m.apply('file', { path: 'talk.mp4', step: 'done', level: 'ok' });
+  m.apply('file', { path: 'a.md', step: 'done', level: 'failed', reason: 'empty' });
+  assert.match(m.line().text, /· 2 of 2 · 1 has no text$/);
+  m.apply('category', { category: 'instructions', state: 'building' });
+  m.apply('category', { category: 'knowledge', state: 'building' });
+  assert.equal(m.line().text, 'Writing Instructions and Knowledge · 3 files');
+  m.apply('category', { category: 'instructions', state: 'done' });
+  assert.equal(m.line().text, 'Writing Knowledge · 2 files');
+  m.apply('done', {});
+  assert.deepEqual(m.line(), { text: 'Built · 3 files · 1 had no text', action: null, done: true });
+});
+
+test('the Build never waits over a run: wait() is ignored once it started', () => {
+  const m = runModel({ now: clock(), build: true });
+  m.apply('plan', plan);
+  m.wait(9);
+  assert.notEqual(m.phase, 'waiting');
+  assert.equal(runModel({ build: true }).line(), null, 'nothing placed: no line');
 });

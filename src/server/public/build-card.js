@@ -54,9 +54,9 @@ export function buildCard({ doc = document, view, onBuild, now = () => new Date(
   const time = doc.createElement('p'); time.className = 'time';
   const b = doc.createElement('button'); b.type = 'button'; b.textContent = 'Build';
   el.append(h, ul, time, b);
-  let linked = 0;
+  let linked = 0, live = true;
   function update(v) {
-    if (!v || !b.isConnected) return;
+    if (!v || !live) return;
     h.textContent = v.title;
     ul.replaceChildren(...v.rows.map(r => {
       const li = doc.createElement('li'); if (r.quiet) li.className = 'quiet';
@@ -67,13 +67,13 @@ export function buildCard({ doc = document, view, onBuild, now = () => new Date(
     time.textContent = v.time;
     linked = v.rows.filter(r => !r.quiet).reduce((s, r) => s + parseInt(r.count, 10), 0);
   }
-  const record = text => { el.classList.add('quiet'); el.replaceChildren(Object.assign(doc.createElement('p'), { textContent: text })); };
-  b.addEventListener('click', () => { if (!b.isConnected) return; record(startedText(now(), linked)); onBuild(); });
+  const record = text => { live = false; el.classList.add('quiet'); el.replaceChildren(Object.assign(doc.createElement('p'), { textContent: text })); };
+  b.addEventListener('click', () => { if (!live) return; record(startedText(now(), linked)); onBuild(); });
   update(view);
   return {
     el, update,
-    get live() { return b.isConnected; },
+    get live() { return live; },
     /* A newer card took its place (§4.1, W-G). */
-    replaced: () => { if (b.isConnected) record('Replaced below'); },
+    replaced: () => { if (live) record('Replaced below'); },
   };
 }

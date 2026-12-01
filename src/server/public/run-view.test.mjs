@@ -249,9 +249,9 @@ test('done after a fresh read: onDone gets the paths read', async () => {
   assert.deepEqual(p.done, [{ read: ['a.mp3', 'b.pdf', 'c.pdf', 'd.md'], out: [] }]);
 });
 
-test('resume: idle draws nothing; stopped comes back as the gate; running joins in', async () => {
+test('resume: idle draws nothing (its state comes back); stopped comes back as the gate; running joins in', async () => {
   const idle = page();
-  assert.equal(await idle.run.resume(), null);
+  assert.equal(await idle.run.resume(), 'idle');
   assert.equal(idle.line.hidden, true);
 
   const stopped = page({ status: { state: 'stopped', plan, files: { 'd.md': { path: 'd.md', step: 'done', level: 'ok' } }, problems } });

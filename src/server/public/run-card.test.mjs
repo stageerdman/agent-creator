@@ -27,20 +27,20 @@ function page({ status = null, stopAnswer = null } = {}) {
   const doc = tinyDoc(), host = doc.createElement('section'), log = doc.createElement('div');
   host.className = 'run'; host.hidden = true;
   doc.body.append(host, log);
-  const calls = [], gates = [], dones = [], flies = [];
+  const calls = [], gates = [], dones = [], flies = [], phases = [];
   let stream = null;
   const fetch = async (url, o = {}) => {
     calls.push({ url, method: o.method || 'GET' });
-    if (url.endsWith('/workflows/knowledge') && o.method === 'POST') { stream = live(o.signal); return stream.res; }
-    if (url.endsWith('/workflows/knowledge/stop')) return stopAnswer ? stopAnswer() : new Response('{}');
-    if (url.endsWith('/workflows/knowledge')) return new Response(JSON.stringify(status || { state: 'idle' }));
+    if (url.endsWith('/build') && o.method === 'POST') { stream = live(o.signal); return stream.res; }
+    if (url.endsWith('/build/stop')) return stopAnswer ? stopAnswer() : new Response('{}');
+    if (url.endsWith('/build')) return new Response(JSON.stringify(status || { state: 'ready' }));
     if (url.endsWith('/sources/decide')) return new Response(JSON.stringify({ changed: [] }));
     return new Response('null', { status: 404 });
   };
   const win = { setInterval: () => 1, clearInterval: () => {} };
   const card = mountRunCard({ doc, host, fetch, agentId: 'x 1', win, now: () => 1000,
-    onGate: n => gates.push(n), onDone: n => dones.push(n), onFlies: (f, o) => flies.push({ f, o }) });
-  return { doc, host, log, card, calls, gates, dones, flies, get stream() { return stream; } };
+    onGate: n => gates.push(n), onDone: n => dones.push(n), onFlies: (f, o) => flies.push({ f, o }), onPhase: ph => phases.push(ph) });
+  return { doc, host, log, card, calls, gates, dones, flies, phases, get stream() { return stream; } };
 }
 const words = p => p.host.querySelector('.run-words').textContent;
 const act = p => p.host.querySelector('.run-act');
@@ -57,7 +57,7 @@ const toGate = async p => {
 test('empty: the spot stays hidden until the run has a line; no card in the log', async () => {
   const p = page();
   assert.equal(p.host.hidden, true);
-  assert.equal(await p.card.resume(), null);   // idle on GET: still hidden
+  assert.equal(await p.card.resume(), 'ready');   // nothing built yet, nothing running: still hidden
   assert.equal(p.host.hidden, true);
   assert.equal(p.log.querySelectorAll('.card').length, 0);
 });
@@ -69,11 +69,11 @@ test('running: the section shows `0 of 3` and Stop, holds the line, the time lin
   p.stream.send('file', { path: 'd.md', step: 'reading' }); await flush();
   assert.equal(p.host.hidden, false);
   assert.deepEqual(p.host.children.map(c => c.className.split(' ')[0] || c.tagName), ['run-line', 'run-time', 'rows']);
-  assert.match(words(p), /^0 of 3/);
+  assert.match(words(p), /^Reading d\.md · 0 of 3/);
   assert.equal(act(p).textContent, 'Stop');
   assert.equal(p.host.querySelectorAll('.file-row').length, 0);
   assert.equal(p.log.querySelectorAll('.card.run').length, 0);   // §3: the run card is gone
-  assert.equal(p.calls.find(c => c.method === 'POST').url, '/api/agents/x%201/workflows/knowledge');
+  assert.equal(p.calls.find(c => c.method === 'POST').url, '/api/agents/x%201/build');
 });
 
 test('the fireflies get the run\'s per-file states; the heartbeat dot breathes only while one is active', async () => {
@@ -129,7 +129,7 @@ test('gate: problem rows in the spot, `2 need you`, Continue aria-disabled; one 
   assert.deepEqual(p.flies.at(-1).f.map(f => f.state), ['needs-you', 'needs-you', 'done']);
 });
 
-test('deciding; past the gate the used row goes and the left-out one stays; Done stays in the spot', async () => {
+test('deciding; past the gate the used row goes and the left-out one stays; Built stays in the spot', async () => {
   const p = page();
   await toGate(p);
   p.host.querySelector('[data-path="c.pdf"] .fix').click(); await flush();   // Leave out
@@ -139,7 +139,7 @@ test('deciding; past the gate the used row goes and the left-out one stays; Done
   p.stream.send('plan', plan); await flush();
   assert.deepEqual(p.host.querySelectorAll('.file-row').map(r => r.getAttribute('data-path')), ['c.pdf']);
   p.stream.send('done', {}); await flush();
-  assert.equal(words(p), 'Done · 3 files');
+  assert.equal(words(p), 'Built · 3 files');
   assert.equal(p.host.querySelector('.run-time').hidden, true);   // Done: no time line, no dot
   assert.deepEqual(p.dones, [3]);
   assert.equal(p.host.hidden, false);
@@ -160,3 +160,34 @@ test('reopen: paused comes back as `Paused · k of n have text` · Resume, never
   assert.equal(act(p).textContent, 'Resume');
 });
 
+
+test('placed, not built: `n files · waiting for Build`, no button, no time line; Build then takes over the line', async () => {
+  const p = page();
+  p.card.waiting(4);
+  assert.equal(p.host.hidden, false);
+  assert.equal(words(p), '4 files · waiting for Build');
+  assert.ok(!act(p) || act(p).hidden);
+  assert.equal(p.host.querySelector('.run-time').hidden, true);
+  assert.equal(p.calls.filter(c => c.method === 'POST').length, 0, 'placing reads nothing');
+  p.card.start(); await flush();
+  p.stream.send('plan', { files: [{ path: 'talk.mp4', name: 'talk.mp4', kind: 'video', category: 'instructions' }] }); await flush();
+  assert.match(words(p), /^Building · 1 file · .* · on this Mac$/);
+  assert.equal(act(p).textContent, 'Stop');
+});
+
+test('onPhase: every phase change reaches the page (it locks chat and Create from the press until Built)', async () => {
+  const p = page();
+  p.card.waiting(1);
+  p.card.start(); await flush();
+  p.stream.send('plan', plan);
+  p.stream.send('file', { path: 'd.md', step: 'reading' });
+  p.stream.send('category', { category: 'knowledge', state: 'building' });
+  p.stream.send('done', {}); await flush();
+  assert.deepEqual(p.phases, ['waiting', 'plan', 'running', 'building', 'done']);
+});
+
+test('reopen paused: onPhase says paused at once, so the locks show before anything moves', async () => {
+  const p = page({ status: { state: 'paused', plan, done: 1, total: 3 } });
+  assert.equal(await p.card.resume(), 'paused');
+  assert.deepEqual(p.phases, ['paused']);
+});

@@ -4,8 +4,8 @@
  * (dim = not used yet, bright = used, red = removed but still baked in until a full rebuild).
  * Every firefly wanders the whole field, slowly, with pauses, and now and then shines, very dim;
  * none can be dragged (wanderAt).
- * Right, the menu: the agent's name (click to rename), then System prompt, Knowledge and Skills.
- * System prompt and Knowledge hold a loose seeded cluster of fireflies; a tap flies each one to its
+ * Right, the menu: the agent's name (click to rename), then Instructions, Knowledge and Skills.
+ * Instructions and Knowledge hold a loose seeded cluster of fireflies; a tap flies each one to its
  * own ordered spot beside its file name, a second tap flies them back.
  * While files are dragged in from Finder the three sections are drop zones: Adjust DNA,
  * Adjust Knowledge, Create new skill. No counts and no status words anywhere: the fireflies say it.
@@ -278,7 +278,7 @@ export function applyRemove(files, { path, state }) {
 
 export const ZONES = { 'system-prompt': 'Adjust DNA', knowledge: 'Adjust Knowledge', skills: 'Create new skill' };
 export const zoneLabel = section => ZONES[section] ?? null;
-const TITLES = { 'system-prompt': 'System prompt', knowledge: 'Knowledge', skills: 'Skills' };
+const TITLES = { 'system-prompt': 'Instructions', knowledge: 'Knowledge', skills: 'Skills' };
 
 /* zones: [{ section, left, top, right, bottom }] → the section under (x, y), or null. */
 export function zoneAt(zones, x, y) {
@@ -478,7 +478,7 @@ export function mountCreation({ doc = document, reduced = false, onDna = null, o
 
   /* ---- the popup: one for the system prompt, the knowledge and each skill; it saves itself ---- */
   const sheet = createSheet(doc, {
-    load: async (kind, id) => kind === 'system-prompt' ? { title: 'System prompt', text: (await call('GET', base() + 'system-prompt')).text }
+    load: async (kind, id) => kind === 'system-prompt' ? { title: 'Instructions', text: (await call('GET', base() + 'system-prompt')).text }
       : kind === 'knowledge' ? { title: 'Knowledge', text: (await call('GET', base() + 'knowledge')).text, readOnly: true }
       : (k => ({ title: k.name, name: k.name, text: k.body }))(await call('GET', base() + 'skills/' + encodeURIComponent(id))),
     save: async (kind, id, { name, text }) => {
@@ -831,7 +831,7 @@ function createSheet(doc, { load, save }) {
     if (dlg.open) await flush();
     const me = cur = { kind, id, readOnly: kind === 'knowledge' };
     dirty = false; err.textContent = '';
-    title.textContent = { 'system-prompt': 'System prompt', knowledge: 'Knowledge' }[kind] || '';
+    title.textContent = { 'system-prompt': 'Instructions', knowledge: 'Knowledge' }[kind] || '';
     nameIn.hidden = kind !== 'skill'; nameIn.value = '';
     text.value = ''; text.readOnly = me.readOnly; text.placeholder = PLACEHOLDER[kind]; text.disabled = true;
     if (!dlg.open) dlg.showModal();

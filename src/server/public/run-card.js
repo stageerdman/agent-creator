@@ -7,11 +7,12 @@ import { breathDelay } from './breath.js';
 
 const WHERE = { instructions: 'Instructions', knowledge: 'Knowledge', skills: 'Skills' };
 
+/* onPhase(phase): every change of the run's phase (idle, waiting, plan, running, building, paused, gate, done). */
 /* host: the page's `<section class="run" hidden>`. onPlan(secondsLeft | null), onGate(n) and onDone(total): once each
  * time the run gets there (the notifications, G3). now(): the breath clock's time (performance.now). */
 export function mountRunCard({ doc = document, host, fetch, agentId, win = doc.defaultView,
   now = () => (win && win.performance ? win.performance.now() : Date.now()),
-  onPlan = () => {}, onGate = () => {}, onDone = () => {}, onFlies = () => {} }) {   // onFlies(flies | null, { moving }): to the field
+  onPlan = () => {}, onGate = () => {}, onDone = () => {}, onFlies = () => {}, onPhase = () => {} }) {   // onFlies(flies | null, { moving }): to the field
   const el = (tag, cls) => { const e = doc.createElement(tag); if (cls) e.className = cls; return e; };
   const line = el('p'), time = el('div', 'run-time'), fill = el('span', 'run-fill'), dot = el('i', 'run-dot'), list = el('ul', 'rows');
   time.setAttribute('aria-hidden', 'true'); time.hidden = true;
@@ -67,6 +68,7 @@ export function mountRunCard({ doc = document, host, fetch, agentId, win = doc.d
     drawTime(m, l);
     if (m.phase !== phase) {
       const was = phase; phase = m.phase;
+      onPhase(phase);   // the page locks chat and Create from the press until Built (build-moment §9)
       const hit = m.phase === 'gate' && l && /^(\d+) need you/.exec(l.live || '');
       if (phase === 'plan') onPlan(m.leftSec);
       if (phase === 'gate' && was !== 'gate' && hit) onGate(Number(hit[1]));

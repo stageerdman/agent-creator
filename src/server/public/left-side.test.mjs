@@ -59,7 +59,8 @@ test('CF4. the glow belongs to the box itself: rest, lit on focus (180 ms), two 
   assert.doesNotMatch(HTML, /\.card button[^{]*::(before|after)/);
   // Typing stops the breath; the box is never disabled, so Enter and typing are never blocked.
   assert.match(SRC, /box\.addEventListener\('input', \(\) => form\.classList\.remove\('breath'\)\)/);
-  assert.doesNotMatch(SRC, /box\.disabled|box\.readOnly/);
+  assert.doesNotMatch(SRC, /box\.disabled/);
+  assert.equal(SRC.match(/box\.readOnly =/g).length, 1, 'read-only only while a build rests the chat (build-moment §9)');
 });
 
 test('CF5. one send path, one flying dot (removed on landing), the held lines shown in the landing frame', () => {
