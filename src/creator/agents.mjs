@@ -58,9 +58,10 @@ export function summary({ id, draft, files, createdAt, updatedAt }) {
 // `description` is worked out (describe); `descriptionAuto` is the fallback on
 // its own, and `draft.description` stays the hand-written line (may be "").
 // `look` is the chosen face (look.mjs), null until one is picked.
-const view = ({ id, draft, sessionId, files = [], chat = [], talk = [], look = null, createdAt, updatedAt }) =>
+// `savedAt` is when Create/Finish first kept it, absent before.
+const view = ({ id, draft, sessionId, files = [], chat = [], talk = [], look = null, createdAt, updatedAt, savedAt }) =>
   ({
-    id, isDraft: isDraft(draft), draft: { ...draft, description: draft.description ?? "" }, sessionId, files, chat, talk, look,
+    id, isDraft: isDraft(draft), draft: { ...draft, description: draft.description ?? "" }, sessionId, files, chat, talk, look, ...(savedAt && { savedAt }),
     description: describe(draft), descriptionAuto: shortDescription(draft), dna: dnaOf(files, createdAt || updatedAt),
   });
 
@@ -202,7 +203,7 @@ export function createAgents({
   return {
     ...material,
     ...createTexts({ store, material, now }),
-    ...createTalk({ store, engine, memory, knowledge, book }),
+    ...createTalk({ store, engine, memory, knowledge, book, now }),
     // The talks with a kept agent (FULL-UX 4.1-4.3); `get` carries the open one's lines.
     listTalks: book.list,
     searchTalks: book.search,

@@ -93,11 +93,14 @@ export function createTalkBook({ store, now = () => new Date() }) {
     },
 
     // Adds lines to `talkId` (default: the open talk, or a new one) → summary.
+    // Each line is stamped `at` (ISO) unless it brings its own.
     async append(id, lines, { talkId } = {}) {
       const { talks, openTalk } = await indexOf(id);
       const chosen = talkId ?? openTalk;
       const talk = chosen ? summaryIn(talks, id, chosen) : newTalk();
-      const kept = [...(chosen ? await linesOf(id, talk.id) : []), ...lines].slice(-TALK_KEEP);
+      const at = stamp();
+      const stamped = lines.map((line) => ({ at, ...line }));
+      const kept = [...(chosen ? await linesOf(id, talk.id) : []), ...stamped].slice(-TALK_KEEP);
       await store.writeText(id, linesFile(talk.id), JSON.stringify(kept));
       return put(id, talks, { ...talk, title: talk.named ? talk.title : autoTitle(kept), count: kept.length, updatedAt: stamp() });
     },
