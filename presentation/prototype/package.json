@@ -1,0 +1,14 @@
+{
+  "name": "agent-creator-prototype",
+  "private": true,
+  "type": "module",
+  "description": "One-file HTML prototype of Agent Creator: the app's real pages bundled with a fake in-page server on dummy data.",
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "node check.mjs"
+  },
+  "dependencies": {
+    "esbuild": "^0.24.0",
+    "playwright-core": "^1.48.0"
+  }
+}
