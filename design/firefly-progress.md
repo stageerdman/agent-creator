@@ -4,16 +4,14 @@ Jony, 2026-12-01. For **Uncle Bob** (logic) and **Rauno** (UI), after **Eraser**
 Built on `Reports/firefly-progress-behaviours.md` (Columbo: behaviours 1–14, W-A to W-G, Q-A to Q-H) and
 `Reports/firefly-progress-magic.md` (Merlin: state table §3, moments §5, checks §7). It extends the **Findability**
 section (F0–F10) of [`updates/2026-11-30 THREE-TO-THRIVE - OPEN/design-jony.md`](../updates/2026-11-30%20THREE-TO-THRIVE%20-%20OPEN/design-jony.md#findability-jony-1-dec-2026).
-That file is not edited. **Where this spec and Findability differ, this spec wins**, but only on these named points:
+That file is not edited. **Where this spec and Findability differ, this spec wins**, but only on these points:
+- **§2.1** where the run spot sits on `/new`: the field's top edge, over F1.1's place in `#menu > header` and its sketch
+  (design-jony.md:513). F1.1's place is kept only below 640 px.
+- **§2.2** one shared clock for the heartbeat dot and the fly's breath, and the blank button during `Stopping…`.
+- **§3** the run card is gone, including design-jony.md:146 (*"Done, Instructions: The card ends with one line"*).
+- **§4** the live-update table and contract notes 15–17.
 
-| Here | Overrides in Findability / design-jony.md |
-|---|---|
-| §2.1 Where | F1.1's place for the run spot on `/new` (`#menu > header`, and its sketch at design-jony.md:513). On `/new` above 640 px the spot is on the field's top edge; F1.1's place is used only below 640 px |
-| §2.2 What it holds | F2.3's dot gets one shared clock with the active fly (`breathAt(t)`); `Stopping…` blanks the button but keeps its focus ring (§2.2) |
-| §3 One way only | Every place that keeps a run card, **including design-jony.md:146** (*"Done, Instructions: The card ends with one line"*). `Done · 18 files` is the run spot's line, never a card |
-| §4 Live updates | The event rows, Resume/Wake timing and contract notes 15–17 |
-
-The line's words (F2.1), time left (F2.2) and the one-button table (F3) stay as they are.
+Everything else stays as Findability says, including the line's words (F2.1), time left (F2.2) and the one-button table (F3).
 
 ---
 
@@ -170,7 +168,7 @@ The user learns one thing: "the run is at the top, by the name".
 |---|---|
 | **The line** | F2.1's words exactly. The verb and file name in `--text`, the rest in `--quiet`, 13 px. At most 2 rows; the file name is cut in the middle at 28 characters, with the full name in `title` |
 | **The one button** | Pinned top-right of the spot, level with the line's first row. 13 px, `--text`, 28 px tall hit area, min 44 px wide. Its word follows F3: `Stop` (plan, transcribing, reading, waiting) · `Resume` (paused) · `Continue` (gate, all set) · nothing (stopping, building, done, lost touch). **It's the same element in every state**, so a hand that pressed Stop finds Resume under it, and focus stays on it |
-| **`Stopping…`** | Click `Stop` → at once the line says `Stopping…` and the button goes blank: it keeps its place and focus, gets `aria-disabled="true"` and its word goes blank (text opacity 0). Its box keeps the `:focus-visible` ring while focused, so a keyboard user still sees where focus is (WCAG 2.4.7); mouse users see nothing. A second click does nothing. When the server says it stopped, the button shows `Resume` in the same place. If it refuses: `Couldn't stop` with `Stop` (the model's existing `again`) |
+| **`Stopping…`** | Click `Stop` → at once the line says `Stopping…` and the button goes blank: it keeps its place and focus, gets `aria-disabled="true"` and its word goes to opacity 0. **Its `:focus-visible` ring stays on the button's box** (keyboard focus only, never for a mouse click), so focus never lands on something invisible (WCAG 2.4.7). A second click or Enter does nothing. When the server says it stopped, the button shows `Resume` in the same place. If it refuses: `Couldn't stop` with `Stop` (the model's existing `again`) |
 | **The time line + heartbeat dot** | F2.3 unchanged (2 px track, 4 px `--fly` dot at the fill's end). New: the dot's breath and every `transcribing` fly's breath use **one clock** (`breathAt(t)`, one shared module), so they peak together. The CSS dot gets `animation-delay: -(t mod 2400) ms` from that clock when it starts |
 | **The problem rows** (gate only) | `ul.rows` under the time line, inside the spot, as F1.1 says (max 6 × 32 px, then they scroll). The field is still at the gate, so the rows may cover it; the spot's solid ground keeps them readable |
 
@@ -182,7 +180,7 @@ The user learns one thing: "the run is at the top, by the name".
 | Planned | `19 files · 12 to transcribe, about 8 min · on this Mac` | `Stop` | steady .45 | all `waiting` (or `done` if they had text) |
 | Transcribing / Reading | `Transcribing interview.m4a on this Mac · 5 of 19 · about 6 min left` (+ `· 1 has no text`) | `Stop` | breathes | one `transcribing`, the rest as they are |
 | Waiting its turn | `Waiting for [Name]'s files · then about 8 min` | `Stop` | steady .45 | all `waiting` |
-| Stopping | `Stopping…` | blank, holds focus | finishes its fade, holds .45 | Settle (§3.3) |
+| Stopping | `Stopping…` | blank, holds focus (focus ring stays for keyboard) | finishes its fade, holds .45 | Settle (§3.3) |
 | Paused | `Paused · 5 of 19 have text` (+ `· interview.m4a starts over`) | `Resume` | steady .45 | `done` lit, `needs-you` rings, the rest `stopped` (.22), all still |
 | Paused after an error | `Paused · 5 of 19 have text · [message]` | `Resume` | steady .45 | as Paused |
 | Lost touch (30 s – 2 min) | `Lost touch with the run · trying again` | none | steady .45 | keep their last look, still |
@@ -213,8 +211,8 @@ There's one `section.run` per page and no other element anywhere that shows run 
 | `action: 'continue'` for Paused → `'resume'` (label `Resume`) | `run-model.js:139` |
 | The `born` light-in for files restored from the GET (Kept light) | `creation-screen.js:575–580` |
 | The bar on the RAG row | already gone by F2.3; must not come back |
+| The Instructions row's *"The card ends with one line: `Done · 18 files`"*. On `/new` that line shows in `section.run` (§2.3 Done (live)), never in a card | `design-jony.md:146` (read only here; Columbo marks it when merging) |
 | Words retired: `Continue` after a Stop; `n need you` on the handle | — |
-| The Instructions row's *"The card ends with one line: `Done · 18 files`"* | `design-jony.md:146` (read only here; Columbo marks it when merging). `Done · 18 files` lives only in the run spot's line |
 | Old checks that ask for any of the above (the card in the log, the handle's count, `Continue` on Paused, the light-in on restore). They are rewritten to check the opposite, not deleted | `run-card.test.mjs`, `new-agent.test.mjs`, `run-model.test.mjs`, `creation-field.test.mjs`, and the Phase 8 list in `design-jony.md` (read only here; Columbo marks them when merging) |
 
 What stays: the G3 notice (unchanged, the only notice), the Sketcher talking about files in its own words, the RAG
@@ -238,7 +236,7 @@ Nothing ever needs ⌘R.
 | Click `Stop` (user) | `askStop()` | `Stopping…`, button blank | breath finishes its fade; wander slows to still over 800 ms | **Settle** starts |
 | `error { kind: 'cancelled' }` (stream) | `stop()`, phase `paused` | `Paused · k of n have text` (+ `· x starts over`), `Resume` | unfinished → `stopped` .22; the `cut` fly fades over 600 ms **at the same moment** the line adds `starts over` | **Settle** ends |
 | Stop refused (POST answer) | `stopRefused()` | `Couldn't stop`, `Stop` | back to running looks | — |
-| Click `Resume` (user) | POST `…/workflows/:name`; the button turns `Stop` and the heartbeat dot breathes again **within 100 ms** | Planned line until the first `file` | wander resumes over 800 ms; **no fly is picked by the client** (no guess); done flies don't change | — |
+| Click `Resume` (user) | POST `…/workflows/:name`; the button turns `Stop` at once | Planned line, `Stop`, heartbeat dot back (the click visibly worked within 100 ms) | wander resumes over 800 ms; no fly breathes yet (the client never guesses which file is next); done flies don't change | — |
 | `file { step: 'transcribing', progress: 0 }` right after Resume (note 16) | merge | names the file | that fly goes to step 1 and starts breathing, **in the same frame** as the line names it | **Wake** |
 | `problems` (stream) | phase `gate` | `n need you · k have text`, rows, `Continue` | problem files → `needs-you`, the rest `done`, all still | none |
 | A fix decided (user) | `decide()` | count changes; `All set` when none left | that ring → `done` (no First light) or `removed` | none |
@@ -272,29 +270,34 @@ Nothing ever needs ⌘R.
 
 Every state is told by something that isn't hue: brightness order (waiting < steps 1–5), size (steps grow), the halo
 (done only), the ring (needs-you only), motion (only transcribing breathes), and the line's words. needs-you is never
-red or salmon. **Check:** two greyscale headless screenshots (§6): **mid-run** shows waiting, transcribing, done and
-needs-you as 4 distinct looks; **Paused** shows done, needs-you and stopped as 3 distinct looks. (`stopped` and
-`waiting` never show together, so they're never compared.)
+red or salmon. **Check:** two greyscale headless screenshots, one per moment the states can actually share (§6):
+**mid-run** shows waiting, transcribing, done and needs-you as 4 distinct looks; **Paused** shows done, needs-you and
+stopped as 3 distinct looks. (`stopped` exists only while Paused, and `waiting` / `transcribing` only while running, so
+they are never on screen together.)
 
 ### 5.3 Reduced motion
 
 - No wander (as today), no cross-fades, no swell: every change snaps.
 - The breath becomes a switch between the two values every 2 s with no tween, on the active fly **and** the heartbeat
   dot, from the same clock. So "alive" still shows within 10 s (W-F).
-- First light: halo on at once. All lit: no flash (the line's `Done` is the moment). Settle and Wake: snaps. Kept light: no fade.
+- First light: halo on at once. All lit: no flash (the line's `Done` is the moment). Settle and Wake: snaps (Wake on the
+  server's first `file` event after Resume, as §4). Kept light: no fade.
 
 ### 5.4 Screen readers and keyboard
 
-- The field stays `aria-hidden`. The line (`role=status`, polite) is what's heard, with F2.1's words. What gets
-  announced: state changes, the file named, `· 1 has no text`, `Paused`, `Done`. Never every `k of n` or time-left tick.
+- The field stays `aria-hidden`. The line (`role=status`, polite) is what's heard, with F2.1's words. **The
+  announcement rule** (stated here; F2.1 gives only the words): the line's text is rewritten, and so announced, only
+  when the F2.1 row changes, a new file is named, or `· n has no text` is added. `k of n` only moves when a new file
+  is named, so it's heard with it. Time left sits in its own `span` with `aria-live="off"`: it still updates on screen
+  (at most once a minute, F2.2) but isn't spoken on its own, only as part of the line when one of the above rewrites it.
 - The button is a real `button`, in tab order right after Home. Enter or Space acts. Focus stays on it through Stop →
-  Stopping → Resume. Each of the three steps is announced once by the line: `Stopping…`, then
-  `Paused · k of n have text`, then after Resume the line that comes back (the Planned line, then `Transcribing …`
-  when the server names the file).
+  Stopping → Paused → Resume. The line announces each of these three once: `Stopping…`, then
+  `Paused · k of n have text`, then after Resume the line that comes back (the Planned line, then
+  `Transcribing [file] …` when the server names the file).
   The button's accessible name follows its word (`Stop` / `Resume`). While blank it is `aria-disabled` and a click or
-  Enter sends nothing.
+  Enter sends nothing; its `:focus-visible` ring stays on its box, so a keyboard user still sees where focus is.
 - Contrast: the line's `--quiet` and `--text` both pass AA (4.5:1) on the spot's solid ground. The button's focus ring is
-  1 px `--fly` at .45 (as `#home`).
+  1 px `--fly` at .45 (as `#home`), shown for keyboard focus only (`:focus-visible`), in every state including blank.
 
 ### 5.5 Empty, error, all done
 
@@ -333,9 +336,11 @@ pixels (design rule: what the eye sees). Never capture the real screen.
 - [ ] On `/new` at 1280×800, `section.run` is inside the field area (left of `#menu`), its top within ±4 px of `#name`'s top, and no fly is drawn inside its box.
 - [ ] Below 640 px it is in `#menu > header` under `#name`. There's exactly one `section.run` on every page and width.
 - [ ] `#sketcher-log` never contains `.card.run`; the handle always reads `Sketcher`; no `.card.run` CSS is left.
-- [ ] Stop → `Stopping…` within 100 ms (button blank, focus kept with its `:focus-visible` ring showing for keyboard focus, a second click sends nothing) → `Paused · k of n have text` with `Resume` at the same x/y (±2 px), focus on it.
+- [ ] Stop → `Stopping…` within 100 ms (button blank, focus kept, a second click sends nothing) → `Paused · k of n have text` with `Resume` at the same x/y (±2 px), focus on it.
+- [ ] Stop pressed from the keyboard: during `Stopping…` the blank button still shows its `:focus-visible` ring (pixel check: ring drawn, word not). Stop clicked with a mouse: no ring.
 - [ ] Paused never shows `Continue`; the gate never shows `Resume`.
-- [ ] After Resume, the button reads `Stop` and the dot breathes within 100 ms. No fly breathes before the server's first `file` event; then the fly (step 1) and the line naming it change in the same frame, within 1 s of that event's arrival.
+- [ ] Resume → the button reads `Stop` and the heartbeat dot is back within 100 ms; no fly breathes before the server's first `file` event.
+- [ ] From that `file { step: 'transcribing', progress: 0 }` event's arrival, the fly (step 1, breathing) and the line naming the file show within 1 s, in the same frame as each other.
 - [ ] The active fly's breath and the heartbeat dot peak within 100 ms of each other.
 
 **Live and restore**
