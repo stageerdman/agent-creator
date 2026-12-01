@@ -4,6 +4,7 @@
 // Events go to `send(type, data)` (the route streams them); `status` is the
 // run as it is now, for a screen that rejoins it.
 
+import { Stopped } from "../errors.mjs";
 import { createSingleFlight } from "../singleFlight.mjs";
 import { isMedia } from "../intake/kinds.mjs";
 import { levelOf } from "../sourceText/marks.mjs";
@@ -31,16 +32,24 @@ async function planOf(files, { seenOf, probeDuration }) {
 
 // What the screen can rejoin: running (plan, each file's step) | stopped
 // (plan, problems) | done. Paused and idle come from the files (statusOnDisk).
-function tracked(statuses, key, send) {
+// `cutOff()`: the file being transcribed and how long it ran, for "starts over" (F8 note 13).
+function tracked(statuses, key, send, clock = Date.now) {
   const now = { state: "running", plan: null, files: {} };
+  let active = null;
   statuses.set(key, now);
-  return (type, data) => {
+  const follow = (data) => {
+    if (data.step === "transcribing" && active?.path !== data.path) active = { path: data.path, name: data.name, startedAt: clock() };
+    if (data.step !== "transcribing" && active?.path === data.path) active = null;
+  };
+  const tell = (type, data) => {
     if (type === "plan") now.plan = data;
-    if (type === "file") now.files[data.path] = data;
+    if (type === "file") (now.files[data.path] = data), follow(data);
     if (type === "problems") statuses.set(key, { ...now, state: "stopped", problems: data.problems });
     if (type === "done") statuses.set(key, { state: "done" });
     send(type, data);
   };
+  const cutOff = () => active && { path: active.path, name: active.name, elapsedSec: Math.round((clock() - active.startedAt) / 1000) };
+  return { tell, cutOff };
 }
 
 const PAUSED_MESSAGE = "The run stopped: something went wrong. Continue to try again.";
@@ -53,7 +62,12 @@ function statusOnDisk(id, record, name) {
   const waiting = files.some((file) => needsReading(file, null));
   const built = record.workflows?.[name] === feedFingerprint(id, name, files);
   if (!files.length || (!waiting && isClear(files) && built)) return { state: "idle" };
-  return { state: "paused", done: files.filter((file) => !needsReading(file, null)).length, total: files.length };
+  // The plan lets a reopened screen draw each file's state at once (note 17).
+  const shown = files.map((file) => ({
+    path: file.path, name: file.name, kind: gateKind(file.path),
+    ...(!needsReading(file, null) ? { level: levelOf(file.text) } : {}),
+  }));
+  return { state: "paused", done: files.filter((file) => !needsReading(file, null)).length, total: files.length, plan: { files: shown } };
 }
 
 // `builders`: { knowledge(id, options), instructions(id, options), skills(id, options) }.
@@ -101,11 +115,16 @@ export function createWorkflowRunner({ store, memory, transcriber, builders, lan
     return (onProgress) => {
       const controller = new AbortController();
       controllers.set(key, controller);
-      const tell = tracked(statuses, key, (type, data) => onProgress({ type, data }));
+      const { tell, cutOff } = tracked(statuses, key, (type, data) => onProgress({ type, data }));
       return runOnce(id, name, { send: tell, signal: controller.signal, traceId })
         .catch((error) => {
-          statuses.set(key, isAbort(error) ? { state: "paused" } : { state: "paused", error: PAUSED_MESSAGE });
-          throw error;
+          if (!isAbort(error)) {
+            statuses.set(key, { state: "paused", error: PAUSED_MESSAGE });
+            throw error;
+          }
+          const cut = cutOff();
+          statuses.set(key, { state: "paused", ...(cut ? { cut } : {}) });
+          throw new Stopped(error, { cut });
         })
         .finally(() => controllers.delete(key));
     };
@@ -116,7 +135,7 @@ export function createWorkflowRunner({ store, memory, transcriber, builders, lan
     if (now?.state === "running" || now?.state === "stopped") return now;
     const disk = statusOnDisk(id, await store.loadAgent(id), name);
     if (disk.state === "idle") return now?.state === "done" ? now : disk;
-    return now?.error ? { ...disk, error: now.error } : disk;
+    return { ...disk, ...(now?.error ? { error: now.error } : {}), ...(now?.cut ? { cut: now.cut } : {}) };
   }
 
   return {

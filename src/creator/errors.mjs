@@ -56,11 +56,13 @@ export class BadOutput extends Error {
 
 // The user stopped a turn (Esc), or it was waiting when they did. Same
 // `kind` as an aborted engine call, so the UI has one word for "stopped".
+// `cut`: the file a stopped workflow run was cut off in, { path, name, elapsedSec }.
 export class Stopped extends Error {
-  constructor(cause) {
+  constructor(cause, { cut } = {}) {
     super("The turn was stopped.", cause ? { cause } : undefined);
     this.name = "Stopped";
     this.kind = "cancelled";
+    if (cut) this.cut = cut;
   }
 }
 

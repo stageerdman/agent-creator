@@ -172,9 +172,23 @@ test("a watcher leaving does not stop the run; stop does, and the run is paused"
   assert.equal((await live.status(id, "knowledge")).state, "running");
 
   assert.equal(live.stop(id, "knowledge"), true);
-  await assert.rejects(running);
-  assert.deepEqual(await live.status(id, "knowledge"), { state: "paused", done: 1, total: 2 });
+  await assert.rejects(running, { kind: "cancelled", cut: { path: "t.mp3", name: "t.mp3", elapsedSec: 0 } });
+  assert.deepEqual(await live.status(id, "knowledge"), {
+    state: "paused", done: 1, total: 2, cut: { path: "t.mp3", name: "t.mp3", elapsedSec: 0 },
+    plan: { files: [{ path: "a.md", name: "a.md", kind: "text", level: "ok" }, { path: "t.mp3", name: "t.mp3", kind: "audio" }] },
+  });
   assert.equal(live.stop(id, "knowledge"), false, "nothing left to stop");
+});
+
+test("transcribing events name the file and carry progress, from 0 as the lane picks it", async () => {
+  const { id } = await setup({ files: [file("t.mp3", { text: "media" })] });
+  const transcribe = async (_path, { onProgress }) => (onProgress(0.4), onProgress(0.9), { text: "x", verdict: "ok" });
+  const memory = createSourceMemory({ store, readOriginal });
+  const live = createWorkflowRunner({ store, memory, transcriber: { transcribe, probeDuration: async () => 40 }, builders: { knowledge: async () => ({}) }, lane: createLane(), seenOf: async () => null });
+  const events = [];
+  await live.run(id, "knowledge", { send: (type, data) => type === "file" && events.push(data) });
+  assert.deepEqual(events.map((e) => [e.name, e.step, e.progress]),
+    [["t.mp3", "transcribing", 0], ["t.mp3", "transcribing", 0.4], ["t.mp3", "transcribing", 0.9], ["t.mp3", "done", undefined]]);
 });
 
 test("a finished agent is idle after a restart; a new file makes it paused", async () => {

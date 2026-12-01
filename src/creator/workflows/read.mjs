@@ -19,20 +19,22 @@ export async function seenOnDisk(file) {
   }
 }
 
-const doneEvent = (path, mark) => ({ path, step: "done", level: levelOf(mark), ...(mark && mark !== "ok" ? { reason: mark } : {}) });
+// Every file event names its file, so the screen needs no lookup (F8 note 14).
+const fileEvent = (file, fields) => ({ path: file.path, name: file.name, ...fields });
+const doneEvent = (file, mark) => fileEvent(file, { step: "done", level: levelOf(mark), ...(mark && mark !== "ok" ? { reason: mark } : {}) });
 
 // `lane`: sourceText/lane.mjs; `transcriber`: sourceText/transcribe.mjs.
 export function createReader({ memory, transcriber, lane }) {
   async function readText(id, file, { seen, send, traceId }) {
-    send("file", { path: file.path, step: "reading" });
+    send("file", fileEvent(file, { step: "reading" }));
     const mark = await memory.copyOriginal(id, file, { seen, traceId });
-    send("file", doneEvent(file.path, mark ?? file.text));
+    send("file", doneEvent(file, mark ?? file.text));
   }
 
   // → { text?, mark } from the transcriber; only CantExtract becomes a mark.
-  async function transcribe(file, { durationSec, signal, traceId }) {
+  async function transcribe(file, { durationSec, signal, traceId, onProgress }) {
     try {
-      const { text, verdict } = await transcriber.transcribe(file.source, { name: file.name, durationSec, signal, traceId });
+      const { text, verdict } = await transcriber.transcribe(file.source, { name: file.name, durationSec, signal, traceId, onProgress });
       return { text, mark: verdict };
     } catch (error) {
       if (!(error instanceof CantExtract)) throw error;
@@ -42,11 +44,13 @@ export function createReader({ memory, transcriber, lane }) {
 
   function inLane(label, file, options) {
     const busy = lane.busyWith();
-    if (busy) options.send("file", { path: file.path, step: "waiting", ...(busy !== label ? { behind: busy } : {}) });
+    if (busy) options.send("file", fileEvent(file, { step: "waiting", ...(busy !== label ? { behind: busy } : {}) }));
     return lane.run(label, () => {
       options.signal?.throwIfAborted();
-      options.send("file", { path: file.path, step: "transcribing", etaSec: etaSecOf(options.durationSec) });
-      return transcribe(file, options);
+      // Sent as the lane picks the file, before the model warms up (note 16); then each new percent (note 15).
+      const transcribing = (progress) => options.send("file", fileEvent(file, { step: "transcribing", etaSec: etaSecOf(options.durationSec), progress }));
+      transcribing(0);
+      return transcribe(file, { ...options, onProgress: transcribing });
     });
   }
 
@@ -63,12 +67,12 @@ export function createReader({ memory, transcriber, lane }) {
       if (outcome.mark === "transcribe-timeout" && !retried.has(file.path)) {
         retried.add(file.path);
         queue.push(file);
-        sendEvent("file", { path: file.path, step: "waiting" });
+        sendEvent("file", fileEvent(file, { step: "waiting" }));
         continue;
       }
       missing ||= outcome.mark === "no-transcriber";
       await memory.saveOutcome(id, file.path, { ...outcome, seen: seens.get(file.path) });
-      sendEvent("file", doneEvent(file.path, outcome.mark));
+      sendEvent("file", doneEvent(file, outcome.mark));
     }
   }
 
@@ -76,7 +80,7 @@ export function createReader({ memory, transcriber, lane }) {
     // `files`: those that need reading. A file with no original keeps its mark.
     async readAll(id, label, files, { seens, durations, send, signal, traceId }) {
       const readable = files.filter((file) => file.source);
-      for (const file of files.filter((file) => !file.source)) send("file", doneEvent(file.path, file.text));
+      for (const file of files.filter((file) => !file.source)) send("file", doneEvent(file, file.text));
       for (const file of readable.filter((file) => !isMedia(file.path))) {
         signal?.throwIfAborted();
         await readText(id, file, { seen: seens.get(file.path), send, traceId });

@@ -12,7 +12,7 @@ const STOPPED_MESSAGE = "The workflow stopped: something went wrong.";
 // never an exception's text (the log keeps that, under the traceId).
 function errorEvent(error, traceId) {
   if (error.kind === "bad-input" || error.kind === "not-found") return { kind: error.kind, message: error.message, traceId };
-  if (error.kind === "cancelled" || error.name === "AbortError") return { kind: "cancelled", message: "Stopped.", traceId };
+  if (error.kind === "cancelled" || error.name === "AbortError") return { kind: "cancelled", message: "Stopped.", traceId, ...(error.cut ? { cut: error.cut } : {}) };
   log.error("run", "workflow failed", { traceId, error });
   return { kind: "internal", message: STOPPED_MESSAGE, traceId };
 }
