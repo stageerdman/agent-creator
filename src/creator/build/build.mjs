@@ -56,7 +56,7 @@ function tracked(send) {
 const finishedTimes = (saved) =>
   saved?.state === "done" && saved.endedAt ? { startedAt: saved.startedAt, endedAt: saved.endedAt } : {};
 
-const tagged =(tell, category) => (type, data) => tell(type, { category, ...data });
+const tagged = (tell, category) => (type, data) => tell(type, { category, ...data });
 
 // `phases`: { read, finish } (workflows/phases.mjs), shared with the per-workflow runs.
 export function createBuild({ store, phases, clock = () => new Date() }) {
