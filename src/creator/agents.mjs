@@ -21,9 +21,11 @@ import { createCapabilityBuilder } from "./capability/capabilityBuilder.mjs";
 import { createQualityBuilder } from "./quality/qualityBuilder.mjs";
 import { createTranscriber } from "./sourceText/transcribe.mjs";
 import { createWorkflowRunner } from "./workflows/run.mjs";
-import { AI_FIXES, decide } from "./workflows/gate.mjs";
+import { createPhases } from "./workflows/phases.mjs";
+import { createBuild } from "./build/build.mjs";
+import { AI_FIXES, decide, isBuilt } from "./workflows/gate.mjs";
 import { createClaudeReader, READ_WITH_CLAUDE } from "./workflows/readWithClaude.mjs";
-import { BadInput } from "./errors.mjs";
+import { BadInput, NotBuilt } from "./errors.mjs";
 import { defaultHome } from "./agentStore.mjs";
 import { createSketcherSettings, DEFAULT_PROMPT_ID } from "./sketcher/sketcherSettings.mjs";
 import { SKETCHER_TOOLS } from "./sketcher/sketcherTools.mjs";
@@ -95,7 +97,8 @@ export function createAgents({
   const knowledgeBuilder = createKnowledgeBuilder({ store, memory, knowledge, forget, now });
   const personaBuilder = createPersonaBuilder({ store, engine, memory, forget });
   // Skills read their copies when the skill is written; the workflow only makes them text.
-  const workflows = createWorkflowRunner({
+  // The Build and the per-workflow runs share the same two phases.
+  const phases = createPhases({
     store, memory, transcriber,
     builders: {
       knowledge: (id, options) => knowledgeBuilder.build(id, options),
@@ -103,6 +106,8 @@ export function createAgents({
       skills: async () => ({ textReady: true }),
     },
   });
+  const workflows = createWorkflowRunner({ store, phases });
+  const build = createBuild({ store, phases });
 
   const claudeReader = createClaudeReader({ engine, memory });
   // Read with Claude is one file at a time, and only the user's own fix.
@@ -204,6 +209,10 @@ export function createAgents({
     runWorkflow: workflows.run,
     workflowStatus: workflows.status,
     stopWorkflow: workflows.stop,
+    // The one Build the user presses (build/build.mjs): everything, with one Stop/Resume.
+    runBuild: build.run,
+    buildStatus: build.status,
+    stopBuild: build.stop,
     decideSources,
     ...capability,
     ...createQualityBuilder({ store, engine, memory, now }),
@@ -267,7 +276,11 @@ export function createAgents({
       return isUnused(record) ? null : summary(record);
     },
 
-    keep: async (id) => (await store.markSaved(id)).draft,
+    // Creating the agent waits for the Build: nothing half-read goes live.
+    async keep(id) {
+      if (!isBuilt(id, await store.loadAgent(id))) throw new NotBuilt(id);
+      return (await store.markSaved(id)).draft;
+    },
 
     // The Identity panel's pick, kept with the agent. Never changes the draft. → the look.
     setLook: async (id, look) => (await store.saveDraft(id, { look: cleanLook(look) })).look,

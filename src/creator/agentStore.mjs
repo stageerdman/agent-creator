@@ -80,8 +80,9 @@ export function createAgentStore({ home = defaultHome(), now = () => new Date() 
     // Fields left out stay as they are.
     // `instructionsFrom`: { files, lines } the persona build wrote the instructions from.
     // `workflows`: { [name]: feed fingerprint of its last build } (workflows/run.mjs).
-    saveDraft: (id, { draft, sessionId, promptId, handEdited, handLines, files, skills, chat, talk, talks, openTalk, look, instructionsFrom, workflows }) =>
-      update(id, definedOnly({ draft, sessionId, promptId, handEdited, handLines, files, skills, chat, talk, talks, openTalk, look, instructionsFrom, workflows })),
+    // `build`: { state, category, updatedAt } of the last Build (build/build.mjs).
+    saveDraft: (id, { draft, sessionId, promptId, handEdited, handLines, files, skills, chat, talk, talks, openTalk, look, instructionsFrom, workflows, build }) =>
+      update(id, definedOnly({ draft, sessionId, promptId, handEdited, handLines, files, skills, chat, talk, talks, openTalk, look, instructionsFrom, workflows, build })),
 
     // A text the agent keeps next to its record; "" when never written.
     async readText(id, rel) {

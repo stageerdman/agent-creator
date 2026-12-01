@@ -21,6 +21,8 @@ export const SKETCHER_TOOLS = Object.freeze([
     `"askFolder" asks the user for a folder on their computer: {"why": "one short reason", "hint": "~/Courses"}. The app shows a card; you see nothing of the folder until the user picks it. Ask only when it helps the agent; never twice for a folder the user said no to.`),
   tool("T3", "read", "Read a file", "Reads a DNA file's text, only when you ask what is in it.",
     `"read" lists up to 3 file paths of the agent's files whose text the user asked about: ["notes/bio.md"]. Never read a file the user didn't ask about.`),
+  tool("T10", "build", "Propose a Build", "Shows a Build card. Only you press Build: nothing is read before that.",
+    `"build" shows the user a Build card: {"why": "one short reason"}. Routing files only records where they go; nothing is read, transcribed or built until the user presses Build, and you can never start it yourself. Propose it once files are placed and the user seems done placing them.`),
   tool(null, "ready", "Mark ready", "Tells you the agent is ready, which shows the Create button.",
     `"ready": true means the agent, with this block applied, is ready to be created: it has a name, a persona and instructions that do its job. Add it in every reply while that stays true; leave it out while something important is still missing. Never add it once the draft status is "kept".`),
 ]);
