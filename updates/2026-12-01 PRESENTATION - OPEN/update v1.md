@@ -67,7 +67,23 @@ engineers. They decide in seconds whether something is "for me".
 - [x] Phase 2: the one-liner (`one-liner.md`). 15 candidates, top 3, and a recommendation. Decision: the main page headline is **Turn a life's work into someone you can ask.** (it says *what* it is), with the sub-line *In their own words, with where every answer came from. On your Mac.* The video keeps *Drop in a life's work. Talk to it.* (it shows *how*). Short tag: **A life's work, on call.** *Their thinking, on call. Their words as proof.* goes to the trust section in phase 4.
 - [x] Phase 2 check (Columbo, "Columbo's check" in `one-liner.md`): the headline holds word for word. Rewrite the sub-line: don't promise "every answer" (persona answers have no source), name the material, and say it answers: *Their books, talks and notes, answering in their own words, with the source to check. On your Mac.* Never upgrade "On your Mac" to "private" or "offline".
 - [x] Phase 3: the one-file HTML prototype (roadmap below): `presentation/prototype/agent-creator-prototype.html`, see its README
-- [ ] Phase 4
+- [ ] Phase 4: 3–5 core features (roadmap below). 4.1 done: `features.md`
+
+## Roadmap: phase 4, the core features (Steve writes, Shutter pictures)
+
+The brief changed the shape a little: the user named four points (simple creation,
+the personality and knowledge it extracts, one drag and drop, one agent file for every
+app). Phase 4 turns them into **four features** that sit under the headline *Turn a
+life's work into someone you can ask.* They replace the "three proof points" plan in
+the phases table; the proof points live on *inside* the features (fireflies, capability
+map, Where from).
+
+| # | Phase | What it makes | Ends with (check) |
+|---|---|---|---|
+| 4.1 | **Words** (Steve) | `features.md`: 4 features, each with a one-liner, a 2–3 sentence description, a visual brief for Shutter, and an honesty note that names what is real today and what is planned | Every claim traced to a shipped update or marked *planned*; no *born / alive / soul / private / offline*; app labels match the word list (`magic-merlin.md` §6); the agent file is called a standard on the way, never "works in every app" |
+| 4.2 | **Pictures** (Shutter) | One staged picture per feature, from the visual briefs: cropped, drawn or rebuilt from the app's real CSS and firefly code, never a full-app screenshot and never the user's screen. 2400 px wide PNG + a 1200 px web copy | Steve reviews each picture against its one-liner: you understand the feature from the picture alone, in two seconds, with no caption |
+| 4.3 | **Section** (Shutter) | The features section of the main page (or four slides): picture, one-liner, description; same type, color and spacing as the prototype | Opens by double-click with no network; every image loads; reads right at 1440 px and 390 px wide |
+| 4.4 | **Surprise and sign-off** (Steve) | The closing beat after feature 4 (see `features.md`, "The closing surprise"), then a full read for typos and claims | Steve opens the whole section top to bottom; an honesty pass on every line (planned stays planned) |
 
 ## Roadmap: phase 3, the one-file HTML prototype (Shutter)
 
