@@ -453,3 +453,323 @@ Nothing in this design is without a goal.
 - [ ] Keyboard alone gets through the whole gate, and a screen reader reads each row as name, mark, why.
 - [ ] Checked by what the eye sees in an offscreen headless browser: the dots' colours, the 40 % name, the
       time line's width.
+
+---
+
+## Findability (Jony, 1 Dec 2026)
+
+For the builders of Roadmap F1–F4 (`update v1.md` → "Roadmap: findability"), then Eraser (`cuts-eraser.md` →
+Findability). Built on `Reports/three-to-thrive-findability.md` (Columbo, B1–B14, W1–W6, Q1–Q7). **Where this
+section differs from §1–§10 above, this section wins.**
+
+### F0. The goal, and the one idea
+
+**Goal:** *"Is it working, how long, and how do I stop or go on?"*, answered in one glance, with no click,
+on whatever page shows the agent. User model goals 1 and 2. Columbo's key insight 1: the states are right, the
+**place** is wrong.
+
+**No-buttons test.** Take every control away. The user wants to look at *their agent* and see what it is doing.
+The agent's name is the one thing they always look at: on `/new` it's what fills in after the drop, and on the
+agent page it's the title. So:
+
+> **The run line lives directly under the agent's name. Always the same spot, on `/new` and on the agent page.
+> Stop, Resume and Continue are at its end. It is the run card.**
+
+There is one run line per agent. It is the one place the run shows. It is never posted into a log, never behind a
+panel, never on a tab, and never below the fold.
+
+| Removed | Why |
+|---|---|
+| **The run card in the Sketcher log** (§2.2) | Hidden behind the closed panel (B1), pushed out of view by chat (B5a) and gone after you leave (B8). The block under the name replaces it. Keeping both would mean two places for one run (W6). |
+| **`n need you` on the Sketcher handle** (§2.2, G1) | The line under the name already says it, and it's on screen. The handle goes back to always saying `Sketcher`, with one meaning (B2). One less way to the gate. |
+| **The status line at the top of RAG files** (§2.1) | It moves up to the header. The rows keep their per-file state in RAG files, so a file name still shows once. |
+| **The word `Continue` after a Stop** (§3.1) | It means two things (B11). After a Stop it's **`Resume`**. `Continue` stays only for the gate. |
+| **Saying `Paused` when the stream drops** (B10) | Paused is now only what the server says. A dropped stream rejoins on its own (F4.3). |
+| **A "run will show here" placeholder when idle** (B12) | That's dead UI. The line appears the moment a run starts, where the eye already is. B12 is closed as *not a problem*. |
+| **A new toast, badge, banner, strip or run screen** | None. The G3 notice stays the **only** notice, unchanged (W5). |
+| **Opening the DNA tab by default** | Not needed: the line is in the header, above the tabs. Exception: the page opens at the gate (F1.2). |
+
+---
+
+### F1. The run is never hidden (B1, B5a, B6, B7, B8)
+
+#### F1.1 On `/new`
+
+```
+┌ #menu ──────────────────────────────┐
+│ Interview coach                      │  ← #name (unchanged)
+│ Transcribing interview.m4a on this   │  ← .run-line   13 px, --quiet, the verb and file in --text
+│ Mac · about 17 min left       Stop   │
+│ ▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬•─────────────────    │  ← .run-time   2 px time line + leading dot (F2.3)
+│                                      │
+│ Instructions …  (sections as today)  │
+└──────────────────────────────────────┘
+```
+
+- Markup: `<section class="run" aria-label="Run" hidden>` inside `#menu > header`, right after `#name`. It holds
+  `p.run-line` (role=status, aria-live=polite), `div.run-time` and `ul.rows` (problem rows, gate only). It is
+  `hidden` while idle. That is the only spot reserved in markup, so there's no visible placeholder.
+- It shows the moment the first byte of the drop is in (the `plan` event, or the client's own
+  `[n] files · on this Mac` line before `plan` arrives), so it never waits on the server.
+- **At the gate** the problem rows are drawn in `ul.rows` right under the line, in the same `#menu` header.
+  They use the §4.1 rows, the same DOM, at the menu's width. After 6 rows they scroll inside the block
+  (`max-height: 6 × 32 px`). The block is the run card: line + time line + rows. Belt rows in the sections still
+  never show run states (E6).
+- `#sketcher-log` gets no run card. The Sketcher may still talk about the files in its own words.
+- The handle always says `Sketcher` (it drops `onNeed`). `run-card.js` keeps its API but mounts into the
+  header block instead of the log (`log` → `host`).
+
+#### F1.2 On the agent page
+
+```
+← Agents                                         Sketcher
+  ◉ Interview coach                                     ← h1#name
+    Helps you rehearse hard interviews.                 ← #desc
+    Transcribing interview.m4a on this Mac · about 17 min left   Stop   ← .run-line
+    ▬▬▬▬▬▬▬•──────────────────────────────                          ← .run-time
+  Profile   DNA                                         ← tabs (unchanged)
+```
+
+- The same `<section class="run">` in `header`, after `#desc` and **above the tabs**, so it shows on Profile and
+  on DNA. It's drawn by the same `mountRun` (one component, same words as `/new`).
+- The per-file states stay on the RAG rows (§3.3). No second list.
+- **At the gate**, on the agent page the problem rows stay in RAG files (one list per page). The header line says
+  `2 need you · 17 have text · Continue`. There's no extra `Show` button: pressing the disabled `Continue`
+  selects DNA (if needed), scrolls the first problem row to the top and puts
+  focus on its first fix. That is the existing §4.4 "focus jumps to the first fix" rule, now also across the tab.
+- **If the page opens and the run is already at the gate**, DNA is selected at once. That's a smart default,
+  because the only thing to do is on DNA. In every other state Profile opens first, as today.
+
+#### F1.3 After Create, after Home, after a quit (B8)
+
+The run belongs to the agent, not to the page visit, so the "card" is wherever the agent's name is:
+- **Create** on `/new` → the agent page opens with the same line in the same place under the same name, with the
+  same numbers. The run never stops for a page change (it already runs in the app).
+- **Home** (`agent-home.html`): while an agent has a run that isn't idle or done, its row's description slot
+  shows **one state word** in `--text`, in place of the description: `Transcribing…` · `Reading…` ·
+  `Waiting…` · `Paused` · `[n] need you` · `Learning…`. There are no numbers and no buttons. This is a
+  pointer, not a second run (W6): the numbers and the actions live only under the name. When it ends, the
+  description comes back.
+- A row click opens the agent where its name and line are (agent page; a draft opens `/new?agent=…` as today).
+  **Resume from Home is 2 clicks:** the row, then `Resume`.
+
+---
+
+### F2. It says what it is doing (B3, B4, Q4)
+
+#### F2.1 The line's words (these replace the §3.1 table; everything not named stays)
+
+| State | Line | End |
+|---|---|---|
+| Planned (until the first file starts) | `19 files · 12 to transcribe, about 8 min · on this Mac` (unchanged) | `Stop` |
+| **Transcribing**, one file | `Transcribing interview.m4a on this Mac · about 17 min left` | `Stop` |
+| **Transcribing**, several | `Transcribing board-meeting.m4a on this Mac · 5 of 19 · about 6 min left` | `Stop` |
+| **Reading** (PDF, text) | `Reading contract-scan.pdf · 2 of 3` | `Stop` |
+| Waiting its turn | `Waiting for [Name]'s files · then about 8 min` (unchanged) | `Stop` |
+| Any running state, with files already found to have no text | `…· 1 has no text` added at the end (`[n] have no text` for more) | `Stop` |
+| Stopping | `Stopping…` (G16, no button, so a double click is safe) | — |
+| **Paused** | `Paused · 5 of 19 have text` | **`Resume`** |
+| Paused, and a file over 1 min was cut off by the Stop | `Paused · 5 of 19 have text · interview.m4a starts over` | `Resume` |
+| Paused after a server error | `Paused · 5 of 19 have text · [message]` (plain line, E7) | `Resume` |
+| At the gate | `2 need you · 17 have text` | `Continue` |
+| All decided | `All set · 18 have text, 1 taken out` | `Continue` |
+| Building | `Merging…` · `Learning… 12 of 18` · `Writing the instructions…` (unchanged) | — |
+| **Done** (every workflow) | `Done · 18 files`. It stays until the page is left, and it isn't drawn again on reopen (GET `done` = no line). Knowledge rows still light once. | — |
+| Skills done | `Text ready · 4 files` (unchanged) | — |
+
+- The verb comes first, then the file's name, so a glance reads "Transcribing interview…". The verb and the
+  name are in `--text`; the rest is in `--quiet`. Long names are cut in the middle (`board-mee…ing.m4a`, max 28
+  characters) and the full name is in `title`.
+- **`on this Mac` stays on the transcribing line** (W4: a private file is being worked on, so say where). That
+  changes §3.1's "said once". It doesn't show on Reading or Waiting.
+- **The scanned PDF says it early (Q4, F2 test 3):** as soon as it's read, the running line gets
+  `· 1 has no text`. There are no rows and no stop: the gate still opens once, at the end (D2). In the
+  scanned-PDF-only flow the run hits the gate within seconds anyway.
+- The file named is the one with `step: "transcribing" | "reading" | "reading-with-claude"`. Between two files
+  the line keeps the last name until the next one starts, so it never flickers.
+
+#### F2.2 Time left
+
+As §3.2 and G8: it never goes up (except for added files), it's never ≤ 0, it turns into `almost done`, and it
+changes at most once a minute. The time on the line is the **current file's** while one file is being
+transcribed, and the **whole run's** when several are left (as in the table).
+
+#### F2.3 Movement inside one long file (B4: "has it frozen?" within 10 s)
+
+The time line moves from the transcribing row (agent page only) to **under the run line, on both pages**:
+- `div.run-time`: 2 px high, the line's full width, `--line` track, fill in `--fly` at 50 %. The width is
+  `elapsed ÷ etaSec` of the current file, capped at 95 %. It steps once a second, with no transition.
+- **A leading dot:** a 4 px `--fly` dot at the fill's end that **breathes** (opacity .45 ↔ 1, 2.4 s,
+  ease-in-out). It's what shows life on a 20-minute file, where the width moves under 1 px every few seconds.
+  It's the firefly's light, the only motion in the run.
+- **Reduce Motion:** no breathing. The dot switches between 1 and .45 every 2 s with no tween (a state change,
+  not motion), so "it's alive" still reads within 10 s.
+- The dot stops (steady .45) and the fill freezes when the line isn't in a running state. Paused shows the
+  frozen fill, so the user sees where it was cut. Nothing moves in Paused, gate, done or error.
+- The bar on the RAG row (§3.3) is removed. One time line per run, under the name.
+- Screen readers: the time line is `aria-hidden`. The line's text is what they hear (§3.2 rules).
+
+---
+
+### F3. One Stop, one Resume, in the same spot (B11, W1, W2, W3)
+
+- **Stop** is the line's end word while anything runs (planned, transcribing, reading, waiting). It's the only
+  button on the line: 13 px, `--text`, a 28 px tall hit area, right-aligned at the line's end. On `/new` it's on
+  screen from the plan line on, so the wrong-folder Stop (behaviour 5) is one click within the first seconds.
+- Stop → `Stopping…` (no button) → Paused with **`Resume`** in the same spot (the same x, the same button
+  element, so a hand that just pressed Stop finds Resume under it). Focus stays on that button.
+- **`Resume`** = the same `POST …/workflows/:name` (one route, as before). It skips finished files. Its line
+  says what it keeps (`5 of 19 have text`) and, honestly, what it will redo (`interview.m4a starts over`, W1,
+  only when more than a minute of work was cut off). So "will it start over?" is answered before the click.
+- **Stop by mistake** = one click on `Resume`. No finished file is lost (marks and copies are saved per file).
+- **`Continue`** is now only the gate's word (§4.4). The two never show at the same time.
+- **After quit and reopen**: Home shows `Paused` on the agent's row (F1.3) → the row → `Resume`. That's 2 clicks.
+- **W2/Q5, a second POST while a run is going** (contract note 10 below): the server joins the caller to the
+  running run's stream and never starts a second one. So a `Resume` pressed on a stale page can't double the
+  work on the Mac.
+- **W3, quitting to stop**: no design change beyond Stop being visible. A quit still comes back as `Paused`.
+
+---
+
+### F4. Every state arrives by itself (B9, B10, the handle)
+
+1. **A run started somewhere else (B9).** While a page that shows an agent is visible, and its run is `idle` or
+   `done`, it asks `GET …/workflows/:name` **every 3 s**, and once at once on `focus` / `visibilitychange` to
+   visible. When the answer isn't idle, it draws the line and listens to the stream. It stops asking while
+   hidden. (Contract note 11 allows one app-wide event stream instead; the screen doesn't care which.)
+   Home asks `GET /api/agents` runs the same way, every 5 s while visible, for its state words.
+2. **Both pages, every state**: running, need-you, paused, building and done are all drawn by the same
+   `mountRun` from the stream or the GET. There's no page-specific state, so nothing needs a reload.
+3. **The stream drops (B10).** The line **keeps its last state** and doesn't say Paused. `run-view` rejoins:
+   GET at once, then after 1, 2, 4 and 8 s, then every 10 s. If the GET says running → it listens again, and the
+   line goes on. Stopped or unfinished → it draws Paused or the gate, because the server said so. If the app
+   can't be reached for 30 s, the line says `Lost touch with the run · trying again` (`--quiet`, no button).
+   It never shows `Resume` while the truth is unknown, so it can't start a second run (W2).
+4. **The `/new` handle** no longer carries run state (F1.1). The G3 notice is unchanged: one quiet notice, only
+   at the gate, only when the user is in another app.
+
+---
+
+### F5. The rest of the breaks
+
+- **B13, the folder picker.** In the Mac app the circle opens the native dialog with **files and folders both
+  allowed** (Tauri dialog, `directory: false, multiple: true` plus folders; if the dialog can't do both at once,
+  pick files, because a folder can still be dropped). In a plain browser it stays as it is (out of scope: the Mac
+  app is the target).
+- **B14, Add on DNA.** It's G2, already designed: the Mac dialog with the path. No change here. Listed so F5's
+  "closed or a known gap" is complete: **known gap until G2 ships.**
+- **B12** is closed as not a problem (see the removed table).
+
+---
+
+### F6. Every break, and where it's fixed
+
+| Break | Fix | Phase |
+|---|---|---|
+| B1 card in closed panel | Run line under the name on `/new` (F1.1) | F1 |
+| B2 handle says Sketcher | The handle only ever means Sketcher; the run speaks under the name (F1.1) | F1 |
+| B3 no verb, no file | `Transcribing interview.m4a on this Mac · …` (F2.1) | F2 |
+| B4 looks frozen | Time line + breathing dot under the line, both pages (F2.3) | F2 |
+| B5a pushed out of view | Not in the log any more (F1.1) | F1 |
+| B6 Profile opens first | The line is in the header, above the tabs; the gate opens DNA (F1.2) | F1 |
+| B7 below the fold | Same as B6 | F1 |
+| B8 no way back | The line is wherever the name is; Home state word (F1.3) | F1 |
+| B9 run from elsewhere unseen | 3 s GET while visible and idle (F4.1) | F4 |
+| B10 false Paused | Rejoin, never Paused without the server (F4.3) | F4 |
+| B11 Continue twice | `Resume` after Stop, `Continue` at the gate (F3) | F3 |
+| B12 nothing when idle | Not a problem, no placeholder | — |
+| B13 folder only | Mac dialog takes files too (F5) | F1 |
+| B14 browser picker on DNA | G2 (known gap until shipped) | — |
+| W1 Stop loses current file | `… starts over` on the Paused line (F3) | F3 |
+| W2 double run | Server joins, client never shows Resume while unsure (F3, F4.3) | F4 |
+| W5 / W6 two notices, two places | No new notice; one line per agent; the Home word has no numbers | all |
+
+---
+
+### F7. Words (add to §6 of `magic-merlin.md`)
+
+- **New:** `Resume` · `Transcribing [file] on this Mac · …` · `Reading [file] · [k] of [n]` · `[n] has no text` /
+  `[n] have no text` · `[file] starts over` · `Lost touch with the run · trying again` · Home state words
+  `Transcribing…` · `Reading…` · `Waiting…` · `Paused` · `[n] need you` · `Learning…`.
+- **Changed:** `Done · [n] files` is now used by every workflow (Knowledge too). `Continue` is used only at the gate.
+- **Retired:** `[n] need you` on the Sketcher handle.
+
+### F8. Contract notes for the builders (add to §8)
+
+10. **A second `POST …/workflows/:name` while that run is going** joins the caller to the running stream (it
+    replays the current state first). It never starts a second run and never errors.
+11. **Seeing runs from elsewhere:** `GET …/workflows/:name` must be cheap (it's asked every 3 s per visible
+    page). Optionally, one `GET /api/runs/stream` SSE with `{ agentId, workflow, phase }` on every phase change
+    may replace the polling. Either way the screen reacts within 3 s.
+12. **Home needs each agent's run phase** in `GET /api/agents` (`run: "transcribing" | "reading" | "waiting"
+    | "paused" | "gate" | "building" | null`, plus `need` at the gate).
+13. **Paused vs. cut off:** GET/`file` events for an unfinished run carry the file that was cut off and its
+    `elapsedSec`, so the Paused line can say `[file] starts over` only when more than 60 s were lost.
+14. **`file` events carry `name`**, so the line can name the file without a lookup.
+
+### F9. Assumptions (guesses; check in Roadmap F5)
+
+- People look at the name right after the drop (Q7: Columbo guessed the field). *Check:* in F5, note where each
+  person's eyes and pointer go first. If it's the field, the line still sits next to it, in the menu.
+- `Resume` reads as "go on and keep what's done". *Check:* ask "what will this do?" before the click.
+- The breathing dot reads as "alive", not as "loading forever". *Check:* ask "is it stuck?" at 30 s on a 20-minute file.
+- A state word on Home is enough to find a paused run the next morning. *Check:* the F3 quit-and-reopen task.
+
+### F10. Tests each design must pass (Done when, Findability)
+
+Every test runs in the Mac app opened with Start, with the three samples in `test/fixtures/three-to-thrive/`,
+and **never presses ⌘R**. Each also gets a DOM test (fake stream) and an offscreen headless check of what the
+eye sees (design rule).
+
+**F1, never hidden**
+- [ ] `/new`, drop the audio file: within 1 s of the bytes being in, `section.run` is visible inside the
+      viewport, under `#name`, with the Sketcher panel closed (headless: bounding box in the viewport, not `hidden`,
+      opacity 1, not covered by another element at its centre).
+- [ ] `/new`: `#sketcher-log` never contains `.card.run`. Chatting 20 messages doesn't move the run line.
+- [ ] `/new`: the handle's label is `Sketcher` in every run state (plan, running, gate, paused, building, done).
+- [ ] Agent page with a run going: the line is visible on Profile and on DNA, above the tabs, at 1024×768
+      without scrolling.
+- [ ] Agent page opened at the gate: DNA is selected and the first problem row is in view.
+- [ ] Press `Create` mid-run: the agent page shows the same state and the same `k of n` within 1 s, without a click.
+- [ ] Home mid-run: that agent's row shows the state word instead of its description, with no number and no
+      button; the word goes away when the run is done.
+- [ ] There's exactly one `section.run` per page, and no new toast, banner or badge anywhere.
+- [ ] Person test: points at the run within 3 s on `/new` and on the agent page.
+
+**F2, says what it is doing**
+- [ ] Audio: the line reads `Transcribing interview.m4a on this Mac · about [t] left` within 2 s of the first
+      `file` event with `step: "transcribing"`.
+- [ ] Video: the same, with `talk.mp4`.
+- [ ] Scanned PDF, mixed folder: `· 1 has no text` shows on the running line within 2 s of the PDF being read,
+      long before the gate.
+- [ ] 20-minute fake file: across any 10 s window, the dot's computed opacity changes at least twice (also under
+      Reduce Motion, where it changes with no transition), and the fill's width is non-decreasing and ≤ 95 %.
+- [ ] Paused, gate and done: the dot's opacity doesn't change for 10 s.
+- [ ] A 60-character file name is cut in the middle, the line stays on at most 2 lines, and `Stop` stays on screen.
+- [ ] Person test: says "it's transcribing" within 3 s, and "it hasn't frozen" within 10 s.
+
+**F3, one Stop, one Resume**
+- [ ] Every running state has exactly one button on the line, `Stop`. Paused has exactly one, `Resume`. The gate
+      has exactly one, `Continue`. `Resume` and `Continue` never show on the same screen.
+- [ ] Stop → `Stopping…` with no button → `Paused · k of n have text` with `Resume` in the same position (±2 px)
+      and with focus.
+- [ ] Stop 2 min into the 20-minute file: `· interview.m4a starts over` shows. Stop 20 s in: it doesn't.
+- [ ] Resume skips finished files (fake transcriber call count) and draws the running line again.
+- [ ] Quit mid-run, reopen: Home row says `Paused`; row → `Resume` = 2 clicks, and the run goes on.
+- [ ] Two windows press `Resume` at once: one run on the server (fake transcriber never runs two files at once,
+      and each file once).
+- [ ] Person test: 5 of 5 find Stop and Resume, and can say "it goes on and keeps what's done".
+
+**F4, every state by itself**
+- [ ] Agent page open and idle; start a run from `/new` in another window: the agent page draws the line
+      within 3 s.
+- [ ] Hidden page: no GET while `visibilityState` is `hidden`; one GET on becoming visible.
+- [ ] Kill the stream mid-run (the server keeps going): the line keeps its running text and never shows `Paused`
+      or `Resume`; it rejoins and goes on within 2 s of the next GET.
+- [ ] Server down 30 s: `Lost touch with the run · trying again`, no button. Server back: the true state.
+- [ ] Walk audio, video and scanned PDF from drop to `Done · n files` on `/new`, then Create, with no reload.
+      Every state from F2.1 appears on its own.
+- [ ] G3: still exactly one notice per gate, only when the app is in the background.
+
+**F5, people** (Roadmap F5 as written): 5 first-time users, the four questions, each answered in 10 s or less, no
+reload. Note where each person looks first after the drop (F9).
