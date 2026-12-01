@@ -113,10 +113,12 @@ export function mountRun({ doc = document, fetch, url, name = 'knowledge', line,
     line.hidden = !l || (!!l.done && !showDone);   // §3.1: Knowledge's line goes away when done; the /new card keeps `Done · n files`
     if (l) {
       words.textContent = l.text;
-      act.hidden = !l.action;
-      act.textContent = l.again ? 'Try again' : ACT_WORDS[l.action] || '';
+      // Stopping…: the same button keeps its place and focus, blank and aria-disabled, until Resume shows in it.
+      act.hidden = !l.action && !l.stopping;
+      act.classList.toggle('blank', !!l.stopping);
+      if (!l.stopping) act.textContent = l.again ? 'Try again' : ACT_WORDS[l.action] || '';
       act.classList.toggle('go', l.action === 'continue' || l.action === 'resume');
-      if (l.ready === false) act.setAttribute('aria-disabled', 'true'); else act.removeAttribute('aria-disabled');
+      if (l.ready === false || l.stopping) act.setAttribute('aria-disabled', 'true'); else act.removeAttribute('aria-disabled');
     }
     const gate = m.phase === 'gate', probs = gate ? m.problems : [];
     const byPath = new Map(probs.filter(p => p.path).map(p => [p.path, p]));
@@ -212,7 +214,7 @@ export function mountRun({ doc = document, fetch, url, name = 'knowledge', line,
 
   /* ---------- the run ---------- */
   function onAct() {
-    const l = m.line(); if (!l) return;
+    const l = m.line(); if (!l || !l.action) return;   // blank while Stopping…: a click or Enter sends nothing
     if (l.action === 'stop') return stop();
     if (l.action === 'resume') { m.askResume(); render(); return start(); }   // the button turns Stop at once
     if (l.ready === false) { const p = undecided()[0], b = p && firstFix.get(problemKey(p)); if (b) b.focus(); return; }

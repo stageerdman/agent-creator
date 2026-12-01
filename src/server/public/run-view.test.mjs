@@ -87,8 +87,12 @@ test('Stop: asks the app (Stopping…), then Paused with Resume; Resume turns St
   p.stream.send('file', { path: 'd.md', step: 'done', level: 'ok' }); await flush();
   act(p).click();
   assert.equal(words(p), 'Stopping…');
-  assert.equal(act(p).hidden, true);
+  // firefly-progress §2.2: the same button stays, blank and aria-disabled, so focus never lands on nothing
+  assert.equal(act(p).hidden, false);
+  assert.ok(act(p).classList.contains('blank'));
+  assert.equal(act(p).getAttribute('aria-disabled'), 'true');
   assert.equal(await going, 'paused'); await flush();
+  assert.equal(act(p).classList.contains('blank'), false);
   assert.ok(p.calls.some(c => c.url === '/api/agents/x/workflows/knowledge/stop' && c.method === 'POST'));
   assert.equal(words(p), 'Paused · 1 of 4 have text');
   assert.equal(act(p).textContent, 'Resume');

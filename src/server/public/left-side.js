@@ -367,19 +367,11 @@ export function mountLeftSide({ doc = document, reduced = false, store = localSt
     };
     if (T().close) later(end, T().close); else end();
   }
-  // G1: the run card's `n need you` on the handle; opening then goes to the first problem row.
-  let need = 0, toNeed = null;
-  const handleLabel = () => handle.setAttribute('aria-label', (open ? 'Close Sketcher' : 'Open Sketcher') + (need ? ` · ${need} need you` : ''));
-  function setNeed(n, go) {
-    need = n || 0; toNeed = go || null;
-    const l = handle.querySelector('.label'); if (l) l.textContent = need ? `${need} need you` : 'Sketcher';
-    handle.classList.toggle('need', !!need);   // the count stays in view, not only on hover
-    handleLabel();
-  }
+  // The handle always reads `Sketcher`: the run lives in its own spot on the field (design/firefly-progress.md §3).
+  const handleLabel = () => handle.setAttribute('aria-label', open ? 'Close Sketcher' : 'Open Sketcher');
   handle.addEventListener('click', () => {
     if (open) return closePanel();
     openPanel(); handleLabel();
-    if (need && toNeed) toNeed();
   });
   win.addEventListener('keydown', e => {   // Esc is the panel's first: it never reaches the page's "go home"
     if (e.key !== 'Escape') return;
@@ -658,7 +650,6 @@ export function mountLeftSide({ doc = document, reduced = false, store = localSt
 
   const api = {
     onDna, renamed, hide: null,
-    need: setNeed,   // (n, go): the handle reads `n need you`; opening it calls go() (G1)
     setReduced(v) { reduced = !!v; panel.classList.toggle('still', reduced); if (reduced) land(false); kick(); },
     isOpen: () => open,
     info: () => ({

@@ -142,8 +142,6 @@
   /* Hover only: focus comes back here on every close, and the closed arrow must look as it did before opening. */
   #handle:hover .chev { opacity: 1; transform: translateX(2px); }
   #handle:hover .label { max-width: 80px; opacity: 1; }
-  /* G1: the run needs you: the count stays out while the panel is closed. */
-  #handle.need .label { max-width: 120px; opacity: 1; }
   #handle:focus-visible { box-shadow: 0 0 0 1px rgba(216,242,106,.45); }
   /* Open: the same arrow rides the panel's edge, points back (‹) and nudges left on hover; no label. */
   #handle[aria-expanded="true"] .chev { transform: scaleX(-1); }
@@ -260,30 +258,52 @@
   #sketcher-log > .card.folder .row { display: flex; align-items: center; gap: 16px; margin-top: 6px; }
   #sketcher-log > .card.folder button.plain { min-height: 40px; padding: 0 4px; background: none; color: rgba(232,239,224,.72); font-weight: 500; }
   #sketcher-log > .card.folder button.plain:hover { color: #E8EFE0; }
-  /* G1: the run card. Its line and one action, then problem rows only (agent-page.html's run look). */
-  #sketcher-log > .card.run { flex-direction: column; align-items: stretch; gap: 6px; width: 320px; max-width: 100%; box-sizing: border-box; }
-  #sketcher-log > .card.run .run-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px; margin: 0; }
-  #sketcher-log > .card.run .run-words { flex: 1; }
-  #sketcher-log > .card.run .run-act { min-height: 32px; padding: 0 14px; }
-  #sketcher-log > .card.run .run-act[aria-disabled="true"] { opacity: .5; cursor: default; }
-  #sketcher-log > .card.run .rows { margin: 0; padding: 0; list-style: none; }
-  #sketcher-log > .card.run .rows:empty { display: none; }
-  #sketcher-log > .card.run .file-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; padding: 4px 0; font-size: 14px; }
-  #sketcher-log > .card.run .file-row:focus { outline: none; }
-  #sketcher-log > .card.run .file-row:focus-visible { outline: 2px solid var(--fly); outline-offset: 2px; }
-  #sketcher-log > .card.run .row-name { overflow-wrap: anywhere; } #sketcher-log > .card.run .row-name.out { opacity: .4; }
-  #sketcher-log > .card.run .row-note { font-size: 12px; color: rgba(232,239,224,.72); }
-  #sketcher-log > .card.run .row-note.err { color: #F2A08C; }
-  #sketcher-log > .card.run .file-row[data-run="doubt"] .row-name::before, #sketcher-log > .card.run .file-row[data-run="fail"] .row-name::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 6px; vertical-align: middle; background: #E8C872; }
-  #sketcher-log > .card.run .file-row[data-run="fail"] .row-name::before { background: #F2A08C; }
-  #sketcher-log > .card.run .file-row[data-run="fail"] .row-note.strong { color: #F2A08C; }
-  #sketcher-log > .card.run .run-more { flex-basis: 100%; margin: 2px 0 4px; }
-  #sketcher-log > .card.run .run-start { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin: 0 0 6px; padding-left: 10px; border-left: 1px solid rgba(232,239,224,.14); font-size: 13px; color: rgba(232,239,224,.72); }
-  #sketcher-log > .card.run .run-fixes { display: flex; flex-wrap: wrap; gap: 16px; }
-  #sketcher-log > .card.run .fix, #sketcher-log > .card.run .row-verb { min-height: 28px; padding: 2px 0; border-radius: 0; background: none; color: #E8EFE0; font: 13px var(--font); }
-  #sketcher-log > .card.run .fix:hover { color: var(--fly); } #sketcher-log > .card.run .fix.quiet, #sketcher-log > .card.run .row-verb { color: rgba(232,239,224,.72); }
-  #sketcher-log > .card.run .run-tokens { margin: 2px 0 0; font-size: 12px; color: rgba(232,239,224,.56); }
-  #sketcher-log > .card.run .run-edit { flex-basis: 100%; margin: 4px 0 6px; } #sketcher-log > .card.run .run-text { white-space: pre-wrap; }
+  /* The run spot (design/firefly-progress.md §2): the run's one place on /new, on the field's top edge, level with
+     the name. Solid ground (not glass), no border, no shadow. Below 640 px the same section sits under #name. */
+  section.run { position: fixed; z-index: 2; top: 40px; left: calc((100% - 380px) / 2); transform: translateX(-50%);
+    width: min(480px, calc(100% - 380px - 96px)); box-sizing: border-box; padding: 8px 12px; border-radius: 12px;
+    background: var(--field); color: #E8EFE0; font: 400 13px/1.4 var(--font); }
+  section.run[hidden] { display: none; }
+  #menu header section.run { position: static; transform: none; width: auto; flex-basis: 100%; margin: 0; padding: 8px 0 0; background: none; }
+  #menu header:has(section.run) { flex-wrap: wrap; }
+  section.run .run-line { display: flex; align-items: flex-start; gap: 12px; margin: 0; }
+  section.run .run-words { flex: 1; min-width: 0; padding: 4px 0; color: rgba(232,239,224,.72);
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  section.run .run-act { flex: none; min-width: 44px; min-height: 28px; padding: 0 8px; border: 0; border-radius: 8px; background: none;
+    color: #E8EFE0; font: 500 13px/1 var(--font); cursor: pointer; outline: none; }
+  section.run .run-act:hover { color: var(--fly); }
+  section.run .run-act:focus-visible { box-shadow: 0 0 0 1px rgba(216,242,106,.45); }
+  section.run .run-act[aria-disabled="true"] { opacity: .5; cursor: default; }
+  section.run .run-act.blank { opacity: 1; color: transparent; }   /* Stopping…: its place, focus and ring stay; the word goes */
+  /* F2.3: the time line; the dot breathes on the flies' clock (breath.js) only while a file is transcribed. */
+  section.run .run-time { position: relative; height: 2px; margin: 6px 0 2px; background: rgba(232,239,224,.12); }
+  section.run .run-time[hidden] { display: none; }
+  section.run .run-fill { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(216,242,106,.45); }
+  section.run .run-dot { position: absolute; top: -1px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--fly); opacity: .45; }
+  section.run .run-dot.beat { animation: run-beat 2400ms ease-in-out infinite; }
+  @keyframes run-beat { 0%, 100% { opacity: 1; } 50% { opacity: .82; } }
+  @keyframes run-snap { 0%, 49.99% { opacity: 1; } 50%, 100% { opacity: .82; } }
+  @media (prefers-reduced-motion: reduce) { section.run .run-dot.beat { animation: run-snap 4000ms step-end infinite; } }
+  /* G1's problem rows, inside the spot at the gate: max 6 × 32 px, then they scroll. */
+  section.run .rows { max-height: 192px; overflow-y: auto; margin: 4px 0 0; padding: 0; list-style: none; }
+  section.run .rows:empty { display: none; }
+  section.run .file-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; padding: 4px 0; font-size: 14px; }
+  section.run .file-row:focus { outline: none; }
+  section.run .file-row:focus-visible { outline: 2px solid var(--fly); outline-offset: 2px; }
+  section.run .row-name { overflow-wrap: anywhere; } section.run .row-name.out { opacity: .4; }
+  section.run .row-note { font-size: 12px; color: rgba(232,239,224,.72); }
+  section.run .row-note.err { color: #F2A08C; }
+  section.run .file-row[data-run="doubt"] .row-name::before, section.run .file-row[data-run="fail"] .row-name::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 6px; vertical-align: middle; background: #E8C872; }
+  section.run .file-row[data-run="fail"] .row-name::before { background: #F2A08C; }
+  section.run .file-row[data-run="fail"] .row-note.strong { color: #F2A08C; }
+  section.run .run-more { flex-basis: 100%; margin: 2px 0 4px; }
+  section.run .run-start { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin: 0 0 6px; padding-left: 10px; border-left: 1px solid rgba(232,239,224,.14); font-size: 13px; color: rgba(232,239,224,.72); }
+  section.run .run-fixes { display: flex; flex-wrap: wrap; gap: 16px; }
+  section.run .fix, section.run .row-verb { min-height: 28px; padding: 2px 0; border: 0; border-radius: 0; background: none; color: #E8EFE0; font: 13px var(--font); cursor: pointer; }
+  section.run .fix:hover { color: var(--fly); } section.run .fix.quiet, section.run .row-verb { color: rgba(232,239,224,.72); }
+  section.run .fix:focus-visible, section.run .row-verb:focus-visible { outline: 2px solid var(--fly); outline-offset: 2px; }
+  section.run .run-tokens { margin: 2px 0 0; font-size: 12px; color: rgba(232,239,224,.56); }
+  section.run .run-edit { flex-basis: 100%; margin: 4px 0 6px; } section.run .run-text { white-space: pre-wrap; }
   /* §T2 · D: the Folders rows, file-row's look (agent-page.html). */
   #menu .folders { margin: 8px 0 0; padding: 0; list-style: none; }
   #menu .file-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; min-height: 24px; font-size: 14px; }
@@ -338,7 +358,6 @@
 <canvas id="mark" aria-hidden="true"></canvas>
 <canvas id="sky" aria-hidden="true"></canvas>
 <a id="home" href="/" aria-label="Home"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3.5 9 10 3.5 16.5 9M5.5 7.5V16h9V7.5"/></svg></a>
-<button id="handle" type="button" aria-label="Open Sketcher" aria-expanded="false" aria-controls="sketcher" hidden><svg class="chev" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M9.25 6.5 14.75 12 9.25 17.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="label" aria-hidden="true">Sketcher</span></button>
 <aside id="sketcher" aria-labelledby="sketcher-title" hidden inert>
   <div class="top"><h2 id="sketcher-title">Sketcher</h2></div>
   <div id="sketcher-log" aria-live="polite"></div>
@@ -347,10 +366,13 @@
   </form>
 </aside>
 <main aria-label="New agent">
+  <section class="run" aria-label="Run" hidden></section>
   <button id="pick" type="button" aria-label="Select Folder"><span aria-hidden="true">Select Folder</span></button>
   <p id="status" class="vh" role="status"></p>
   <input id="folder" type="file" webkitdirectory multiple hidden tabindex="-1">
 </main>
+<!-- After main: Tab goes Home, then the run button (firefly-progress §2.1, §5.4), then the handle. -->
+<button id="handle" type="button" aria-label="Open Sketcher" aria-expanded="false" aria-controls="sketcher" hidden><svg class="chev" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M9.25 6.5 14.75 12 9.25 17.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="label" aria-hidden="true">Sketcher</span></button>
 <div id="dna-say" aria-live="polite" hidden><div class="md"></div><p class="used"></p></div>
 <form id="dna-talk" hidden><input id="dna-talk-box" type="text" aria-label="Talk to the agent" autocomplete="off" enterkeyhint="send"></form>
 <aside id="menu" aria-label="Agent" inert>
@@ -431,17 +453,22 @@ rmq.addEventListener('change', e => { screen.setReduced(e.matches); left.setRedu
 window.creation = { info: () => screen.info() };   // read-only, for checks
 window.leftSide = { info: () => left.info() };     // read-only, for checks
 
-/* G1: the run card in the Sketcher log, after the split (left-side clears the log when it opens an agent).
-   G3: one notice at the gate or when done, only while the person is elsewhere; coming back goes to the problem rows. */
-let toFirst = null, backTo = null;
-const notice = runNotifier({ onBack: kind => { if (kind === 'gate' && backTo) backTo(); } });
+/* The run spot (design/firefly-progress.md §2): the page's one section.run, on the field's top edge; below 640 px the
+   same element moves under #name. G3: one notice at the gate or when done, only while the person is elsewhere;
+   coming back puts focus on the first fix in the spot's rows. */
+const runSpot = $('section.run'), narrow = matchMedia('(max-width: 639px)');
+const placeRun = () => {
+  if (narrow.matches) { if (runSpot.parentNode !== $('#menu > header')) $('#name').after(runSpot); }
+  else if (runSpot.parentNode !== $('main')) $('main').prepend(runSpot);
+};
+placeRun(); narrow.addEventListener('change', placeRun);
+const notice = runNotifier({ onBack: kind => { if (kind === 'gate' && card) card.toFirst(); } });
 function mountCard(id) {
-  card = mountRunCard({ log: $('#sketcher-log'), fetch: window.fetch.bind(window), agentId: id,
-    onNeed: (n, go) => { toFirst = go; left.need(n, go); },
+  card = mountRunCard({ host: runSpot, fetch: window.fetch.bind(window), agentId: id,
     onPlan: sec => notice.estimate(sec),
     onGate: n => notice.gate(agentName(), n),
-    onDone: n => notice.done(agentName(), n) });
-  backTo = () => { if (!left.isOpen()) $('#handle').click(); else if (toFirst) toFirst(); };
+    onDone: n => notice.done(agentName(), n),
+    onFlies: (fl, o) => screen.runFlies(fl, o) });   // the fireflies draw the run's per-file states (§1)
   return card;
 }
 

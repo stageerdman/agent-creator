@@ -142,7 +142,7 @@ export function runModel({ now = Date.now } = {}) {
   }
 
   function line() {
-    if (stopping) return { text: 'Stopping…', action: null };
+    if (stopping) return { text: 'Stopping…', action: null, stopping: true };   // the button stays, blank (firefly-progress §2.2)
     if (stopFailed && (phase === 'plan' || phase === 'running')) return { text: "Couldn't stop", action: 'stop', again: true };
     if (phase === 'plan') {
       const media = all().filter(f => !f.before && isMedia(f.kind)), cant = all().filter(f => f.before && f.level === 'failed').length;

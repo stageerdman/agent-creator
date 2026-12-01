@@ -1,24 +1,29 @@
-/* run-card.js: the run card in the Sketcher log on /new (G1, §2.2). One card per agent; later drops join it.
- * Its line is run-view's status line (running, waiting, gate, paused, done; empty = no card). Only problem
- * rows are drawn, and only at the gate: Sketcher doesn't talk about a file until it has text. */
+/* run-card.js: the run spot on /new (design/firefly-progress.md §2–3). The page's one `section.run`: its line
+ * (run-view's status line and its one button), the time line with its heartbeat dot, and problem rows only at the
+ * gate. No card in the Sketcher log: the section is unhidden while the run has a line. */
 import { mountRun } from './run-view.js';
 import { fileRow } from './file-row.js';
+import { breathDelay } from './breath.js';
 
-/* onNeed(n, toFirst): the handle's `n need you` (0: back to Sketcher); toFirst() scrolls to the first problem row.
- * onPlan(secondsLeft | null), onGate(n) and onDone(total): once each time the run gets there (the notifications, G3). */
-export function mountRunCard({ doc = document, log, fetch, agentId, win = doc.defaultView,
-  onNeed = () => {}, onPlan = () => {}, onGate = () => {}, onDone = () => {} }) {
+/* host: the page's `<section class="run" hidden>`. onPlan(secondsLeft | null), onGate(n) and onDone(total): once each
+ * time the run gets there (the notifications, G3). now(): the breath clock's time (performance.now). */
+export function mountRunCard({ doc = document, host, fetch, agentId, win = doc.defaultView,
+  now = () => (win && win.performance ? win.performance.now() : Date.now()),
+  onPlan = () => {}, onGate = () => {}, onDone = () => {}, onFlies = () => {} }) {   // onFlies(flies | null, { moving }): to the field
   const el = (tag, cls) => { const e = doc.createElement(tag); if (cls) e.className = cls; return e; };
-  const card = el('div', 'card run'), line = el('p'), list = el('ul', 'rows');
-  card.append(line, list);
+  const line = el('p'), time = el('div', 'run-time'), fill = el('span', 'run-fill'), dot = el('i', 'run-dot'), list = el('ul', 'rows');
+  time.setAttribute('aria-hidden', 'true'); time.hidden = true;
+  time.append(fill, dot);
+  host.replaceChildren(line, time, list);
   const rows = new Map();
-  let shown = false, phase = 'idle', need = -1;
+  let phase = 'idle', beating = false, flying = false;
 
-  const show = () => { if (!shown) { shown = true; log.append(card); } };
   const toFirst = () => {
     const li = list.querySelector('.file-row.problem');
     if (!li) return;
     if (li.scrollIntoView) li.scrollIntoView({ block: 'nearest' });
+    const fix = li.querySelector('.fix');
+    if (fix) return fix.focus();
     li.setAttribute('tabindex', '-1'); li.focus();
   };
   const isProblem = (m, path) => m.phase === 'gate' && m.problems.some(p => p.path === path);
@@ -30,19 +35,39 @@ export function mountRunCard({ doc = document, log, fetch, agentId, win = doc.de
   };
   const rowFor = path => (run.model.phase === 'gate' ? rows.get(path) || null : null);
 
+  // F2.3: a 2 px track, its fill the share with text, the dot at the fill's end. It breathes only while a file is
+  // transcribed, from the shared clock; otherwise it holds .45. Gone when the run is done.
+  function drawTime(m, l) {
+    time.hidden = !l || !!l.done;
+    if (!l) { if (flying) { flying = false; onFlies(null); } return; }
+    flying = true;
+    if (l.done) { onFlies(m.flies(), { moving: true }); return; }
+    const fl = m.flies();
+    // The field reads these and nothing else for run looks; nothing moves while Stopping…, Paused or at the gate.
+    onFlies(fl, { moving: !l.stopping && m.phase !== 'paused' && m.phase !== 'gate' });
+    const share = fl.length ? fl.filter(f => f.state === 'done').length / fl.length : 0;
+    const pct = Math.round(share * 1000) / 10 + '%';
+    fill.style.width = pct; dot.style.left = pct;
+    const beat = !l.stopping && fl.some(f => f.state === 'transcribing');
+    if (beat && !beating) {   // start in phase with the flies' breath (reduced motion: the 2 s switch, a 4 s cycle)
+      const t = now(), still = !!(win && win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      dot.style.animationDelay = still ? `-${Math.round(t % 4000)}ms` : breathDelay(t);
+    }
+    beating = beat; dot.classList.toggle('beat', beat);
+  }
+
   function onChange(m) {
     if (m.phase !== 'gate') {   // past the gate: decided rows go; a left-out one keeps its Undo (G24)
       for (const [path, r] of rows) if (!r.li.querySelector('.row-name.out')) { r.li.remove(); rows.delete(path); }
     }
     const l = m.line();
-    if (l) show();   // empty: no card
-    const hit = m.phase === 'gate' && l && /^(\d+) need you/.exec(l.live || '');
-    const n = hit ? Number(hit[1]) : 0;
-    if (n !== need) { need = n; onNeed(n, toFirst); }
+    if (l) host.hidden = false;   // empty: the spot stays hidden; once shown it stays for the page (Done · n files)
+    drawTime(m, l);
     if (m.phase !== phase) {
       const was = phase; phase = m.phase;
+      const hit = m.phase === 'gate' && l && /^(\d+) need you/.exec(l.live || '');
       if (phase === 'plan') onPlan(m.leftSec);
-      if (phase === 'gate' && was !== 'gate' && n) onGate(n);
+      if (phase === 'gate' && was !== 'gate' && hit) onGate(Number(hit[1]));
       if (phase === 'done') onDone(m.files.length);
     }
   }
@@ -51,10 +76,12 @@ export function mountRunCard({ doc = document, log, fetch, agentId, win = doc.de
     line, list, rowFor, addRow, win, showDone: true, onChange });
 
   return {
-    el: card,
+    el: host,
     start: () => run.start(),
-    /* The page opened again: a GET redraws the card, or leaves no card when there is nothing to show. */
+    /* The page opened again: a GET redraws the spot, or leaves it hidden when there is nothing to show. */
     resume: () => run.resume(),
+    /* Coming back to the gate (G3): focus on the first problem row's fix. */
+    toFirst,
     get model() { return run.model; },
     get running() { return run.running; },
   };

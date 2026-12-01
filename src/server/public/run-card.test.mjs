@@ -1,4 +1,4 @@
-// The run card on /new (G1): one card in the Sketcher log, its line, problem rows only at the gate.
+// The run spot on /new (design/firefly-progress.md §2–3): the page's one section.run, never a card in the log.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tinyDoc } from './tiny-dom.test-helper.mjs';
@@ -23,24 +23,27 @@ const problems = [
   { path: 'c.pdf', name: 'c.pdf', level: 'failed', reason: 'scanned-pdf', fixes: ['leave-out'] },
 ];
 
-function page({ status = null } = {}) {
-  const doc = tinyDoc(), log = doc.createElement('div');
-  doc.body.append(log);
-  const calls = [], needs = [], gates = [], dones = [];
-  let stream = null, toFirst = null;
+function page({ status = null, stopAnswer = null } = {}) {
+  const doc = tinyDoc(), host = doc.createElement('section'), log = doc.createElement('div');
+  host.className = 'run'; host.hidden = true;
+  doc.body.append(host, log);
+  const calls = [], gates = [], dones = [], flies = [];
+  let stream = null;
   const fetch = async (url, o = {}) => {
     calls.push({ url, method: o.method || 'GET' });
     if (url.endsWith('/workflows/knowledge') && o.method === 'POST') { stream = live(o.signal); return stream.res; }
+    if (url.endsWith('/workflows/knowledge/stop')) return stopAnswer ? stopAnswer() : new Response('{}');
     if (url.endsWith('/workflows/knowledge')) return new Response(JSON.stringify(status || { state: 'idle' }));
     if (url.endsWith('/sources/decide')) return new Response(JSON.stringify({ changed: [] }));
     return new Response('null', { status: 404 });
   };
   const win = { setInterval: () => 1, clearInterval: () => {} };
-  const card = mountRunCard({ doc, log, fetch, agentId: 'x 1', win,
-    onNeed: (n, go) => { needs.push(n); toFirst = go; }, onGate: n => gates.push(n), onDone: n => dones.push(n) });
-  return { doc, log, card, calls, needs, gates, dones, get stream() { return stream; }, get toFirst() { return toFirst; } };
+  const card = mountRunCard({ doc, host, fetch, agentId: 'x 1', win, now: () => 1000,
+    onGate: n => gates.push(n), onDone: n => dones.push(n), onFlies: (f, o) => flies.push({ f, o }) });
+  return { doc, host, log, card, calls, gates, dones, flies, get stream() { return stream; } };
 }
-const words = p => p.log.querySelector('.run-words').textContent;
+const words = p => p.host.querySelector('.run-words').textContent;
+const act = p => p.host.querySelector('.run-act');
 const toGate = async p => {
   const going = p.card.start(); await flush();
   p.stream.send('plan', plan);
@@ -51,65 +54,109 @@ const toGate = async p => {
   assert.equal(await going, 'gate');
 };
 
-test('empty: no card until the run has a line', async () => {
+test('empty: the spot stays hidden until the run has a line; no card in the log', async () => {
   const p = page();
-  assert.equal(p.log.querySelectorAll('.card').length, 0);
-  assert.equal(await p.card.resume(), null);   // idle on GET: still no card
+  assert.equal(p.host.hidden, true);
+  assert.equal(await p.card.resume(), null);   // idle on GET: still hidden
+  assert.equal(p.host.hidden, true);
   assert.equal(p.log.querySelectorAll('.card').length, 0);
 });
 
-test('running: one card in the log, `0 of 3`, Stop, and no file rows', async () => {
+test('running: the section shows `0 of 3` and Stop, holds the line, the time line and the rows; never a card', async () => {
   const p = page();
   p.card.start(); await flush();
   p.stream.send('plan', plan);
   p.stream.send('file', { path: 'd.md', step: 'reading' }); await flush();
-  assert.equal(p.log.querySelectorAll('.card.run').length, 1);
+  assert.equal(p.host.hidden, false);
+  assert.deepEqual(p.host.children.map(c => c.className.split(' ')[0] || c.tagName), ['run-line', 'run-time', 'rows']);
   assert.match(words(p), /^0 of 3/);
-  assert.equal(p.log.querySelector('.run-act').textContent, 'Stop');
-  assert.equal(p.log.querySelectorAll('.file-row').length, 0);   // Sketcher doesn't talk about a file until it has text
+  assert.equal(act(p).textContent, 'Stop');
+  assert.equal(p.host.querySelectorAll('.file-row').length, 0);
+  assert.equal(p.log.querySelectorAll('.card.run').length, 0);   // §3: the run card is gone
   assert.equal(p.calls.find(c => c.method === 'POST').url, '/api/agents/x%201/workflows/knowledge');
 });
 
-test('gate: problem rows only, `2 need you`, Continue aria-disabled; the handle count and one notice', async () => {
+test('the fireflies get the run\'s per-file states; the heartbeat dot breathes only while one is active', async () => {
+  const p = page();
+  p.card.start(); await flush();
+  p.stream.send('plan', { files: [{ path: 'a.m4a', name: 'a.m4a', kind: 'audio' }, { path: 'b.m4a', name: 'b.m4a', kind: 'audio' }], toDo: 2, alreadyText: 0 }); await flush();
+  const dot = p.host.querySelector('.run-dot');
+  assert.equal(dot.classList.contains('beat'), false);   // planned: steady
+  assert.deepEqual(p.flies.at(-1).f.map(f => f.state), ['waiting', 'waiting']);
+  p.stream.send('file', { path: 'a.m4a', step: 'transcribing', progress: 0.45 }); await flush();
+  const last = p.flies.at(-1);
+  assert.equal(last.f[0].state, 'transcribing'); assert.equal(last.f[0].step, 3);
+  assert.equal(last.o.moving, true);
+  assert.equal(dot.classList.contains('beat'), true);
+  assert.equal(dot.style.animationDelay, '-1000ms');   // in phase with the shared breath clock
+  p.stream.send('file', { path: 'a.m4a', step: 'done', level: 'ok' }); await flush();
+  assert.equal(p.host.querySelector('.run-fill').style.width, '50%');
+});
+
+test('Stop: `Stopping…` keeps the same button blank, aria-disabled and focused; a second click sends nothing; then Resume in it', async () => {
+  let answer; const held = new Promise(r => { answer = r; });
+  const p = page({ stopAnswer: () => held.then(() => new Response('{}')) });
+  p.card.start(); await flush();
+  p.stream.send('plan', plan);
+  p.stream.send('file', { path: 'd.md', step: 'reading' }); await flush();
+  const b = act(p); b.focus();
+  b.click(); await flush();
+  assert.equal(words(p), 'Stopping…');
+  assert.equal(act(p), b); assert.equal(b.hidden, false);
+  assert.equal(b.getAttribute('aria-disabled'), 'true'); assert.ok(b.classList.contains('blank'));
+  assert.equal(p.doc.activeElement, b);
+  assert.equal(p.flies.at(-1).o.moving, false);   // Settle: nothing moves
+  b.click(); await flush();
+  assert.equal(p.calls.filter(c => c.url.endsWith('/stop')).length, 1);
+  answer(); await flush(12);
+  assert.match(words(p), /^Paused · /);
+  assert.equal(act(p), b); assert.equal(b.textContent, 'Resume');
+  assert.equal(b.classList.contains('blank'), false); assert.equal(b.getAttribute('aria-disabled'), null);
+  assert.ok(p.flies.at(-1).f.every(f => f.state === 'stopped' || f.state === 'done'));
+});
+
+test('gate: problem rows in the spot, `2 need you`, Continue aria-disabled; one notice; back goes to the first fix', async () => {
   const p = page();
   await toGate(p);
   assert.equal(words(p), '2 need you · 1 have text');
-  assert.equal(p.log.querySelector('.run-act').getAttribute('aria-disabled'), 'true');
-  const rows = p.log.querySelectorAll('.file-row');
+  assert.equal(act(p).getAttribute('aria-disabled'), 'true');
+  const rows = p.host.querySelectorAll('.file-row');
   assert.deepEqual(rows.map(r => r.getAttribute('data-path')), ['c.pdf', 'a/b.pdf']);   // failed first
   assert.deepEqual(p.gates, [2]);
-  assert.equal(p.needs.at(-1), 2);
-  p.toFirst();
-  assert.equal(p.doc.activeElement, rows[0]);
+  p.card.toFirst();
+  assert.equal(p.doc.activeElement, rows[0].querySelector('.fix'));
+  assert.equal(p.flies.at(-1).o.moving, false);
+  assert.deepEqual(p.flies.at(-1).f.map(f => f.state), ['needs-you', 'needs-you', 'done']);
 });
 
-test('deciding counts down; past the gate the used row goes and the left-out one stays', async () => {
+test('deciding; past the gate the used row goes and the left-out one stays; Done stays in the spot', async () => {
   const p = page();
   await toGate(p);
-  p.log.querySelector('[data-path="c.pdf"] .fix').click(); await flush();   // Leave out
-  assert.equal(p.needs.at(-1), 1);
-  p.log.querySelector('[data-path="a/b.pdf"] .fix').click(); await flush();   // Use it
-  assert.equal(p.needs.at(-1), 0);
+  p.host.querySelector('[data-path="c.pdf"] .fix').click(); await flush();   // Leave out
+  p.host.querySelector('[data-path="a/b.pdf"] .fix').click(); await flush();   // Use it
+  assert.match(words(p), /^All set/);
   p.card.start(); await flush();
   p.stream.send('plan', plan); await flush();
-  assert.deepEqual(p.log.querySelectorAll('.file-row').map(r => r.getAttribute('data-path')), ['c.pdf']);
+  assert.deepEqual(p.host.querySelectorAll('.file-row').map(r => r.getAttribute('data-path')), ['c.pdf']);
   p.stream.send('done', {}); await flush();
   assert.equal(words(p), 'Done · 3 files');
+  assert.equal(p.host.querySelector('.run-time').hidden, true);   // Done: no time line, no dot
   assert.deepEqual(p.dones, [3]);
-  assert.equal(p.log.querySelectorAll('.card.run').length, 1);   // later runs join the same card
+  assert.equal(p.host.hidden, false);
 });
 
-test('reload: a GET at the gate redraws the card with its problem rows', async () => {
+test('reopen: a GET at the gate redraws the spot with its problem rows', async () => {
   const p = page({ status: { state: 'stopped', plan, problems, files: {} } });
   assert.equal(await p.card.resume(), 'gate');
-  assert.equal(p.log.querySelectorAll('.card.run').length, 1);
+  assert.equal(p.host.hidden, false);
   assert.match(words(p), /^2 need you/);
-  assert.equal(p.log.querySelectorAll('.file-row.problem').length, 2);
+  assert.equal(p.host.querySelectorAll('.file-row.problem').length, 2);
 });
 
-test('reload: paused comes back as `Paused · k of n have text` · Resume', async () => {
+test('reopen: paused comes back as `Paused · k of n have text` · Resume, never Continue', async () => {
   const p = page({ status: { state: 'paused', done: 1, total: 3 } });
   assert.equal(await p.card.resume(), 'paused');
   assert.equal(words(p), 'Paused · 1 of 3 have text');
-  assert.equal(p.log.querySelector('.run-act').textContent, 'Resume');
+  assert.equal(act(p).textContent, 'Resume');
 });
+

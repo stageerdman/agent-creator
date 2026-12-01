@@ -25,6 +25,7 @@ import { BATCH, chunks, entriesOfDrop } from './file-intake.js';
 import { FLY, WAKE, hash, rng, inQuad, outQuad, inOutQuad, clampR, dnaSprite } from './firefly-orbit.js';
 import { nameOf } from './agent-list.js';
 import { mountFoldersSection } from './folders-section.js';
+import { breathAt, DIP } from './breath.js';
 
 export const MENU_W = 380;        // the menu's width, css px; the field is the rest of the window
 export const FIELD_CAP = 3000;    // fireflies drawn at most
@@ -108,6 +109,19 @@ export function wakeAlpha(since, rest = dotLook('unprocessed').alpha) {
   const k = clamp01(since / WAKE_FADE);
   return rest + (WAKE - rest) * (1 - outQuad(k));
 }
+
+/* How a firefly looks by its run state (design/firefly-progress.md §1.4). Brightness, size, the halo (done only)
+   and the ring (needs-you only) carry each state; hue only adds warmth, never red. → { c, a, r, halo?, ring? } */
+export const RUN_STEPS = [null, ['#A3B48C', .42, 2.0], ['#B6CB8A', .54, 2.1], ['#C7DE86', .66, 2.2], ['#D3EC7A', .78, 2.3], [FLY, .90, 2.4]];
+export function runLook({ state, step }) {
+  if (state === 'transcribing') { const [c, a, r] = RUN_STEPS[Math.min(5, Math.max(1, step || 1))]; return { c, a, r }; }
+  if (state === 'done') return { c: FLY, a: 1, r: 1.8, halo: true };
+  if (state === 'needs-you') return { c: FLY, a: .9, r: 2.5, ring: true };
+  if (state === 'stopped') return { c: FLY, a: .22, r: 1.8 };
+  return { c: FLY, a: .30, r: 1.8 };   // waiting
+}
+export const TOP_PAD = 128;
+const STEP_FADE = 400, CUT_FADE = 600, FIRST_LIGHT = 600, SETTLE_RUN = 800, TOP_MS = 420;
 
 /* How a firefly glows by its file's state. */
 export function dotLook(state) {
@@ -322,7 +336,7 @@ export function mountCreation({ doc = document, reduced = false, onDna = null, o
   function adopt(hand) {
     field.adopt(hand);
     win.clearTimeout(splitTimer); splitDue = true;
-    splitTimer = win.setTimeout(() => { splitDue = false; body.classList.add('split'); }, reduced ? 0 : MENU_AT);
+    splitTimer = win.setTimeout(() => { splitDue = false; body.classList.add('split'); field.setTop(TOP_PAD); }, reduced ? 0 : MENU_AT);
   }
   /* Entries as they are read ([{ path, size }]): the field lights them at once, before the server has them. */
   function feed(entries) { field.feed(entries.map(asFile)); }
@@ -339,7 +353,7 @@ export function mountCreation({ doc = document, reduced = false, onDna = null, o
     field.set(a.dna || [], { still });
     nameEl.textContent = nameOf(a);
     if (onDna) onDna(a, { still });
-    if (!splitDue) body.classList.add('split');
+    if (!splitDue) { body.classList.add('split'); field.setTop(TOP_PAD, { still }); }
     menu.removeAttribute('inert');
     folders.set(a.grants || []);
     reloadMenu();
@@ -545,6 +559,8 @@ export function mountCreation({ doc = document, reduced = false, onDna = null, o
     /* For the Left Side: a newer copy of the agent (its DNA refresh), and the files no longer drawn here. */
     refresh(a) { if (!agent || !a || a.id !== agent.id) return; agent = a; if (doc.activeElement !== nameEl) nameEl.textContent = nameOf(a); setDna(a.dna || []); folders.set(a.grants || []); },
     hide: ids => field.hide(ids),
+    /* The run's flies (run-model flies(), design/firefly-progress.md §1): each file's firefly state; null = no run. */
+    runFlies: (list, o) => field.runFlies(list, o),
     reloadMenu: () => agent ? reloadMenu() : undefined,   // after Sketcher sorted files: the sections show them
     setReduced(v) { reduced = !!v; field.redraw(); },
     info: () => ({ split: opened, field: field.info(), sections: Object.fromEntries(Object.entries(sections).map(([s, f]) => [s, f.map(x => ({ path: x.path, state: x.state }))])), skills: skills.map(k => k.name), folders: folders.info() }),
@@ -565,6 +581,9 @@ export function createField(canvas, isReduced) {
   let hand = null, flyers = [], adoptT = 0, failAt = null, failTimer = 0, sprite = null;
   const P = id => { let p = params.get(id); if (!p) params.set(id, p = wanderParams(id)); return p; };
   const PAD = 32;
+  let run = null, runMoving = true;                        // fileId → the run's FlyState (null: no run shows)
+  const looks = new Map(), clocks = new Map();             // per run file: its cross-fade, its own wander clock
+  let topFrom = PAD, topTo = PAD, topAt = -1e9;            // the area's top pad (128 from the split on)
   const area = (fw, H) => ({ w: fw, h: H, pad: PAD });
   const S = id => { let s = spots.get(id); if (!s) spots.set(id, s = spotOf(id)); return s; };
   const px = (s, fw, H) => ({ x: PAD + s.x * Math.max(0, fw - 2 * PAD), y: PAD + s.y * Math.max(0, H - 2 * PAD) });
@@ -644,32 +663,99 @@ export function createField(canvas, isReduced) {
 
   /* Where dot d is drawn at t: a folder's file wanders in its folder's cloud, any other in the whole field. */
   function posOf(d, t, ar, still) {
+    const c = clocks.get(d.id); if (c) t = c.vt;            // a run's file keeps its own clock (slowed, or still)
     if (d.folder) return folderWanderAt(d.id, homes.get(d.folder), t, still, still ? null : P(d.id));
     return still ? d : wanderAt(d.id, t, ar, false, P(d.id));
   }
 
+  /* ---------- the run's per-file looks (design/firefly-progress.md §1.4) ---------- */
+  // Its own clock: the wander runs at the state's speed and eases to a new one over 800 ms (Settle, Resume).
+  function tickClock(id, t, speed, still) {
+    let c = clocks.get(id);
+    if (!c) clocks.set(id, c = { vt: t, sp: speed, last: t });
+    const dt = Math.max(0, t - c.last); c.last = t;
+    if (still) c.sp = speed;
+    else { const k = dt / SETTLE_RUN, diff = speed - c.sp; c.sp += Math.sign(diff) * Math.min(Math.abs(diff), k); }
+    c.vt += dt * c.sp;
+    return c.sp !== speed;
+  }
+  // A look change cross-fades light and radius (400 ms; the cut fly 600 ms); Reduce Motion snaps.
+  function lookOf(id, rs, t, still) {
+    const to = runLook(rs);
+    let l = looks.get(id);
+    if (!l) { looks.set(id, l = { from: to, to, at: -1e9, dur: STEP_FADE, lit: -1e9, state: rs.state }); return { ...to, u: 1, l }; }
+    if (l.to.a !== to.a || l.to.r !== to.r || l.to.ring !== to.ring) {
+      const u = clamp01((t - l.at) / l.dur);
+      l.from = { ...l.to, a: l.from.a + (l.to.a - l.from.a) * u, r: l.from.r + (l.to.r - l.from.r) * u };
+      l.to = to; l.at = still ? -1e9 : t; l.dur = rs.cut ? CUT_FADE : STEP_FADE;
+      if (rs.state === 'done' && rs.live && l.state !== 'done' && !still) l.lit = t;   // First light: a live done only
+    }
+    l.state = rs.state;
+    const u = clamp01((t - l.at) / l.dur);
+    return { ...to, a: l.from.a + (to.a - l.from.a) * u, r: l.from.r + (to.r - l.from.r) * u, u, l };
+  }
+  function drawRun(d, rs, t, ar, still, gone) {
+    const speed = !runMoving || rs.state === 'stopped' ? 0 : rs.state === 'transcribing' ? .5 : 1;
+    let busy = tickClock(d.id, t, speed, still);
+    const k = lookOf(d.id, rs, t, still), m = posOf(d, t, ar, still);
+    if (k.u < 1) busy = true;
+    let a = k.a;
+    if (rs.state === 'transcribing') { a -= DIP * breathAt(t, { reduced: still }); busy = true; }   // one clock with the heartbeat dot
+    a *= gone;
+    if (k.ring) { ctx.strokeStyle = FLY; ctx.lineWidth = 1; ctx.globalAlpha = a; ctx.beginPath(); ctx.arc(m.x, m.y, k.r, 0, 6.2832); ctx.stroke(); return busy; }
+    const shine = (rs.state === 'done' || rs.state === 'waiting') && !still && runMoving ? m.glow : 0;
+    let halo = k.halo ? .16 : 0;
+    const lit = t - k.l.lit;
+    if (k.halo && lit < FIRST_LIGHT) { halo += .5 * (1 - lit / FIRST_LIGHT); busy = true; }
+    halo = (halo + shine * .4) * gone;
+    ctx.fillStyle = k.c;
+    if (halo > .005) { ctx.globalAlpha = halo; ctx.beginPath(); ctx.arc(m.x, m.y, 5, 0, 6.2832); ctx.fill(); }
+    ctx.globalAlpha = Math.min(1, a + shine * gone); ctx.beginPath(); ctx.arc(m.x, m.y, k.r, 0, 6.2832); ctx.fill();
+    return busy;
+  }
+
+  /* The run's flies (run-model flies()), or null when no run shows: the field as it is without one.
+     moving: false while Stopping…, Paused, at the gate and while out of touch (nothing moves). */
+  function runFlies(list, { moving = true } = {}) {
+    run = list ? new Map(list.map(f => [f.fileId, f])) : null;
+    runMoving = !!moving;
+    if (!run) looks.clear();
+    redraw();
+  }
+  /* From the split on the field's wander area starts lower (top pad 128 px), so flies never pass under the run spot;
+     it moves there with the menu, never in one jump. */
+  function setTop(px, { still = false } = {}) {
+    const to = Math.max(PAD, px); if (to === topTo) return;
+    topFrom = still ? to : topNow(now()); topTo = to; topAt = still ? -1e9 : now(); redraw();
+  }
+  const topNow = t => (isReduced() ? topTo : topFrom + (topTo - topFrom) * inOutQuad(clamp01((t - topAt) / TOP_MS)));
+
   function redraw() { if (!raf) raf = win.requestAnimationFrame(paint); }
   function paint(t) {
     raf = 0;
-    const W = win.innerWidth, H = win.innerHeight, dpr = Math.min(2, win.devicePixelRatio || 1), fw = Math.max(160, W - MENU_W);
-    if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); }
-    const key = fw + 'x' + H;
+    const W = win.innerWidth, H0 = win.innerHeight, dpr = Math.min(2, win.devicePixelRatio || 1), fw = Math.max(160, W - MENU_W);
+    if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H0 * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H0 * dpr); }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H0);
+    const off = topNow(t) - PAD, H = Math.max(2 * PAD, H0 - off);   // the area below the top pad; drawn shifted down by off
+    const key = fw + 'x' + Math.round(H);
     if (!lay || key !== layKey) {
       lay = fieldLayout(dna, { width: fw, height: H, pad: PAD }); layKey = key; dots = lay.dots;
       homes = new Map(); for (const d of dots) if (d.folder && !homes.has(d.folder)) homes.set(d.folder, folderHome(d.folder, { width: fw, height: H, pad: PAD }));
     }
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, dpr * off);
     const still = isReduced();
     // the pour: further files light in place, a few per frame, once the flyers have the stage
     const pour = pourTake(queue.length - qi, t, hand ? adoptT + (still ? LEAVE_AFTER : POUR_FROM) : -Infinity);
     for (let j = 0; j < pour && failAt == null; j++) { const id = queue[qi++]; waiting.delete(id); born.set(id, t); }
     if (qi && qi === queue.length) { queue = []; qi = 0; }
     const gone = failAt == null ? 1 : 1 - inQuad(clamp01((t - failAt) / FAIL_MS));
-    let busy = failAt != null || qi < queue.length;
+    let busy = failAt != null || qi < queue.length || t - topAt < TOP_MS;
     const ar = area(fw, H);
     for (const d of dots) {
       const b = born.get(d.id); if (b == null || hidden.has(d.id)) continue;
       const age = t - b; if (age < 0) continue;
+      const rs = run && run.get(d.id);
+      if (rs) { if (drawRun(d, rs, t, ar, still, gone)) busy = true; continue; }
       const look = dotLook(d.state), m = posOf(d, t, ar, still), glow = age < SHINE_AFTER || still || d.mark ? 0 : m.glow;
       let a = look.alpha;
       const w = d.folder && !still && !look.halo ? wake.get(d.folder) : null;
@@ -704,16 +790,17 @@ export function createField(canvas, isReduced) {
   }
   let lastFlying = 0;
   return {
-    set, feed, adopt, fail, redraw, total: () => dna.length,
+    set, feed, adopt, fail, redraw, runFlies, setTop, total: () => dna.length,
     hide(ids) { hidden = new Set(ids); redraw(); },
     info: () => ({
+      top: topTo, run: run ? dots.slice(0, 50).filter(d => run.has(d.id)).map(d => { const s = run.get(d.id); return { id: d.id, state: s.state, step: s.step, ...runLook(s) }; }) : null,
       total: dna.length, drawn: dots.length, hidden: hidden.size, moving: !isReduced(), lit: [...born.values()].filter(b => b <= now()).length,
       flyers: flyers.length, flying: lastFlying, queued: queue.length - qi,
-      dots: dots.slice(0, 50).map(d => ({ id: d.id, state: d.state, x: Math.round(d.x), y: Math.round(d.y) })),
+      dots: dots.slice(0, 50).map(d => ({ id: d.id, state: d.state, x: Math.round(d.x), y: Math.round(d.y + topNow(now()) - PAD) })),
       folders: Object.fromEntries([...homes.keys()].map(k => [k, dots.filter(d => d.folder === k).length])),
       at: (t = now()) => {                                   // where the first 50 are drawn at t (home spots when reduced)
-        const fw = Math.max(160, win.innerWidth - MENU_W), ar = area(fw, win.innerHeight), still = isReduced();
-        return dots.slice(0, 50).map(d => { const m = posOf(d, t, ar, still); return { id: d.id, x: m.x, y: m.y }; });
+        const off = topNow(t) - PAD, fw = Math.max(160, win.innerWidth - MENU_W), ar = area(fw, Math.max(2 * PAD, win.innerHeight - off)), still = isReduced();
+        return dots.slice(0, 50).map(d => { const m = posOf(d, t, ar, still); return { id: d.id, x: m.x, y: m.y + off }; });
       },
     }),
   };

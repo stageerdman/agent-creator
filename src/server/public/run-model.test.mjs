@@ -164,7 +164,7 @@ test('G16: Stopping…, then Paused; a refused stop says so and the run goes on'
   const m = runModel({ now: clock() });
   m.apply('plan', plan);
   m.askStop();
-  assert.deepEqual(m.line(), { text: 'Stopping…', action: null });
+  assert.deepEqual(m.line(), { text: 'Stopping…', action: null, stopping: true });   // the view keeps the button, blank
   m.stopRefused();
   assert.deepEqual(m.line(), { text: "Couldn't stop", action: 'stop', again: true });
   m.apply('file', { path: 'a.mp3', step: 'done', level: 'ok' });
