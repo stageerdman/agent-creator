@@ -807,5 +807,16 @@ eye sees (design rule).
       restart, it shows `Paused`. An idle agent shows its description only.
 - [ ] Agent page scrolled to the bottom of a long DNA tab: the run line is still in view (sticky).
 
+**From Eraser's sign-off (A, C)**
+- [ ] Screen reader: the run line's text changes on every state change in F2.1, so the words alone carry the
+      state (the time line is `aria-hidden`), including at 320 px.
+- [ ] At the gate, after the last fix, focus is on `Continue` (§4.2), and one Enter builds.
+
+**Not in this section (other parts of the same goal):** the per-file "firefly that changes colour until it's
+final" belongs to the magic part of this goal. This design leaves room for it: the run line names the file
+that's moving, and on the agent page each RAG row keeps its own state words (§3.3). Building has no Stop on
+purpose: it's short and shows a count (`Learning… 12 of 18`). If a real Knowledge build runs past a minute,
+look again (Eraser D).
+
 **F5, people** (Roadmap F5 as written): 5 first-time users, the four questions, each answered in 10 s or less, no
 reload. Note where each person looks first after the drop (F9).
