@@ -46,7 +46,9 @@ async function scene(name, { hash = '#/', state = null }, fn, tries = 6) {
       if (mine.length) { console.log('FAILED'); problems.push(...mine); return null; }
       console.log('ok'); return out;
     } catch (e) {
-      const outside = closed; done = true;
+      // The 'disconnected'/'close' events can arrive after the failed call, so the error's own words count too.
+      const outside = closed || /Target (page, context or browser has been closed|closed)|Browser has been closed|browser has disconnected/i.test(e.message);
+      done = true;
       if (outside) { console.log(`Chrome tab closed from outside, again (${k})`); await browser.close().catch(() => {}); continue; }
       if (SHOTS && page) await page.screenshot({ path: join(SHOTS, name + '-failed.png') }).catch(() => {});
       await browser.close().catch(() => {});
