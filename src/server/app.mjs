@@ -19,6 +19,7 @@ import { pickFolderRoute } from "./routes/pickFolder.mjs";
 import { talkRoutes } from "./routes/talks.mjs";
 import { usageRoutes } from "./routes/usage.mjs";
 import { workflowRoutes } from "./routes/workflows.mjs";
+import { buildRoutes } from "./routes/build.mjs";
 import { createUsageBook, meterEngine } from "../usage/index.mjs";
 import { createAgents, createAgentStore } from "../creator/index.mjs";
 import { summary } from "../creator/agents.mjs";
@@ -72,6 +73,7 @@ export function createApp(engine, { store = createAgentStore(), embedder, transc
     ...sketcherRoutes(agents),
     ...pickFolderRoute(picker),
     ...workflowRoutes(agents),
+    ...buildRoutes(agents),
   };
 
   return createServer(async (req, res) => {
@@ -87,9 +89,11 @@ export function createApp(engine, { store = createAgentStore(), embedder, transc
   });
 }
 
+const STATUS_OF_KIND = { "bad-input": 400, "not-found": 404, "not-built": 409 };
+
 // The one place request errors are reported.
 function handleError(error, req, res, traceId) {
-  const status = error instanceof BadRequest || error.kind === "bad-input" ? 400 : error.kind === "not-found" ? 404 : 500;
+  const status = error instanceof BadRequest ? 400 : STATUS_OF_KIND[error.kind] ?? 500;
   if (status === 500) log.error("request", "unhandled", { traceId, method: req.method, url: req.url, error });
   if (res.headersSent) return res.end();
   sendJson(res, status, { error: status === 500 ? "Internal error." : error.message, traceId });

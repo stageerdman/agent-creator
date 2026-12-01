@@ -96,13 +96,13 @@ test("remove takes a source out of Knowledge: unsearchable at once, red until bu
   assert.ok(await fileOf(id, "a.md"), "still in the agent's list");
 });
 
-test("swap: the new file takes the old one's place and labels, gets a copy; the old one leaves", async () => {
+test("swap: the new file takes the old one's place and labels, read only at the build; the old one leaves", async () => {
   const id = await agentWith({ "coffee.md": "Espresso is pressed hot." }, [source("coffee.md"), source("milk.md")]);
   await builder.adjustSource(id, "coffee.md", { title: "Drinks" });
   await builder.build(id);
 
   const { sources } = await builder.swapSource(id, "coffee.md", { path: "tea.md", size: 9, source: "/drop/tea.md" });
-  assert.deepEqual(sources.map((s) => [s.path, s.title, s.text]), [["tea.md", "Drinks", "ok"], ["coffee.md", null, "ok"], ["milk.md", null, "ok"]]);
+  assert.deepEqual(sources.map((s) => [s.path, s.title, s.text]), [["tea.md", "Drinks", null], ["coffee.md", null, "ok"], ["milk.md", null, "ok"]]);
   assert.equal(sources[1].state, "removed", "baked, so red until build");
   assert.deepEqual(await knowledge.retrieve(id, "espresso pressed"), []);
 

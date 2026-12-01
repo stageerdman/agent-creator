@@ -7,7 +7,8 @@
 import { askWithBlock } from "./askWithBlock.mjs";
 import { buildTalkMessage, buildTalkPrompt, sourcesOf, usedOf } from "./talkPrompt.mjs";
 import { createLogger } from "../log/logger.mjs";
-import { BadInput, CantEmbed } from "./errors.mjs";
+import { BadInput, CantEmbed, NotBuilt } from "./errors.mjs";
+import { isBuilt } from "./workflows/gate.mjs";
 import { CONTEXT_FILE } from "./persona/personaBuilder.mjs";
 
 const log = createLogger("agentTalk");
@@ -58,10 +59,11 @@ export function createTalk({ store, engine, memory, knowledge, book }) {
     return files;
   }
 
-  // Only a created agent talks; a draft gets a plain 400 before any stream.
+  // Only a created, fully built agent talks; else a plain 400 / 409 before any stream.
   async function canTalk(id) {
     const record = await store.loadAgent(id);
     if (record.draft.status !== "saved") throw new BadInput("Create the agent first, then talk to it.");
+    if (!isBuilt(id, record)) throw new NotBuilt(id);
     return record;
   }
 

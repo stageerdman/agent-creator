@@ -21,9 +21,11 @@ import { createCapabilityBuilder } from "./capability/capabilityBuilder.mjs";
 import { createQualityBuilder } from "./quality/qualityBuilder.mjs";
 import { createTranscriber } from "./sourceText/transcribe.mjs";
 import { createWorkflowRunner } from "./workflows/run.mjs";
-import { AI_FIXES, decide } from "./workflows/gate.mjs";
+import { createPhases } from "./workflows/phases.mjs";
+import { createBuild } from "./build/build.mjs";
+import { AI_FIXES, decide, isBuilt } from "./workflows/gate.mjs";
 import { createClaudeReader, READ_WITH_CLAUDE } from "./workflows/readWithClaude.mjs";
-import { BadInput } from "./errors.mjs";
+import { BadInput, NotBuilt } from "./errors.mjs";
 import { defaultHome } from "./agentStore.mjs";
 import { createSketcherSettings, DEFAULT_PROMPT_ID } from "./sketcher/sketcherSettings.mjs";
 import { SKETCHER_TOOLS } from "./sketcher/sketcherTools.mjs";
@@ -67,6 +69,12 @@ export const CHAT_KEEP = 200;
 export const withTurn = (chat = [], message, say) =>
   [...chat, { who: "you", text: message }, { who: "sketcher", text: say }].slice(-CHAT_KEEP);
 const isUnused = (record) => isEmpty(record.draft) && !record.sessionId && !record.files?.length;
+// The Sketcher's "build" key ({ why }): a card the user may press, never a build.
+const buildCardOf = (patch) => {
+  if (patch?.build === undefined) return null;
+  const why = typeof patch.build?.why === "string" ? patch.build.why.trim() : "";
+  return { why };
+};
 
 // The local model, kept next to the agents; loaded only when first used.
 const defaultEmbedder = () => createEmbedder({ cacheDir: join(defaultHome(), "models") });
@@ -88,14 +96,15 @@ export function createAgents({
     await memory.forgetCopies(id, paths);
     await knowledge.forget(id, paths);
   };
-  const material = createMaterial({ store, memory, forget, now });
+  const material = createMaterial({ store, forget, now });
   const capability = createCapabilityBuilder({ store, engine, memory, now });
   const lanes = createTurnLanes();
   const book = createTalkBook({ store, now });
   const knowledgeBuilder = createKnowledgeBuilder({ store, memory, knowledge, forget, now });
   const personaBuilder = createPersonaBuilder({ store, engine, memory, forget });
   // Skills read their copies when the skill is written; the workflow only makes them text.
-  const workflows = createWorkflowRunner({
+  // The Build and the per-workflow runs share the same two phases.
+  const phases = createPhases({
     store, memory, transcriber,
     builders: {
       knowledge: (id, options) => knowledgeBuilder.build(id, options),
@@ -103,6 +112,8 @@ export function createAgents({
       skills: async () => ({ textReady: true }),
     },
   });
+  const workflows = createWorkflowRunner({ store, phases });
+  const build = createBuild({ store, phases });
 
   const claudeReader = createClaudeReader({ engine, memory });
   // Read with Claude is one file at a time, and only the user's own fix.
@@ -140,7 +151,8 @@ export function createAgents({
   // of files still in reach (not in a folder taken back). It routes files
   // by path (patch.files) and by plain-word rules (patch.rules); `intake`
   // reports the rules, null when none. A typed folder path or the
-  // Sketcher's askFolder opens a folder card: `card`, else null.
+  // Sketcher's askFolder opens a folder card: `card`, else null. Its "build"
+  // only proposes a Build card (`buildCard`); the build starts when the user presses it.
   const chatTurn = async (id, message, { onSay, signal, traceId }) => {
     const before = await store.loadAgent(id);
     const capabilities = await capability.getCapabilities(id);
@@ -168,11 +180,12 @@ export function createAgents({
     const chat = withTurn(latest.chat, message, turn.say);
     await store.saveDraft(id, { draft, handEdited, handLines, files: sorted.files, sessionId: turn.sessionId, promptId: prompt.id, chat });
     await decideByCreator(id, turn.patch?.decide);
-    const files = sorted.changed.length ? await memory.copySources(id, { traceId }) : sorted.files;
+    // Routing only records where files go; nothing is read until the user presses Build.
+    const files = sorted.files;
     // A kept agent is never "ready to create" again, nor is an empty draft.
     const ready = turn.ready === true && draft.status !== "saved" && !isEmpty(draft);
     const intake = sorted.rules.length ? { added: 0, skipped: [], rules: sorted.rules } : null;
-    return { say: turn.say, draft, changed, files, filesChanged: sorted.changed, intake, card, sessionId: turn.sessionId, ready };
+    return { say: turn.say, draft, changed, files, filesChanged: sorted.changed, intake, card, buildCard: buildCardOf(turn.patch), sessionId: turn.sessionId, ready };
   };
 
   // A hand edit: autosaved, and its fields are "yours" until the creator changes them.
@@ -203,6 +216,10 @@ export function createAgents({
     runWorkflow: workflows.run,
     workflowStatus: workflows.status,
     stopWorkflow: workflows.stop,
+    // The one Build the user presses (build/build.mjs): everything, with one Stop/Resume.
+    runBuild: build.run,
+    buildStatus: build.status,
+    stopBuild: build.stop,
     decideSources,
     ...capability,
     ...createQualityBuilder({ store, engine, memory, now }),
@@ -266,7 +283,11 @@ export function createAgents({
       return isUnused(record) ? null : summary(record);
     },
 
-    keep: async (id) => (await store.markSaved(id)).draft,
+    // Creating the agent waits for the Build: nothing half-read goes live.
+    async keep(id) {
+      if (!isBuilt(id, await store.loadAgent(id))) throw new NotBuilt(id);
+      return (await store.markSaved(id)).draft;
+    },
 
     // The Identity panel's pick, kept with the agent. Never changes the draft. → the look.
     setLook: async (id, look) => (await store.saveDraft(id, { look: cleanLook(look) })).look,

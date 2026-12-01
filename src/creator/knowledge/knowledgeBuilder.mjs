@@ -42,11 +42,12 @@ export function createKnowledgeBuilder({ store, memory, knowledge, forget, now =
       return { source: sourcesOf(files).find((source) => source.path === normalPath(path)) };
     },
 
-    // `file` ({ path, size, source? }) takes the source's place. → { sources, dna }.
+    // `file` ({ path, size, source? }) takes the source's place; like any
+    // assignment it is read at the next Build, not now. → { sources, dna }.
     async swapSource(id, path, file) {
-      const { dna } = await changeFiles(id, (files) => swapSource(files, path, file, now().toISOString()));
+      const { files, dna } = await changeFiles(id, (files) => swapSource(files, path, file, now().toISOString()));
       await knowledge.forget(id, [normalPath(path)]);
-      return listed(await memory.copySources(id), dna);
+      return listed(files, dna);
     },
 
     // Out of Knowledge only; the file stays in the agent. → { sources, dna }.

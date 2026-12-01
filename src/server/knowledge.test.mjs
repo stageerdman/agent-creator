@@ -63,7 +63,7 @@ test("swap puts the new file in the old one's place; remove takes it out of Know
   const swapped = await json("POST", `${knowledge}/sources/swap${at("a.md")}`, { file: await onDisk("c.md", "Gamma.") });
   assert.equal(swapped.status, 200);
   assert.deepEqual(swapped.body.sources.map((s) => s.path), ["c.md", "b.md"]);
-  assert.deepEqual(swapped.body.embeds, [{ type: "embedded", file: "c.md" }]);
+  assert.deepEqual(swapped.body.embeds, [], "the swapped-in file is read at the next Build, not now");
   assert.ok(swapped.body.dna);
 
   const removed = await json("DELETE", `${knowledge}/sources${at("b.md")}`);

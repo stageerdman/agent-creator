@@ -3,19 +3,9 @@
 // over src/creator/workflows/run.mjs and agents.decideSources.
 
 import { readJson, sendJson, streamEvents } from "../http.mjs";
-import { createLogger } from "../../log/logger.mjs";
+import { errorEvent } from "./runError.mjs";
 
-const log = createLogger("workflow-route");
 const STOPPED_MESSAGE = "The workflow stopped: something went wrong.";
-
-// What the screen may show of a failure: our own plain words for bad input,
-// never an exception's text (the log keeps that, under the traceId).
-function errorEvent(error, traceId) {
-  if (error.kind === "bad-input" || error.kind === "not-found") return { kind: error.kind, message: error.message, traceId };
-  if (error.kind === "cancelled" || error.name === "AbortError") return { kind: "cancelled", message: "Stopped.", traceId, ...(error.cut ? { cut: error.cut } : {}) };
-  log.error("run", "workflow failed", { traceId, error });
-  return { kind: "internal", message: STOPPED_MESSAGE, traceId };
-}
 
 export function workflowRoutes(agents) {
   return {
@@ -29,7 +19,7 @@ export function workflowRoutes(agents) {
         try {
           await agents.runWorkflow(params.id, params.name, { send, traceId });
         } catch (error) {
-          send("error", errorEvent(error, traceId));
+          send("error", errorEvent(error, traceId, STOPPED_MESSAGE));
         }
       });
     },

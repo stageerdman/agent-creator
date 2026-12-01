@@ -7,6 +7,7 @@ import { createAgentStore } from "./agentStore.mjs";
 import { createAgents } from "./agents.mjs";
 import { saysReady, splitReply } from "./creatorReply.mjs";
 import { createFakeEmbedder } from "./knowledge/fakeEmbedder.mjs";
+import { WORKFLOWS, feedFingerprint, workflowFiles } from "./workflows/gate.mjs";
 
 const home = await mkdtemp(join(tmpdir(), "agent-creator-talk-"));
 after(() => rm(home, { recursive: true, force: true }));
@@ -17,6 +18,10 @@ const echoEngine = (reply) => {
   return { seen, askAgent: async (input) => (seen.push(input), { text: reply, sessionId: "s" }) };
 };
 
+// The fingerprints a finished Build would have saved for these files.
+const builtFeeds = (id, files) =>
+  Object.fromEntries(WORKFLOWS.map((name) => [name, feedFingerprint(id, name, workflowFiles(files, name))]));
+
 test("saysReady trusts only a real true in the block, never the words", () => {
   assert.equal(saysReady(splitReply('Done. <draft>{"ready":true}</draft>').patch), true);
   assert.equal(saysReady(splitReply('<draft>{"ready":"true"}</draft>').patch), false);
@@ -26,16 +31,15 @@ test("saysReady trusts only a real true in the block, never the words", () => {
 test("talk reads the kept copies of knowledge and skill files; no copy, unrouted or removed ones are left out", async () => {
   const store = createAgentStore({ home });
   const { id } = await store.createAgent();
-  await store.saveDraft(id, {
-    files: [
-      { path: "a.md", feeds: ["rag"], text: "ok" },
-      { path: "b.bin", feeds: ["rag"], text: "binary" },
-      { path: "lost.md", feeds: ["skill:k1"], text: "ok" }, // its copy was never written
-      { path: "big.md", feeds: ["skill:k1"], text: "ok" },
-      { path: "rules.md", feeds: ["instructions"], text: "ok" },
-      { path: "old.md", feeds: ["rag"], text: "ok", removed: true },
-    ],
-  });
+  const files = [
+    { path: "a.md", feeds: ["rag"], text: "ok" },
+    { path: "b.bin", feeds: ["rag"], text: "binary", decision: { fix: "leave-out", by: "user" } },
+    { path: "lost.md", feeds: ["skill:k1"], text: "ok" }, // its copy was never written
+    { path: "big.md", feeds: ["skill:k1"], text: "ok" },
+    { path: "rules.md", feeds: ["instructions"], text: "ok" },
+    { path: "old.md", feeds: ["rag"], text: "ok", removed: true },
+  ];
+  await store.saveDraft(id, { files, workflows: builtFeeds(id, files) });
   for (const [path, text] of [["a.md", "alpha"], ["big.md", "z".repeat(150_000)], ["rules.md", "r"], ["old.md", "o"]]) {
     await store.writeText(id, `sources/${path}.txt`, text);
   }
@@ -63,10 +67,10 @@ test("a file dropped into knowledge still answers after its original is gone", a
   const readOriginal = async (path) => originals.get(path) ?? Promise.reject(Object.assign(new Error("ENOENT"), { code: "ENOENT" }));
   const engine = echoEngine("Cheese.");
   const agents = createAgents({ store, engine, embedder: createFakeEmbedder(), readOriginal });
-  const { section } = await agents.assign(id, "knowledge", [{ path: "notes.md", size: 18, source: "/u/notes.md" }]);
-  assert.equal(section[0].text, "ok");
+  await agents.assign(id, "knowledge", [{ path: "notes.md", size: 18, source: "/u/notes.md" }]);
+  await agents.runBuild(id, {});
+  assert.equal((await store.loadAgent(id)).files[0].text, "ok", "the Build read it");
   originals.clear(); // the user moved or deleted it
-  assert.deepEqual(await agents.embedKnowledge(id), [{ type: "embedded", file: "notes.md" }]);
   await agents.keep(id);
   await agents.talk(id, "what is the moon?");
   assert.match(engine.seen[0].systemPrompt, /\(from notes\.md\)\nthe moon is cheese/);

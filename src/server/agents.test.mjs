@@ -102,15 +102,15 @@ test("routing files sends one allocate { file, section } per changed file, in or
   ]);
 });
 
-test("a file the creator routes to knowledge is embedded: embedded { file } follows the allocates", async () => {
+test("routing to knowledge reads nothing until Build", async () => {
   scenario = "creator-patch";
   const id = await newAgent();
   const source = join(home, "soup.md");
   await writeFile(source, "Soup is best served hot.");
   await json("POST", `/api/agents/${id}/files`, { files: [{ path: "soup.md", size: 24, source }] });
   const events = await chat(id, '{"files":{"/":"rag"}}');
-  assert.deepEqual(events.map((e) => e.event).slice(-3), ["allocate", "embedded", "done"]);
-  assert.deepEqual(events.find((e) => e.event === "embedded").data, { type: "embedded", file: "soup.md" });
+  assert.deepEqual(events.map((e) => e.event).slice(-3), ["files", "allocate", "done"]);
+  assert.equal((await json("GET", `/api/agents/${id}`)).files[0].text, undefined, "no copy yet");
 });
 
 // The Left Side's own client (streamChat) against this server: the panel talks to the real creator.
@@ -190,9 +190,10 @@ test("talk: the agent itself answers, streams delta+done with what it used, and 
   await json("POST", `/api/agents/${id}/skills`, { name: "Plan a run" });
   const source = join(home, "week1.md");
   await writeFile(source, "Run 5k on Monday.");
-  const drop = await json("POST", `/api/agents/${id}/sections/knowledge/files`, { files: [{ path: "notes/week1.md", size: 17, source }] });
-  assert.deepEqual(drop.embeds, [{ type: "embedded", file: "notes/week1.md" }], "a knowledge drop builds the index at once");
-  await json("POST", `/api/agents/${id}/save`);
+  await json("POST", `/api/agents/${id}/sections/knowledge/files`, { files: [{ path: "notes/week1.md", size: 17, source }] });
+  assert.equal((await call("POST", `/api/agents/${id}/save`)).status, 409, "not built yet");
+  await call("POST", `/api/agents/${id}/build`);
+  assert.equal((await call("POST", `/api/agents/${id}/save`)).status, 200);
   const before = await json("GET", `/api/agents/${id}`);
 
   const events = await talk(id, '{"skills":["Plan a run","Ghost"],"files":["nope"],"passages":[1,7]}');

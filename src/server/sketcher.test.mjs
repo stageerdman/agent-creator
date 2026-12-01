@@ -91,8 +91,8 @@ test("an agent chatted before prompts had ids resumes while the Instructions are
 test("tools: each with a name and a one-line description", async () => {
   const { status, body } = await call("GET", "/api/sketcher/tools");
   assert.equal(status, 200);
-  assert.deepEqual(body.map((tool) => tool.key), ["name", "persona", "instructions", "files", "rules", "list", "askFolder", "read", "ready"]);
-  assert.deepEqual(body.filter((tool) => tool.id).map((tool) => `${tool.id} ${tool.name}`), ["T1 List files", "T2 Browse Folder", "T3 Read a file"]);
+  assert.deepEqual(body.map((tool) => tool.key), ["name", "persona", "instructions", "files", "rules", "list", "askFolder", "read", "build", "ready"]);
+  assert.deepEqual(body.filter((tool) => tool.id).map((tool) => `${tool.id} ${tool.name}`), ["T1 List files", "T2 Browse Folder", "T3 Read a file", "T10 Propose a Build"]);
   for (const tool of body) {
     assert.ok(tool.name && tool.description, tool.key);
     assert.doesNotMatch(tool.description, /\n/);

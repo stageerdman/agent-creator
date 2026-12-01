@@ -38,6 +38,7 @@ async function dropKnowledge(id, path, text) {
   await mkdir(join(source, ".."), { recursive: true });
   await writeFile(source, text);
   await json("POST", `/api/agents/${id}/sections/knowledge/files`, { files: [{ path, size: text.length, source }] });
+  await call("POST", `/api/agents/${id}/build`); // the user presses Build: the copy is made
 }
 
 async function agentWithKnowledge(path, text) {

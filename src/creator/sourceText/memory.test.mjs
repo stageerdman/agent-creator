@@ -30,17 +30,21 @@ test("used files get a copy and a mark; unused, missing and binary ones say why"
   const disk = fakeDisk({ "/d/a.md": "alpha", "/d/b.bin": "x\0y" });
   const agents = createAgents({ store, engine: {}, readOriginal: disk.readOriginal });
   await agents.addFiles(id, [{ path: "unused.md", source: "/d/a.md" }]);
-  const { section } = await agents.assign(id, "knowledge", [
+  await agents.assign(id, "knowledge", [
     { path: "docs/a.md", source: "/d/a.md" }, { path: "b.bin", source: "/d/b.bin" }, { path: "moved.md", source: "/d/moved.md" },
   ]);
-  assert.deepEqual(section.map((file) => [file.path, file.text]), [["docs/a.md", "ok"], ["b.bin", "binary"], ["moved.md", null]]);
+  assert.deepEqual(disk.reads, [], "assigning reads nothing");
+  await agents.runBuild(id, {});
+  const marks = (await store.loadAgent(id)).files.filter((file) => file.feeds.length).map((file) => [file.path, file.text ?? null]);
+  assert.deepEqual(marks, [["docs/a.md", "ok"], ["b.bin", "binary"], ["moved.md", null]]);
   assert.equal(await store.readText(id, "sources/docs/a.md.txt"), "alpha");
   assert.ok(!(await exists(copyOnDisk(id, "unused.md"))), "a file no feed uses is not copied");
 
   disk.reads.length = 0;
   disk.files.set("/d/moved.md", Buffer.from("back"));
-  await agents.assign(id, "system-prompt", [{ path: "docs/a.md" }]);
-  assert.deepEqual(disk.reads, ["/d/moved.md"], "only the file without a mark is tried again");
+  await agents.runBuild(id, {});
+  assert.ok(disk.reads.includes("/d/moved.md"), "the file without a copy is tried again");
+  assert.ok(!disk.reads.includes("/d/a.md"), "a file with a good copy is not read again");
 });
 
 test("a gone file's copy goes at once; a removed one's at the rebuild", async () => {
@@ -48,6 +52,8 @@ test("a gone file's copy goes at once; a removed one's at the rebuild", async ()
   const disk = fakeDisk({ "/d/x.md": "x", "/d/y.md": "y" });
   const agents = createAgents({ store, engine: {}, readOriginal: disk.readOriginal });
   await agents.assign(id, "knowledge", [{ path: "x.md", source: "/d/x.md" }, { path: "y.md", source: "/d/y.md" }]);
+  await agents.putSource(id, "x.md", Buffer.from("x"));
+  await agents.putSource(id, "y.md", Buffer.from("y"));
   await agents.markProcessed(id, "knowledge", ["y.md"]);
 
   assert.equal((await agents.removeFile(id, "x.md")).state, "gone");
