@@ -13,6 +13,14 @@ Chrome: 1440x900 css at 2x = **2880x1800 PNG** (16:10), plus a WebP (quality 92)
 | `feature_03_their-exact-words_2x.png/.webp` | A quiet question ("They want to meet in the middle. Do I?"), Ines's answer, **Where from** open on `Negotiation Is a Conversation.pdf, p. 112`, the sentence underlined in firefly gold and joined by a thread |
 | `feature_04_one-file_2x.png/.webp` | One file with Ines's Fireflies DNA as its emblem, the three parts tucked behind it like a deck, the last fireflies slipping in at the folded corner, labelled **Coming next** |
 
+## Review (Magic UX, 2026-12-01)
+
+All four stills are signed off: `review/signoff.md`. **Steve:** the wording notes S1–S11 for
+`features.md` are in section 3 of that file. S1–S6 must be done before the page ships. Feature 4 only
+stays signed off if **Coming next** sits at title weight on the page. Background reading:
+`review/columbo.md` (how readers take in each slide), `review/merlin.md` (one wow per slide),
+`review/jony.md` (what changed in the scenes).
+
 ## Make them again
 
 ```
