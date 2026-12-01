@@ -139,7 +139,8 @@ const FLIES = (() => {
 const COUNT = Object.fromEntries(SECTIONS.map(s => [s, FLIES.filter(f => f.sec === s).length]));
 const KINDLE_END = Object.fromEntries(SECTIONS.map(s => [s, Math.max(...FLIES.filter(f => f.sec === s).map(f => f.kindle))]));
 let ROOST = null;   // section -> { x, y }, measured once from the real menu
-const roostOf = f => { const c = ROOST[f.sec], big = f.sec === 'knowledge'; return { x: c.x - (big ? 10 : 0) + f.ox * (big ? 36 : 9), y: c.y + f.oy * (big ? 14 : 6) }; };
+const roostOf = f => { const c = ROOST[f.sec], big = f.sec === 'knowledge'; return { x: c.x - (big ? 34 : 0) + f.ox * (big ? 58 : 9), y: c.y + f.oy * (big ? 16 : 6) }; };
+const dotR = f => (f.sec === 'knowledge' ? 1.25 : 1.8);
 
 function drawFlies(ctx, t) {
   const T = CLOCK0 + t * 1000;
@@ -172,11 +173,11 @@ function drawFlies(ctx, t) {
     }
     // 4. at the roost: dim until the build writes it, then lit (dotLook 'processed': .9 with a halo)
     const dk = t - f.kindle;
-    if (dk < 0) { ctx.globalCompositeOperation = 'source-over'; solid(ctx, to.x, to.y, 1.8, .32); continue; }
-    const b = flash(dk * 1000);
-    const halo = f.sec === 'knowledge' ? .07 : .3;   // 388 halos add up: keep the cluster a glow, not a blob
-    ctx.globalCompositeOperation = 'lighter'; sprite(ctx, spriteOf(FLY), to.x, to.y, 12 * (1 + .6 * b), halo + .45 * b);
-    ctx.globalCompositeOperation = 'source-over'; solid(ctx, to.x, to.y, 1.8, .9);
+    if (dk < 0) { ctx.globalCompositeOperation = 'source-over'; solid(ctx, to.x, to.y, dotR(f), .32); continue; }
+    const b = flash(dk * 1000), big = f.sec === 'knowledge';
+    const halo = big ? .04 : .3;   // 388 halos add up: keep the cluster a glow, not a blob
+    ctx.globalCompositeOperation = 'lighter'; sprite(ctx, spriteOf(FLY), to.x, to.y, (big ? 9 : 12) * (1 + .6 * b), halo + .4 * b);
+    ctx.globalCompositeOperation = 'source-over'; solid(ctx, to.x, to.y, dotR(f), big ? .75 : .9);
   }
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
 }
@@ -223,9 +224,16 @@ function setupA(doc) {
   for (const s of SECTIONS) lines[s].textContent = EMPTY;
   const roost = {};
   for (const s of SECTIONS) { const r = sections[s].querySelector('h2').getBoundingClientRect(); roost[s] = { x: 1380, y: r.top + r.height / 2 }; }
+  // Where the offered Build card and its button sit (shot 4 frames them; the record that replaces it is smaller)
+  sk.hidden = false; sk.classList.add('open'); you.textContent = Q1; replyP.innerHTML = mdHTML(A1, 999); log.append(you, reply);
+  const probe = buildCard({ doc, view: buildCardView({ instructions: 3, knowledge: 388, skills: 6, unused: 15, sec: 1500 }, NAME), onBuild() {} });
+  log.append(probe.el);
+  const cardAt = centre(probe.el.getBoundingClientRect()), btnAt = centre(probe.el.querySelector('button').getBoundingClientRect());
+  probe.el.remove(); you.remove(); reply.remove(); sk.hidden = true; sk.classList.remove('open');
   doc.body.classList.remove('split'); q('#name').textContent = '';
+  for (const s of SECTIONS) lines[s].textContent = '';
   ROOST = roost;
-  return { doc, q, sk, log, you, reply, replyP, box: q('#sketcher-box'), name: q('#name'), sections, lines, run,
+  return { doc, q, sk, log, you, reply, replyP, box: q('#sketcher-box'), name: q('#name'), sections, lines, run, cardAt, btnAt,
     words: run.querySelector('.run-words'), fill: run.querySelector('.run-fill'), sky: q('#sky'), card: null, cardKey: '', key: {} };
 }
 
@@ -342,7 +350,7 @@ function camera(t) {
   if (t < 6.5) return { page: 'A', c: clampCam(camAt(1113, 184, lerp(2.2, 2.26, seg(t, 5.3, 6.5)))) };
   if (t < 10.5) return { page: 'A', c: camAt(720, 405, lerp(1, 1.03, seg(t, 6.5, 10.5))) };
   if (t < 13) {
-    const p = A.card ? centre(A.card.el.getBoundingClientRect()) : { x: 192, y: 640 };
+    const p = A.cardAt;
     return { page: 'A', c: clampCam(camAt(p.x + 40, p.y - 8, lerp(2, 2.08, seg(t, 10.5, 13)))) };
   }
   if (t < 17) return { page: 'A', c: camAt(720, 405, lerp(1, 1.03, seg(t, 13, 17))) };
@@ -351,15 +359,16 @@ function camera(t) {
   if (t < 28) {
     const talk = talkCam();
     if (t < 26) return { page: 'B', c: clampCam({ ...talk, s: talk.s * lerp(1, 1.03, seg(t, 21.5, 26)) }) };
-    const cr = B.cite.getBoundingClientRect(), p = centre(cr);
-    return { page: 'B', c: clampCam(mix({ ...talk, s: talk.s * 1.03 }, camAt(p.x, p.y - 30, 2.6), ease(seg(t, 26, 27.4)))) };
+    // frame the passage and its file: the text column's left edge with a margin, cite in the middle
+    const cr = B.cite.getBoundingClientRect(), s9 = 2.45, cx = cr.left - 14 + W / 2 / s9;
+    return { page: 'B', c: clampCam(mix({ ...talk, s: talk.s * 1.03 }, camAt(cx, cr.top - 24, s9), ease(seg(t, 26, 27.4)))) };
   }
   return { page: 'B', c: camAt(720, 128 + (405 - 330) / 1.3, 1.3) };
 }
 function talkCam() {
   const top = B.logo.getBoundingClientRect().top - 12, bottom = B.box.getBoundingClientRect().bottom + 16;
   const s = Math.min(1.3, 700 / (bottom - top));
-  return { cx: 720, cy: (top + bottom) / 2 + 18 / s, s };
+  return { cx: 720, cy: (top + bottom) / 2 + 34 / s, s };
 }
 
 /* Cursor path per shot (page coords of the page on screen), with its press. */
@@ -371,11 +380,8 @@ function cursorAt(t, cam) {
     if (t > 1.85) { const k = ease(seg(t, 1.85, 2.9)); p.x += 70 * k; p.y += 46 * k; }
     return { ...p, scr: true };
   }
-  if (t >= 10.5 && t < 13 && A.card) {
-    const btn = t < 12.32 ? A.card.el.querySelector('button') : null;
-    const target = btn ? centre(btn.getBoundingClientRect()) : (cursorAt.lastBtn || { x: 300, y: 700 });
-    if (btn) cursorAt.lastBtn = target;
-    const startP = { x: target.x - 150, y: target.y - 110 }, k = ease(seg(t, 10.7, 12.0));
+  if (t >= 10.5 && t < 13) {
+    const target = A.btnAt, startP = { x: target.x - 150, y: target.y - 110 }, k = ease(seg(t, 10.7, 12.0));
     const p = { x: lerp(startP.x, target.x + 4, k), y: lerp(startP.y, target.y + 2, k) };
     if (t > 12.5) { const m = ease(seg(t, 12.5, 13)); p.x += 30 * m; p.y += 26 * m; }
     return { ...p, down: t >= 12.2 && t < 12.32 };

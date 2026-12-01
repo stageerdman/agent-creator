@@ -22,7 +22,13 @@ try {
   page.on('console', m => { if (m.type() === 'error') console.error('console:', m.text()); });
   await page.goto(`http://127.0.0.1:${port}/loop/scene.html`, { waitUntil: 'load' });
   await page.evaluate(() => window.ready);
-  const shot = async t => { await page.evaluate(t => window.renderAt(t), t); return page.screenshot({ type: 'png', animations: 'disabled', caret: 'hide' }); };
+  // Chrome now and then refuses one capture ("Unable to capture screenshot"): wait a beat and take it again.
+  const shot = async t => {
+    for (let k = 0; ; k++) {
+      try { await page.evaluate(t => window.renderAt(t), t); return await page.screenshot({ type: 'png', animations: 'disabled', caret: 'hide' }); }
+      catch (e) { if (k >= 4) throw e; console.error(`retry frame t=${t.toFixed(3)}: ${e.message.split('\n')[0]}`); await new Promise(r => setTimeout(r, 300)); }
+    }
+  };
 
   const frames = arg('frames');
   if (frames) {
