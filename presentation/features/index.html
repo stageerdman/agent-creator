@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Creator · Features</title>
+<meta name="description" content="Turn a life's work into someone you can ask. Four features of Agent Creator.">
+<style>
+/* Website-ready features section. Everything is scoped under .ac-features, so the <section>
+   and this <style> block can be dropped into the website as they are. No web fonts, no
+   network: the system font and the four stills next to this file. */
+.ac-features {
+  --field: #0B1410; --fly: #D8F26A; --text: #E8EFE0; --quiet: #8C9A90; --line: rgba(232,239,224,.10);
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  background: var(--field); color: var(--text); font-family: var(--font);
+  -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
+  padding: clamp(88px, 12vw, 160px) 24px clamp(96px, 12vw, 180px);
+}
+.ac-features * { box-sizing: border-box; }
+.ac-features h2, .ac-features .line, .ac-features .lede { text-wrap: balance; }
+.ac-features .head { max-width: 860px; margin: 0 auto clamp(72px, 10vw, 140px); text-align: center; }
+.ac-features .eyebrow { margin: 0 0 18px; font: 600 15px/1.2 var(--font); letter-spacing: .02em; color: var(--fly); }
+.ac-features h2 { margin: 0; font: 700 clamp(40px, 6.2vw, 72px)/1.05 var(--font); letter-spacing: -.025em; }
+.ac-features .lede { max-width: 640px; margin: 24px auto 0; font: 400 clamp(19px, 2vw, 23px)/1.45 var(--font); color: var(--quiet); }
+.ac-features .lede b { font-weight: 500; color: var(--text); }
+
+.ac-features .feature {
+  max-width: 1280px; margin: 0 auto; display: grid; align-items: center;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: clamp(40px, 5vw, 80px);
+}
+.ac-features .feature + .feature { margin-top: clamp(96px, 13vw, 180px); }
+.ac-features .feature:nth-of-type(even) { grid-template-columns: minmax(0, 8fr) minmax(0, 5fr); }
+.ac-features .feature:nth-of-type(even) .words { order: 2; }
+
+.ac-features .num { margin: 0 0 16px; font: 600 14px/1 var(--font); letter-spacing: .08em; color: var(--quiet); font-variant-numeric: tabular-nums; }
+.ac-features h3 { margin: 0; font: 700 clamp(32px, 3.6vw, 48px)/1.08 var(--font); letter-spacing: -.02em; }
+.ac-features h3 span { display: block; }
+.ac-features h3 .next { color: var(--fly); }
+.ac-features .line { margin: 20px 0 0; font: 500 clamp(20px, 1.8vw, 24px)/1.35 var(--font); letter-spacing: -.005em; }
+.ac-features .desc { margin: 18px 0 0; font: 400 17px/1.6 var(--font); color: var(--quiet); max-width: 34em; }
+.ac-features .desc b { font-weight: 500; color: var(--text); }
+
+.ac-features figure { margin: 0; }
+.ac-features figure img {
+  display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; border-radius: 22px;
+  box-shadow: 0 0 0 1px var(--line), 0 40px 90px -30px rgba(0,0,0,.7); background: var(--field);
+}
+
+.ac-features .demo { max-width: 860px; margin: clamp(96px, 12vw, 160px) auto 0; text-align: center; font: 400 14px/1.5 var(--font); color: var(--quiet); opacity: .8; }
+
+@media (max-width: 860px) {
+  .ac-features .feature, .ac-features .feature:nth-of-type(even) { grid-template-columns: 1fr; gap: 32px; }
+  .ac-features .feature:nth-of-type(even) .words { order: 0; }
+  .ac-features figure { order: -1; }
+  .ac-features figure img { border-radius: 16px; }
+}
+
+/* A quiet rise as each feature comes into view. Only when JS runs and motion is welcome. */
+@media (prefers-reduced-motion: no-preference) {
+  .ac-features.js .feature { opacity: 0; transform: translateY(32px); transition: opacity .9s ease, transform .9s cubic-bezier(.2,.7,.2,1); }
+  .ac-features.js .feature.in { opacity: 1; transform: none; }
+}
+
+/* Page frame for viewing this file on its own (not part of the section). */
+html, body { margin: 0; background: #0B1410; }
+</style>
+</head>
+<body>
+
+<section class="ac-features" id="features" aria-labelledby="ac-features-title">
+  <header class="head">
+    <p class="eyebrow">Agent Creator</p>
+    <h2 id="ac-features-title">Turn a life's work into someone you can ask.</h2>
+    <p class="lede">Their books, talks and notes, answering the way they think, with sources you can check. <b>On your Mac.</b></p>
+  </header>
+
+  <article class="feature" aria-labelledby="f1">
+    <div class="words">
+      <p class="num">01</p>
+      <h3 id="f1">One drop.</h3>
+      <p class="line">Drop the folder. Everything finds its place.</p>
+      <p class="desc">Drag a folder of their books, talks and notes onto Agent Creator. Every file lifts off as a firefly and flies to where it belongs: <b>who they are</b>, <b>what they know</b>, <b>what they can do</b>. No forms, no settings, no prompt to write.</p>
+    </div>
+    <figure>
+      <picture>
+        <source srcset="feature_01_one-drop_2x.webp" type="image/webp">
+        <img src="feature_01_one-drop_2x.png" width="2880" height="1800" decoding="async"
+             alt="A folder named Ines Duarte, just dropped. A stream of fireflies carrying file names splits into three and settles above Instructions, Knowledge and Skills.">
+      </picture>
+    </figure>
+  </article>
+
+  <article class="feature" aria-labelledby="f2">
+    <div class="words">
+      <p class="num">02</p>
+      <h3 id="f2"><span>Say what it's for.</span> <span>Press Build.</span></h3>
+      <p class="line">One question. Then one card you can read and change.</p>
+      <p class="desc">The Sketcher reads what you dropped and asks the one thing a folder can't tell it: who will ask, and when. Everything it decides lands on a single card, every part and every file. Press <b>Build</b>, and they're ready to talk.</p>
+    </div>
+    <figure>
+      <picture>
+        <source srcset="feature_02_say-what-its-for_2x.webp" type="image/webp">
+        <img src="feature_02_say-what-its-for_2x.png" width="2880" height="1800" loading="lazy" decoding="async"
+             alt="One card. The Sketcher asks: Who will ask Ines, and when? The answer: Me, before a deal. Below, Instructions, Knowledge and Skills with their counts, and one glowing Build button.">
+      </picture>
+    </figure>
+  </article>
+
+  <article class="feature" aria-labelledby="f3">
+    <div class="words">
+      <p class="num">03</p>
+      <h3 id="f3"><span>Their way of thinking.</span> <span>The page it stands on.</span></h3>
+      <p class="line">It thinks the way they think, and shows you the page.</p>
+      <p class="desc">Agent Creator reads the whole body of work for how the person thinks: what they believe, how they decide, the stories they come back to. It writes that down as plain instructions, drawn only from their material, and you can read and change every line. When an answer stands on their words, <b>Where from</b> shows the exact passage and file. When it's their view without a source, it says so.</p>
+    </div>
+    <figure>
+      <picture>
+        <source srcset="feature_03_their-exact-words_2x.webp" type="image/webp">
+        <img src="feature_03_their-exact-words_2x.png" width="2880" height="1800" loading="lazy" decoding="async"
+             alt="Asked whether to meet in the middle, Ines answers: Don't split the difference yet. Where from is open on Negotiation Is a Conversation.pdf, page 112, with the matching sentence underlined and joined to the answer by a thread of light.">
+      </picture>
+    </figure>
+  </article>
+
+  <article class="feature" aria-labelledby="f4">
+    <div class="words">
+      <p class="num">04</p>
+      <h3 id="f4">Ines, in one file. <span class="next">Coming next.</span></h3>
+      <p class="line">Who she is, what she knows, what she can do. One file to keep and hand on.</p>
+      <p class="desc">Today she already lives as plain, readable files on your Mac. Next, <b>Export</b> packs all of it into a single file you can keep, send to a colleague or bring back with <b>Import</b>. We're building it on a shared agent file standard, so any app that adopts the standard can open it too.</p>
+    </div>
+    <figure>
+      <picture>
+        <source srcset="feature_04_one-file_2x.webp" type="image/webp">
+        <img src="feature_04_one-file_2x.png" width="2880" height="1800" loading="lazy" decoding="async"
+             alt="A single file with Ines Duarte's firefly constellation as its emblem, the Knowledge, Instructions and Skills cards tucked behind it, the last fireflies slipping in at the corner. Labelled Coming next.">
+      </picture>
+    </figure>
+  </article>
+
+  <p class="demo">Ines Duarte is a negotiation coach we made up for this page. Her books, talks and notes are invented too.</p>
+</section>
+
+<script>
+(() => {
+  const root = document.querySelector('.ac-features');
+  if (!root || !('IntersectionObserver' in window)) return;
+  root.classList.add('js');
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+  }, { rootMargin: '0px 0px -12% 0px' });
+  root.querySelectorAll('.feature').forEach((f) => io.observe(f));
+})();
+</script>
+</body>
+</html>

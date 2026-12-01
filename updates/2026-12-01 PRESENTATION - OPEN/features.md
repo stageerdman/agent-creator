@@ -3,6 +3,22 @@
 Steve, 2026-12-01. Phase 4.1 of `update v1.md` in this folder. Shutter builds the
 pictures from the visual briefs (4.2).
 
+## Final words on the page (4.5, after Eraser's S1–S11)
+
+The page `presentation/features/index.html` ships these. They replace the drafts below
+where they differ.
+
+| # | Title | One-liner |
+|---|---|---|
+| 1 | One drop. | Drop the folder. Everything finds its place. (S5) |
+| 2 | Say what it's for. Press Build. | One question. Then one card you can read and change. (S2) |
+| 3 | Their way of thinking. The page it stands on. (S4) | It thinks the way they think, and shows you the page. (S3) |
+| 4 | Ines, in one file. **Coming next.** (S1, S11, at title weight) | Who she is, what she knows, what she can do. One file to keep and hand on. (S1) |
+
+- §1's description names the parts in plain words (*who they are, what they know, what they can do*) beside the still (S8).
+- §2's description reads "every part and every file" (S6).
+- A footnote says Ines Duarte and her material are invented.
+
 ## Where they sit
 
 ```
@@ -77,7 +93,7 @@ talk.
 lit from above. At the top, the Sketcher's question in the app's chat style:
 *"Who will ask Ines, and when?"* Under it, the user's answer: *"Me, before a deal."*
 Below, three quiet rows with counts: **Instructions** 12 files · **Knowledge** 31 files
-· **Skills** 3. At the bottom the **Build** button, the only bright thing in the frame,
+· **Skills** 3 skills. At the bottom the **Build** button, the only bright thing in the frame,
 with a faint glow as if a finger is about to press it. Crop tight to the card; the rest
 of the app is darkness. The picture should feel like the whole process is *this card*.
 
@@ -111,10 +127,6 @@ light connects the answer's key sentence to the underlined one. Crop to the answ
 the source card only; no chat list, no input field. The eye goes answer → thread →
 page, and the reader thinks "it's really her, and I can check."
 
-Optional small detail, bottom right, only if it doesn't crowd: the three capability
-words **Good at · Medium · Not trained for** as quiet chips, one lit. It says "it knows
-its limits" without a sentence. Cut it if the picture stops reading in two seconds.
-
 **Honesty:** real today, with care on the words.
 - Persona: one generation pass from the persona sources writes the name, the persona,
   the instructions and a background context, drawn only from those sources; hand edits
@@ -145,9 +157,9 @@ shared agent file standard, so any app that adopts the standard can open it too.
 
 **Visual brief for Shutter**
 *The pack, mid-air.* The three glowing parts from feature 1 (**Instructions**,
-**Knowledge**, **Skills**) fold together like cards into one small, solid file object,
-a single document icon with Ines's face constellation (her Fireflies DNA) as its
-emblem. Fireflies settle into it and go quiet. The file floats alone in the center,
+**Knowledge**, **Skills**) sit tucked behind one small, solid file object like a deck (only
+*Knowledge* readable), a single document icon with Ines's face constellation (her
+Fireflies DNA) as its emblem. A short trail of fireflies slips in at the folded corner. The file floats alone in the center,
 with a soft shadow. No app logos, no arrows to other apps, no "works with" row: we
 don't show what isn't true yet. A small, plain label under it in the app's type:
 **Coming next**.

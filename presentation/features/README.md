@@ -1,3 +1,15 @@
+# Features section
+
+**`index.html` is the finished section.** Open it straight from disk: it needs no server,
+no network and no web fonts. Everything is scoped under `<section class="ac-features">`, so
+the `<style>`, the `<section>` and the small `<script>` (a quiet rise on scroll, off for
+reduced motion) can be pasted into the website as they are, with the four `.webp`/`.png`
+files next to it. Final words: `updates/2026-12-01 PRESENTATION - OPEN/features.md`, top.
+
+`node presentation/features/check-page.mjs` opens it offline at 1440 and 390 px, fails on any
+page error, network request or broken image, and writes `review/page-desktop.png` and
+`review/page-phone.png`.
+
 # Feature visuals
 
 One staged still per core feature (brief: `updates/2026-12-01 PRESENTATION - OPEN/features.md`).
