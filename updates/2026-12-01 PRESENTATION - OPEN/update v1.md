@@ -66,4 +66,19 @@ engineers. They decide in seconds whether something is "for me".
 - [x] Phase 1b: Shutter builds and renders the video, and gives a URL. Changed: the app no longer serves it; the hand-off is one file, `presentation/loop-video/out/agent-creator_loop_30s.mov` (H.264, 1080p60), and the simulation source and renderer are in `presentation/loop-video/` (see its README)
 - [x] Phase 2: the one-liner (`one-liner.md`). 15 candidates, top 3, and a recommendation. Decision: the main page headline is **Turn a life's work into someone you can ask.** (it says *what* it is), with the sub-line *In their own words, with where every answer came from. On your Mac.* The video keeps *Drop in a life's work. Talk to it.* (it shows *how*). Short tag: **A life's work, on call.** *Their thinking, on call. Their words as proof.* goes to the trust section in phase 4.
 - [x] Phase 2 check (Columbo, "Columbo's check" in `one-liner.md`): the headline holds word for word. Rewrite the sub-line: don't promise "every answer" (persona answers have no source), name the material, and say it answers: *Their books, talks and notes, answering in their own words, with the source to check. On your Mac.* Never upgrade "On your Mac" to "private" or "offline".
-- [ ] Phase 3–4
+- [ ] Phase 3: the one-file HTML prototype (roadmap below)
+- [ ] Phase 4
+
+## Roadmap: phase 3, the one-file HTML prototype (Shutter)
+
+Deliverable: `presentation/prototype/agent-creator-prototype.html`, one self-contained file (inline CSS and JS,
+no server, no network) that opens by double-click and *is* the app's real front end on dummy data. It is not
+a lookalike: a build script takes the real pages from `src/server/public` and inlines them, so the prototype
+changes when the app changes (rebuild).
+
+| # | Phase | What it builds | Ends with (tests) |
+|---|---|---|---|
+| 3.1 | **Bundler** | `presentation/prototype/build.mjs`: reads the real pages (`agent-home.html`, `new-agent.html`, `agent-page.html`) and `app-background.css`, bundles each page's module script with esbuild into one IIFE, and writes one HTML with a small page router (`#/`, `#/new`, `#/agents/:id`). `location` / `history` in the app code point at a shim, so `/new` and `/agents/:id` become in-file pages | Build runs; the file has no `src=`/`href=` to anything outside itself; every page boots |
+| 3.2 | **Fake server** | One in-file `fetch` that answers the routes the core flow calls (agents list, agent, create, files, sources, Sketcher chat stream, Build run, Talk stream with sources, capabilities, quality, leave/save/draft), from state kept in `sessionStorage` so a page change keeps what you made | Unit test of the fake server's routes in Node |
+| 3.3 | **Dummy data + flow** | One clearly marked `DUMMY DATA` block at the top of the file: Ines Duarte (a negotiation coach, a life's work of talks, books and workshop notes) plus a few other invented agents; the files a drop brings; the Sketcher's lines; the Talk answers with their Where from passages | Playwright on `file://`: Home shows the agents; a simulated drop on New agent fills Instructions / Knowledge / Skills; Talk answers and opens Where from; **no console errors and zero non-`file:`/`data:` requests** |
+| 3.4 | **Check and ship** | Stills of each step checked by eye against the real app; README with how to rebuild and swap the data; push to main | `npm test` green, the file opens by double-click |
