@@ -537,8 +537,9 @@ panel, never on a tab, and never below the fold.
   background (solid, not glass), with a 1 px `--line` rule under it once the page is scrolled. On a long DNA
   tab it stays at the top. The same rule applies inside `#menu` on `/new`.
 - **At the gate**, on the agent page the problem rows stay in RAG files (one list per page). The header line says
-  `2 need you · 17 have text · Continue`. There's no extra `Show` button: pressing the disabled `Continue`
-  selects DNA (if needed), scrolls the first problem row to the top and puts
+  `2 need you · 17 have text · Continue`. There's no extra `Show` button. Pressing `Continue` (it's
+  `aria-disabled`, never `disabled`, so it still takes clicks and focus) or the words `2 need you` (the obvious
+  target; the same action, not a second control) selects DNA (if needed), scrolls the first problem row to the top and puts
   focus on its first fix. That is the existing §4.4 "focus jumps to the first fix" rule, now also across the tab.
 - **If the page opens and the run is already at the gate**, DNA is selected at once. That's a smart default,
   because the only thing to do is on DNA. In every other state Profile opens first, as today.
@@ -550,7 +551,8 @@ The run belongs to the agent, not to the page visit, so the "card" is wherever t
   same numbers. The run never stops for a page change (it already runs in the app).
 - **Home** (`agent-home.html`): while an agent has a run that isn't idle or done, its row's description slot
   shows **one state word** in `--text`, in place of the description: `Transcribing…` · `Reading…` ·
-  `Waiting…` · `Paused` · `[n] need you` · `Learning…`. There are no numbers and no buttons. This is a
+  `Waiting…` · `Paused` · `[n] need you` · `Learning…`. There are no buttons, and the only number is the
+  `need you` count, because it tells the user why to click. No counts or times. This is a
   pointer, not a second run (W6): the numbers and the actions live only under the name. When it ends, the
   description comes back.
 - An idle agent's row shows its description, as today. Nothing else.
@@ -626,6 +628,15 @@ The time line moves from the transcribing row (agent page only) to **under the r
 | Paused | `Resume` |
 | Gate · All set | `Continue` |
 
+- **No Start.** The run starts by itself when the drop's bytes are in (or on `Add…`), as in §0. Planned already
+  shows Stop. There's no hidden step.
+- **No confirm on Stop.** G16 "Stop asks the app" means the client asks the server to stop. The user is never
+  asked. `Resume` is the undo.
+- **The button's spot never moves.** The end button is pinned to the top-right of `section.run`, level with
+  the line's first row. The words take the width left of it and may wrap to a second row (at 320 px in `#menu`
+  the transcribing line does: `Transcribing interview.m4a on this Mac ·` / `about 17 min left`). I keep the
+  wrap rather than cut `on this Mac` (W4), because a pinned button is what makes Stop and Resume the same
+  spot. Never more than 2 rows; the time line sits under them.
 - **Stop** is the line's end word while anything runs (planned, transcribing, reading, waiting). It's the only
   button on the line: 13 px, `--text`, a 28 px tall hit area, right-aligned at the line's end. On `/new` it's on
   screen from the plan line on, so the wrong-folder Stop (behaviour 5) is one click within the first seconds.
@@ -657,7 +668,9 @@ The time line moves from the transcribing row (agent page only) to **under the r
    GET at once, then after 1, 2, 4 and 8 s, then every 10 s. If the GET says running → it listens again, and the
    line goes on. Stopped or unfinished → it draws Paused or the gate, because the server said so. If the app
    can't be reached for 30 s, the line says `Lost touch with the run · trying again` (`--quiet`, no button).
-   It never shows `Resume` while the truth is unknown, so it can't start a second run (W2).
+   It never shows `Resume` while the truth is unknown, so it can't start a second run (W2). **If it still
+  can't reach the app after 2 min**, it falls back to `Paused · k of n have text` with `Resume`, so the user is
+  never stuck. That's safe because a Resume on a run that is in fact going only joins it (contract note 10).
 4. **The `/new` handle** no longer carries run state (F1.1). The G3 notice is unchanged: one quiet notice, only
    at the gate, only when the user is in another app.
 
@@ -744,8 +757,14 @@ eye sees (design rule).
       without scrolling.
 - [ ] Agent page opened at the gate: DNA is selected and the first problem row is in view.
 - [ ] Press `Create` mid-run: the agent page shows the same state and the same `k of n` within 1 s, without a click.
-- [ ] Home mid-run: that agent's row shows the state word instead of its description, with no number and no
-      button; the word goes away when the run is done.
+- [ ] Home mid-run: that agent's row shows the state word instead of its description, with no button and no
+      number except `[n] need you`. The word goes away when the run is done.
+- [ ] Agent page at the gate, on Profile: clicking `Continue` (aria-disabled), pressing Enter on it, or clicking
+      `2 need you` each select DNA and put focus on the first fix.
+- [ ] At 320 px in `#menu`: the line has at most 2 rows, and Stop/Resume stay pinned top-right in the same
+      position in every state.
+- [ ] Server unreachable for 2 min: the line falls back to `Paused · …` with `Resume`. Resume then joins the
+      running run if there is one.
 - [ ] There's exactly one `section.run` per page, and no new toast, banner or badge anywhere.
 - [ ] Person test: points at the run within 3 s on `/new` and on the agent page.
 
