@@ -26,7 +26,7 @@ Everything below is that path and nothing else.
 | **Three different gates** | One component, `run-view.js`, in both homes. Same words, same order, same keys (roadmap: one way to do each thing). |
 | **Per-file Stop / Retry** | One `Stop` for the run. A retry can't fix a broken file, so it would be a dishonest button (Eraser's earlier "Try again only where it can work"). The one case a retry can fix, a timeout, retries by itself (§3.4). |
 | **A percent bar for the whole run** | Overall is a count and a time (`5 of 19 · about 6 min left`). Only the file being transcribed gets a thin line, because that's where "is it stuck?" happens (D2). |
-| **Two words for "not finished"** ("stopped" by the user vs. app quit vs. error) | One state, **Paused**, with its reason on the line. One action out: Continue. |
+| **Two words for "not finished"** ("stopped" by the user vs. app quit vs. error) | One state, **Paused**, with its reason on the line. One action out: ~~Continue~~ *Resume (replaced by Findability F3)*. |
 | **"Keep" as the fix word** | `Keep` is a finish word in this app (design rule: never reused for something smaller). The fix is **`Use it`**. |
 | **A confirm sheet for Read with Claude** | The cost and the cloud are said on the row, next to the button, before the click. The click is the yes (team rule: no "are you sure?" for something that only changes one file). |
 | **Showing the start of the text for failed files** | A failed file has no copy (`start: null`). An empty box would only repeat "no text". |
@@ -77,7 +77,8 @@ It takes `{ host, rowFor(path), stream, get }`, so it doesn't care which home it
 
 ### 2.1 On the agent page (Knowledge)
 
-- The status line is a `<p class="run-line">` at the top of the **RAG files** part, under its `h2`.
+- ~~The status line is a `<p class="run-line">` at the top of the **RAG files** part, under its `h2`.~~
+  *Replaced by Findability F1.2: the line sits under the agent's name, above the Profile/DNA tabs.*
 - The per-file state goes in the RAG row's note slot, where `Learning…` sits today (`file-row.js`
   `.row-note`). **No second list**: a file name still shows once on the DNA tab (Eraser D1).
 - `Add…` stays the last line of the list and works during a run (it adds to the run).
@@ -86,14 +87,16 @@ It takes `{ host, rowFor(path), stream, get }`, so it doesn't care which home it
 
 ### 2.2 On `/new` (Instructions, Skills, Knowledge at intake)
 
-- One **run card** in `#sketcher-log`, the same kind of `.card` as the Create card. It holds the status line
+- *Replaced by Findability F1.1: the run card is the run line under the agent's name in `#menu`, not a card
+  in `#sketcher-log`. The rest of this bullet is kept for the row rules only.*
+- ~~One **run card** in `#sketcher-log`~~, the same kind of `.card` as the Create card. It holds the status line
   at the top, then the rows (name + state, one line each). It's 320 px wide like the other cards, and the
   rows scroll inside it after 6 rows (`max-height` 6 × 32 px).
 - The card stays in the log where it was posted. It's never posted twice: new files join it.
 - **The card is the only place run states show on `/new`** (Eraser E6). The belt rows in the sections never
   show `Waiting`, marks or fixes.
 - **Card rows have no `Remove`.** The belt's `Remove` stays the one way to take a file off the agent.
-- **If the Sketcher panel is closed** when the run reaches the gate, the panel handle shows the status line's
+- *Replaced by Findability F1.1 (the handle always says `Sketcher`):* ~~**If the Sketcher panel is closed** when the run reaches the gate,~~ the panel handle shows the status line's
   short form, `2 need you`, in `--text`. It counts only files that need a choice, never files still running.
   One click on the handle opens the panel with the card scrolled so its first problem row is at the top, and
   focus on that row's first fix. While the run is still going, the handle shows nothing new (the ring on `/new`
@@ -109,7 +112,7 @@ When either home opens, it calls `GET …/workflows/:name` for the workflows tha
 | `idle` or `done` | Nothing new. RAG rows are at rest. No card. |
 | `running` | The status line and every row's state as they are now, then it keeps listening. |
 | `stopped` (at the gate) | The gate (§4), with every decision already made shown as made. |
-| unfinished (the app quit, or `Stop`) | **Paused** (§3.1), with `Continue`. **It never restarts by itself** (the Mac may be on battery). |
+| unfinished (the app quit, or `Stop`) | **Paused** (§3.1), with ~~`Continue`~~ `Resume` *(replaced by Findability F3)*. **It never restarts by itself** (the Mac may be on battery). |
 
 The file that was being transcribed when the app quit shows `Waiting` again. Everything finished keeps its
 mark.
@@ -119,6 +122,9 @@ mark.
 ## 3. Progress (b)
 
 ### 3.1 The status line (overall)
+
+*Replaced by Findability F2.1 (words) and F3 (one button per state): after a Stop the action is `Resume`,
+Done-Knowledge keeps the line until `Done · [n] files`. Where this table and F2.1 differ, F2.1 wins.*
 
 One line. 13 px, `--quiet`, `role=status`, `aria-live=polite`. One action at its end at most, as a row verb
 (13 px, underline on hover, always visible here because it's the line's purpose).
@@ -143,9 +149,9 @@ One line. 13 px, `--quiet`, `role=status`, `aria-live=polite`. One action at its
 `no-transcriber` is said once, on its grouped problem row (§4.1), never also on the status line (Eraser E3).
 
 - `on this Mac` shows **only in the plan** (said once: Columbo's privacy watch-out).
-- `Stop` → at once, **Paused**. The file being transcribed is stopped, and it starts again on Continue.
-  Nothing else is lost, so there's no confirm. Focus moves to `Continue`.
-- `Continue` (Paused) = the same `POST …/workflows/:name` again (roadmap: one route).
+- *Replaced by Findability F3:* ~~`Stop` → at once, **Paused**. … Focus moves to `Continue`.~~ After Stop the
+  button in the same spot is `Resume`, and focus stays on it.
+- *Replaced by Findability F3:* ~~`Continue` (Paused)~~ `Resume` = the same `POST …/workflows/:name` again (roadmap: one route).
 
 ### 3.2 Time left (long audio)
 
@@ -166,7 +172,7 @@ The state shows after the name, in the row's note slot, 13 px.
 |---|---|---|
 | `waiting` | `Waiting` | `--quiet` |
 | `reading` (PDF, text) | `Reading…` | `--quiet` |
-| `transcribing` | `Transcribing · about 4 min left` (same format as §3.2, from this file's `etaSec`) | `--text`. Plus the **time line** (below). |
+| `transcribing` | `Transcribing · about 4 min left` (same format as §3.2, from this file's `etaSec`) | `--text`. ~~Plus the **time line** (below).~~ *Replaced by Findability F2.3: one time line under the run line, none on the row.* |
 | `done`, ok | `Text ready` | `--quiet` |
 | `done`, doubtful | `Needs a look · [why]` | 6 px dot before the name in `--doubt`, words in `--text` |
 | `done`, failed | `No text · [why]` | 6 px dot in `#F2A08C`, words in `#F2A08C` |
@@ -375,7 +381,7 @@ Nothing in this design is without a goal.
   `Reading with Claude…` · `used` · `used by the Sketcher` · `taken out by the Sketcher` ·
   `[n] audio and video files` (the grouped row) ·
   `your text` · `Paste the text of [name]` · `Sends this PDF to Claude and uses tokens, for this file only` ·
-  `Couldn't reach Claude. Try again.` · `[n] need you` (handle).
+  `Couldn't reach Claude. Try again.` · ~~`[n] need you` (handle)~~ *(retired by Findability F7; the handle always says `Sketcher`)*.
 - **Reused:** `Learning…` · `Undo` · `taken out of [where]` · `still on this Mac` · `Couldn't change it. Try again.` ·
   `Couldn't save. Try again.` · `Add…`.
 - **Retired:** `gave no text` (the gate's marks replace it; `file-row.js` stops using it).
@@ -423,7 +429,8 @@ Nothing in this design is without a goal.
 - [ ] A 70-minute file shows `Transcribing · about [t] left` with the time line growing. Time left never goes up
       (unless files are added), never shows ≤ 0, and turns into `almost done`. The line stops at 95 %.
 - [ ] Another agent's run in the queue shows `Waiting for [Name]'s files`.
-- [ ] `Stop` → `Paused · k of n have text` at once. `Continue` goes on without reading finished files again.
+- [x] ~~`Stop` → `Paused · k of n have text` at once. `Continue` goes on…~~ *Replaced by Findability F10 (the F3
+      Stop/Resume test): after Stop the word is `Resume`, and Resume doesn't read finished files again.*
 - [ ] Quitting the app mid-run and opening the agent again shows Paused with the same marks. Nothing starts
       by itself.
 - [ ] At the gate: problems are on top, failed first. Each shows its mark word, its `whyOf` line and (if it has a
@@ -447,8 +454,8 @@ Nothing in this design is without a goal.
 - [ ] `Paused · …` after a stream error shows a plain line, never exception text (test with an `ENOENT`).
 - [ ] A 70-minute video (over 50 MB) reaches the gate in the Mac app.
 - [ ] A file that times out once goes again by itself. Only a second timeout makes a problem row.
-- [ ] With the Sketcher panel closed at the gate, the handle says `[n] need you`. One click opens the card at
-      the first problem, with focus on its first fix.
+- [x] ~~With the Sketcher panel closed at the gate, the handle says `[n] need you`…~~ *Replaced by Findability
+      F10 (the F1 handle test): the handle always says `Sketcher`; the gate shows on the run line under the name.*
 - [ ] The same gate (same DOM, same words) on the agent page and in the `/new` card.
 - [ ] Keyboard alone gets through the whole gate, and a screen reader reads each row as name, mark, why.
 - [ ] Checked by what the eye sees in an offscreen headless browser: the dots' colours, the 40 % name, the
@@ -539,7 +546,8 @@ panel, never on a tab, and never below the fold.
 - **At the gate**, on the agent page the problem rows stay in RAG files (one list per page). The header line says
   `2 need you · 17 have text · Continue`. There's no extra `Show` button. Pressing `Continue` (it's
   `aria-disabled`, never `disabled`, so it still takes clicks and focus) or the words `2 need you` (the obvious
-  target; the same action, not a second control) selects DNA (if needed), scrolls the first problem row to the top and puts
+  target; the same action, not a second control: a pointer target only, with no `button` role and no tab stop,
+  so keyboard and screen-reader users get `Continue` alone) selects DNA (if needed), scrolls the first problem row to the top and puts
   focus on its first fix. That is the existing §4.4 "focus jumps to the first fix" rule, now also across the tab.
 - **If the page opens and the run is already at the gate**, DNA is selected at once. That's a smart default,
   because the only thing to do is on DNA. In every other state Profile opens first, as today.

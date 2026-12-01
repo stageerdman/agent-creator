@@ -223,7 +223,8 @@ Each phase ends with its own tests and `npm test` green.
    start of its text; the four fixes; what is left before Continue; the AI's
    decisions shown as its own line.
    *Tests: each fix in the DOM calls its route and clears the row; Continue
-   is disabled with a visible reason until all are dealt with; failed files
+   is `aria-disabled` with a visible reason until all are dealt with, and
+   pressing it jumps to what's left; failed files
    offer no Use it; Read with Claude shows only for scanned PDFs; keyboard path
    through the gate; every item in `design-jony.md` §10 is checked.*
 9. **Ship.** `npm test` green, Start still opens the newest app, the Mac app
@@ -268,8 +269,8 @@ F3. **One Stop, one Resume, in the same spot.** Stop is on the run's line,
     and reopening the app, they find the paused run and resume it in 2 clicks
     or fewer from home.*
 F4. **Every state arrives by itself.** Running, need-you, paused, building
-    and done all show by themselves wherever the run is shown (the `/new`
-    handle too), including when a run was started somewhere else or the
+    and done all show by themselves wherever the run is shown (the Home
+    row word too), including when a run was started somewhere else or the
     stream drops.
     *Tests: walk audio, video and scanned PDF from drop to done and never press
     ⌘R. Start a run, go Home, come back: the run is there. Break the stream:
@@ -306,7 +307,7 @@ Answered by the design (`design-jony.md`), kept here so nobody reopens them:
 - Stop or retry one file? **No.** One `Stop` per run; only a timeout retries,
   by itself.
 - Resume by itself after the app quits? **No.** It shows Paused and waits for
-  `Continue`.
+  `Resume`.
 
 Still open:
 

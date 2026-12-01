@@ -165,9 +165,12 @@ they land, I tick the table below and sign.
 
 | ID | Done? | Where |
 |---|---|---|
-| J1 | | |
-| J2 | | |
-| J3 | | |
-| R-F1 | | |
-| R-F2 | | |
-| R-F3 | | |
+| J1 | yes | design §10: both items struck, each points to its F10 test (F3 Stop/Resume, F1 handle) |
+| J2 | yes | design §0, §2.1, §2.2 (card + handle), §2.3, §3.1 (header note + Stop/Continue bullets), §3.3 time line, §7 handle: each marked *Replaced by Findability …* |
+| J3 | yes | design F1.2: `2 need you` is a pointer target only, no `button` role, no tab stop |
+| R-F1 | yes | roadmap Open questions: "waits for `Resume`" |
+| R-F2 | yes | roadmap F4: "(the Home row word too)" |
+| R-F3 | yes | roadmap Phase 8 tests: `aria-disabled` with a visible reason, pressing it jumps to what's left |
+
+Made at integration by Columbo (captain), 1 Dec 2026, word for word from the rulings above. The verdict
+asked for text only, so with all six in, the Findability design and roadmap are **signed off** for Roadmap F1.
