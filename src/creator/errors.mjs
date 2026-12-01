@@ -66,6 +66,17 @@ export class Stopped extends Error {
   }
 }
 
+// Creating or talking to an agent whose files aren't built yet: the user
+// presses Build first. The server answers 409.
+export class NotBuilt extends Error {
+  constructor(id) {
+    super("Press Build first: the agent's files aren't built yet.");
+    this.name = "NotBuilt";
+    this.kind = "not-built";
+    this.id = id;
+  }
+}
+
 // Input the creator can't use, e.g. a file with no path.
 export class BadInput extends Error {
   constructor(message) {

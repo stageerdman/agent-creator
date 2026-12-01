@@ -116,3 +116,15 @@ export function feedFingerprint(id, name, files) {
   parts.sort((a, b) => (a[0] < b[0] ? -1 : 1));
   return createHash("sha1").update(JSON.stringify([id, name, parts])).digest("hex");
 }
+
+// Nothing left to do for this workflow: every file read, nothing to decide,
+// and the last finished build took this very feed. No files = nothing to build.
+export function isWorkflowBuilt(id, record, name) {
+  const files = workflowFiles(record.files ?? [], name);
+  if (!files.length) return true;
+  const waiting = files.some((file) => needsReading(file, null));
+  return !waiting && isClear(files) && record.workflows?.[name] === feedFingerprint(id, name, files);
+}
+
+// The agent may be created and talked to only when every workflow is built.
+export const isBuilt = (id, record) => WORKFLOWS.every((name) => isWorkflowBuilt(id, record, name));
