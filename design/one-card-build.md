@@ -38,8 +38,9 @@ right-aligned `Build`; `Started [time] · [n] files`; `Replaced below`; the `Cre
 - **OC Q-2 → always Profile**, except right after `Finish` (Chat). One rule, no memory to explain.
 - **OC Q-3 → one talk.** The Chat tab shows the agent's one talk (`talk[]`), whole. Earlier stored talks stay on disk,
   untouched, unshown (W-8).
-- **OC Q-4 → both stay.** `Agent built` is the chat's memory; the run spot's own built line (BM §8) is in a different
-  place and names failed files. Neither is a button.
+- **OC Q-4 → one finish sign (Eraser's call).** `Agent built` on the event line is the only "built". At that moment
+  the run spot drops BM §8's `Built · n files`: it shows nothing, or only `[n] had no text` when some files failed
+  (`--quiet`, no button). Two "built" signs in one frame would say the same fact twice.
 - **OC Q-5 → no way back to the Sketcher on `/new` after the build.** Not satisfied = keep talking, or `Finish` and use
   the agent page's `Sketcher` link. Eraser may overrule.
 - **OC Q-6 → nothing.** An answer with no sources shows nothing under it.
@@ -174,7 +175,7 @@ Starts when the **queue** has shown `built` (not the raw event), then holds **+0
 | 0 | If the panel is closed, it opens (today's open transition). |
 | 0–300 | Every Sketcher message, the Sketcher's lines and cards fade out. They get `hidden` (kept in the DOM, not deleted, never shown again on this screen). |
 | 150–450 | Header `Sketcher` cross-fades to the agent's name (`#sketcher-title`). |
-| 200–500 | The `Build started` line slides up to be the first line of the log and changes in place to **`• Agent built · 17:48`** (lit, 400ms cross-fade). |
+| 200–500 | The `Build started` line slides up to be the first line of the log and changes in place to **`• Agent built · 17:48`** (lit, 400ms cross-fade). The run spot shows no `Built ·` line; only `[n] had no text` if files failed (Q-4). |
 | 600 | Box unlocks; placeholder `Say hello to [Name]…`; `aria-label` `Message to [Name]`; focus in the box. The box breathes twice (today's M4 breath). |
 
 - Screen reader (one polite announcement): **`[Name] is built. Talk to [Name].`**
@@ -335,6 +336,7 @@ Never: a pressed card with a working button; two live cards; a card replay on re
 |---|---|---|
 | BM Build card title `Build [Name]`, rows Instructions/Knowledge/Skills, counts, `Not used · they stay put`, time `About … · on this Mac · you can stop it`, small right-aligned `Build` | `build-card.js`, `new-agent.html` `.card.build` CSS, BM §4.2 | Ask 1: one sentence, one green button. Roosts and run spot carry the facts |
 | `Started [time] · [n] files` | `startedText()`, BM §4.1 | Ask 5: `Build started` → `Agent built` |
+| Run spot `Built · [n] files` on a live finish (keeps only `[n] had no text` when files failed) | `run-model.js` built line, BM §8 / E4 | Q-4: `Agent built` is the one finish sign |
 | `Replaced below` | `buildCard().replaced`, BM §4.1 | One live card; the old one is simply removed |
 | `Create` card, `Creating…`, `after the build`, `Created. You can keep changing it.`, `Couldn’t create it. Try again.`, `showCreate`, `cardLine`, `offerCreate`, `lockCreate`, the P12 caps under the Create card | `left-side.js`, `new-agent.html`, BM §8–9 | Ask 4: `Finish` is the one finish |
 | Sketcher messages, cards and name after the build | `/new` left side | Ask 3 |
@@ -369,7 +371,7 @@ Each checks what the eye sees (DOM or pixels in an offscreen headless browser), 
 11. Finish card absent before the first answer, present after it, in `#finish-slot`, still visible after 10 more messages (in the viewport).
 12. Finish: one POST `/save` (double click too); `Agent completed · HH:MM` is the last log line; within 600ms ± 100 the agent page opens on Chat with the same lines.
 13. Finish error (mock 500): card stays live, `Couldn't finish. Press Finish to try again.`, focus on `Finish`.
-14. No `Create`, `Creating`, `after the build`, `Started ` + digits, `Replaced below` text on `/new` in any state.
+14. No `Create`, `Creating`, `after the build`, `Started ` + digits, `Replaced below`, `Built ·` text on `/new` in any state (a failed-file count `[n] had no text` may show).
 15. Reopen a built, not-finished draft: agent chat straight away, no animation, Finish card if ≥ 1 answer.
 16. Every acted-on card is a `.event`; no `button` above the newest card in the log.
 

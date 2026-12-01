@@ -217,7 +217,9 @@ Three signs, **all in one frame**, when the server says the build finished:
 No All lit, no celebration (X2). The roosts already lit up one by one as they were written.
 
 > **Sign 3 replaced by `design/one-card-build.md` §3.1–§3.2** (2026-12-01): the screen is paced by a display queue, then
-> the left side hands over to a chat with the new agent; `Create` is gone (the Finish card replaces it). Signs 1 and 2 stay.
+> the left side hands over to a chat with the new agent; `Create` is gone (the Finish card replaces it). **Sign 2 replaced too** (Eraser's Q-4 call): no `Built · n files`;
+> the event line `Agent built` is the one finish sign, and the run spot keeps only `[n] had no text` when files failed.
+> Sign 1 stays.
 
 **Mid-build drops (B10):** born in the meadow as `waiting`, never blink, never kindle, never join this build. The line adds
 `· 2 wait for the next build`. After Built, they're ordinary gathering files: the Sketcher may link them and offer a new

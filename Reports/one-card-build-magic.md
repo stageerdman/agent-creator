@@ -73,7 +73,7 @@ exists is shown long enough to be seen once.** It never means waiting for nothin
 | **from ~0.6 s** | Files that need text kindle one by one in their roost (FP steps 1–5, breathing on the shared clock), then First light (halo) | **each file ≥ 0.6 s** from kindle to First light, for the first 12 files only. After that, real speed |
 | **per roost** | When all its flies are lit, the roost **pulses together** (BM syncing) and the line says `Writing Knowledge · 31 files` | **≥ 1 full breath (2.4 s)** of pulse before `written` |
 | **per roost** | The pulse settles into steady glow with `written` under the title | **≥ 0.8 s** between two roosts turning `written`, so each one is seen landing on its own |
-| **~8 s** | The last roost is `written`. The run spot: `Built · 36 files` (BM §8). The event line changes in place to `Agent built · 17:48` and its dot lights (§3) | — |
+| **~8 s** | The last roost is `written`. The run spot: no `Built ·` line (Eraser's Q-4 call; only `[n] had no text` if files failed). The event line changes in place to `Agent built · 17:48` and its dot lights (§3) | — |
 | **+0.6 s** | Hold. Nothing moves. The witness sees the finished roosts once | **0.6 s** (one breath), then the hand-over (§2) |
 
 **Typical total:** about 8–10 s when the real work is instant. A real 25-minute build is not slowed at all, except
