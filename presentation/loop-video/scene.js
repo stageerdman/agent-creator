@@ -281,7 +281,8 @@ function renderA(t) {
   // Sketcher: open from the cut at 3 s; closed from the cut into the build (13 s), so the run line reads clear
   const skOn = t >= 3 && t < 13 && !ten;
   put(k, 'skOn', skOn, v => { a.sk.hidden = !v; a.sk.classList.toggle('open', v); });
-  put(k, 'skW', t >= 10.5 && t < 13 ? SK_W4 : SK_W, v => { a.sk.style.width = v + 'px'; });
+  // wide while the card is offered; back to normal as the record replaces it, so the log's lines stay in frame
+  put(k, 'skW', t >= 10.5 && t < 12.32 ? SK_W4 : SK_W, v => { a.sk.style.width = v + 'px'; });
   put(k, 'box', t >= 3.1 && t < 4.35 ? typed(Q1, t, 3.1, 4.3) : '', v => { a.box.value = v; });
   put(k, 'focus', t >= 3 && t < 4.4, v => a.box.classList.toggle('fake-focus', v));
   put(k, 'boxShadow', t >= 3 && t < 4.4 ? '0 0 18px rgba(216,242,106,.16)' : '', v => { a.box.style.boxShadow = v; });
@@ -361,8 +362,10 @@ function camera(t) {
   if (t < 10.5) return { page: 'A', c: camAt(720, 405, lerp(1, 1.03, seg(t, 6.5, 10.5))) };
   if (t < 13) {
     // the card in the middle of the frame (the page's left edge is the frame's at the start); the top edge
-    // stays in the gap between the reply's last line and the card, so no line is cut
-    const p = A.cardAt, s = (W / 2 / p.x) * lerp(1, 1.04, seg(t, 10.5, 13));
+    // stays in the gap between the reply's last line and the card, so no line is cut; close enough that the
+    // card fills the frame, never so close that its Build button leaves the bottom edge
+    const p = A.cardAt, gap = (p.textAbove + p.top) / 2;
+    const s = Math.min(W / 2 / p.x, (H - 6) / (p.bottom + 28 - gap) / 1.04) * lerp(1, 1.04, seg(t, 10.5, 13));
     return { page: 'A', c: camAt(p.x, (p.textAbove + p.top) / 2 + H / 2 / s, s) };
   }
   if (t < 17) return { page: 'A', c: camAt(720, 405, lerp(1, 1.03, seg(t, 13, 17))) };
