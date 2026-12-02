@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>Agent Creator</title>
+  <desc>The first light: one gold firefly heart, with a life's work of pale lights gathered round it on a dark glade tile.</desc>
+  <defs>
+    <linearGradient id="field" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#17251D"/>
+      <stop offset=".55" stop-color="#0B1410"/>
+      <stop offset="1" stop-color="#09110D"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#E8EFE0" stop-opacity=".24"/>
+      <stop offset=".5" stop-color="#E8EFE0" stop-opacity=".05"/>
+      <stop offset="1" stop-color="#E8EFE0" stop-opacity=".08"/>
+    </linearGradient>
+    <clipPath id="tile"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath>
+    <radialGradient id="spill">
+      <stop offset="0" stop-color="#D8F26A" stop-opacity=".11"/>
+      <stop offset="1" stop-color="#D8F26A" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="halo">
+      <stop offset="0" stop-color="#D8F26A" stop-opacity=".42"/>
+      <stop offset=".35" stop-color="#D8F26A" stop-opacity=".16"/>
+      <stop offset=".7" stop-color="#D8F26A" stop-opacity=".04"/>
+      <stop offset="1" stop-color="#D8F26A" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="heart">
+      <stop offset="0" stop-color="#F6FFD6"/>
+      <stop offset=".42" stop-color="#EEFAB8"/>
+      <stop offset=".8" stop-color="#D8F26A"/>
+      <stop offset="1" stop-color="#D2EE5E"/>
+    </radialGradient>
+    <radialGradient id="pale">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset=".22" stop-color="#F7FAF8"/>
+      <stop offset=".42" stop-color="#E6EEE8" stop-opacity=".85"/>
+      <stop offset=".62" stop-color="#E6EEE8" stop-opacity=".16"/>
+      <stop offset="1" stop-color="#E6EEE8" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feGaussianBlur stdDeviation="14"/>
+    </filter>
+  </defs>
+  <rect x="100" y="112" width="824" height="824" rx="185" fill="#000" opacity=".35" filter="url(#shadow)"/>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#field)"/>
+  <g clip-path="url(#tile)">
+    <circle cx="462" cy="480" r="420" fill="url(#spill)"/>
+    <g opacity=".72">
+      <circle cx="650" cy="519" r="67" fill="url(#pale)"/>
+      <circle cx="383" cy="623" r="60" fill="url(#pale)"/>
+      <circle cx="543" cy="352" r="53" fill="url(#pale)"/>
+      <circle cx="648" cy="672" r="46" fill="url(#pale)"/>
+      <circle cx="266" cy="491" r="41" fill="url(#pale)"/>
+      <circle cx="758" cy="391" r="36" fill="url(#pale)"/>
+    </g>
+    <circle cx="462" cy="480" r="210" fill="url(#halo)"/>
+    <circle cx="462" cy="480" r="66" fill="url(#heart)"/>
+  </g>
+  <rect x="101.5" y="101.5" width="821" height="821" rx="183.5" fill="none" stroke="url(#edge)" stroke-width="3"/>
+</svg>

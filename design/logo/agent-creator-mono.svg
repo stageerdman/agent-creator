@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="824" height="824" viewBox="100 100 824 824">
+  <title>Agent Creator, one colour (follows currentColor; for light and dark text, templates and tint modes)</title>
+  <g fill="currentColor">
+    <g opacity=".4">
+      <circle cx="650" cy="519" r="34"/>
+      <circle cx="383" cy="623" r="30"/>
+      <circle cx="543" cy="352" r="27"/>
+      <circle cx="648" cy="672" r="23"/>
+      <circle cx="266" cy="491" r="21"/>
+      <circle cx="758" cy="391" r="18"/>
+    </g>
+    <circle cx="462" cy="480" r="84"/>
+  </g>
+</svg>
