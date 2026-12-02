@@ -36,7 +36,11 @@ async function bundle(code, file) {
   return r.outputFiles[0].text;
 }
 
-const pages = { css: readFileSync(join(pub, 'app-background.css'), 'utf8') };
+// The app's logo in the tab, inlined: the same 16 and 32 px marks the app serves. The runtime writes them
+// into the head with the page (inside the pages data, so the dummy data block stays at the top of the file).
+const icon = size => `<link rel="icon" type="image/png" sizes="${size}x${size}" href="data:image/png;base64,`
+  + readFileSync(join(pub, `favicon-${size}.png`)).toString('base64') + '">';
+const pages = { css: readFileSync(join(pub, 'app-background.css'), 'utf8'), icons: icon(16) + icon(32) };
 if (/url\(/.test(pages.css)) throw new Error('app-background.css has url(): inline it first');
 for (const [key, file] of Object.entries(PAGES)) {
   const html = readFileSync(join(pub, file), 'utf8');
@@ -65,7 +69,7 @@ const head = data + '\n/* ---- the app\'s pages, built from src/server/public (d
 if (/<\/script|<!--/i.test(head)) throw new Error('the head script holds </script or <!--');
 
 const out = '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
-  + '<meta name="viewport" content="width=device-width, initial-scale=1">\n<link rel="icon" href="data:,">\n'
+  + '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
   + '<!-- Agent Creator prototype: one file, dummy data, no network. Built by presentation/prototype/build.mjs. -->\n'
   + '<script>\n' + head + '\n</script>\n';
 writeFileSync(OUT, out);

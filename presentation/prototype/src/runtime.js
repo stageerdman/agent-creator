@@ -275,6 +275,6 @@
   const page = path === '/new' ? 'new' : path.startsWith('/agents/') ? 'agent' : path === '/settings' ? 'settings' : 'home';
   const p = PAGES[page];
   document.addEventListener('DOMContentLoaded', page === 'new' ? onNew : () => {});
-  document.write('<title>' + p.title + '</title><style>' + PAGES.css + '</style><style>' + p.style + '</style></head><body>' + p.body
+  document.write(PAGES.icons + '<title>' + p.title + '</title><style>' + PAGES.css + '</style><style>' + p.style + '</style></head><body>' + p.body
     + '<script type="module">' + p.script + '<\/script></body></html>');
 })();

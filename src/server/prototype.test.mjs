@@ -37,6 +37,15 @@ test('prototype: the pages are the app’s own (styles, words)', { skip: !html &
   for (const gone of ['Not created yet', 'Past talks', 'Replaced below']) assert.ok(!html.includes(gone), gone);
 });
 
+test('prototype: the tab shows the app’s logo (16 and 32 px marks, inlined)', { skip: !html && 'not built' }, () => {
+  for (const size of [16, 32]) {
+    const b64 = readFileSync(join(root, 'design', 'logo', 'png', `agent-creator-${size}.png`)).toString('base64');
+    const tag = `<link rel="icon" type="image/png" sizes="${size}x${size}" href="data:image/png;base64,${b64}">`;
+    assert.ok(html.includes(JSON.stringify(tag).slice(1, -1).replace(/</g, '\\u003c')), `${size} px mark`);
+  }
+  assert.match(readFileSync(join(dir, 'src', 'runtime.js'), 'utf8'), /document\.write\(PAGES\.icons \+ '<title>'/, 'written into the head');
+});
+
 test('prototype: no prefilled boxes (a prototype shows only what the app shows)', { skip: !html && 'not built' }, () => {
   assert.ok(!/box\.value\s*=\s*I\./.test(html), 'a box is prefilled from the dummy data');
 });

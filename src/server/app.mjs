@@ -56,6 +56,10 @@ export function createApp(engine, { store = createAgentStore(), embedder, transc
     // The home's mock sets (0, 1, 10, 50), in the real /api/agents shape: `/?demo=50`.
     // The one screen background every page links first (Reports/launch-and-glass.md).
     "GET /app-background.css": staticFile("app-background.css", "text/css; charset=utf-8"),
+    // The app's logo in the tab: the hand-drawn 16 and 32 px marks (copies of design/logo/png).
+    "GET /favicon-16.png": staticFile("favicon-16.png", "image/png"),
+    "GET /favicon-32.png": staticFile("favicon-32.png", "image/png"),
+    "GET /favicon.ico": staticFile("favicon-32.png", "image/png"),
     "GET /mock/home/:count": async (_req, res, { params }) => sendJson(res, 200, homeAgents(params.count).map(summary)),
     ...Object.fromEntries(PAGE_MODULES
       .map((name) => [`GET /${name}.js`, staticFile(`${name}.js`, "text/javascript; charset=utf-8")])),
