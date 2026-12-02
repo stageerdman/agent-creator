@@ -37,10 +37,12 @@ update (`principles/magic-ux/design-rules.md`).
 ## Status
 
 - [x] Phase 1: research (`Reports/agent-creator-logo-research.md`)
-- [ ] Phase 2: magic idea (`design/logo/magic.md`)
-- [ ] Phase 3: directions and pick (`design/logo/directions/`, `agent-creator.svg`)
-- [ ] Phase 4: strip down and sign-off (`design/logo/review/eraser.md`)
-- [ ] Phase 5: export (SVG, PNG 16–1024, `.icns`), commit and push
+- [x] Phase 2: magic idea (`design/logo/magic.md`): "the first light"
+- [x] Phase 3: directions and pick (`design/logo/directions/`, `agent-creator.svg`): B, moonlit gathering
+- [x] Phase 4: strip down and sign-off (`design/logo/review/eraser.md`): signed off at integration by Columbo with Eraser's checklist, nothing cut
+- [x] Phase 5: export (SVG, PNG 16–1024, `.icns`, `preview.png`), rebuild checked to be byte-identical, committed and pushed
+
+**Closed 2026-12-02.** Next (not part of this update): copy `png/agent-creator-1024.png` and `AgentCreator.icns` into `src-tauri/icons/` and rebuild the Mac app. That belongs to the native-shell owner.
 
 ## Decisions so far
 
