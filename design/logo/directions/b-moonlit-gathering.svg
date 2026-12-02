@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>Agent Creator: direction B, the first light with a moonlit gathering</title>
+  <defs>
+    <linearGradient id="field" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#17251D"/>
+      <stop offset=".55" stop-color="#0B1410"/>
+      <stop offset="1" stop-color="#09110D"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#E8EFE0" stop-opacity=".22"/>
+      <stop offset=".5" stop-color="#E8EFE0" stop-opacity=".05"/>
+      <stop offset="1" stop-color="#E8EFE0" stop-opacity=".08"/>
+    </linearGradient>
+    <radialGradient id="spill">
+      <stop offset="0" stop-color="#D8F26A" stop-opacity=".10"/>
+      <stop offset="1" stop-color="#D8F26A" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="heart">
+      <stop offset="0" stop-color="#F6FFD6"/>
+      <stop offset=".14" stop-color="#F3FBD2"/>
+      <stop offset=".29" stop-color="#D8F26A"/>
+      <stop offset=".45" stop-color="#D8F26A" stop-opacity=".30"/>
+      <stop offset=".7" stop-color="#D8F26A" stop-opacity=".07"/>
+      <stop offset="1" stop-color="#D8F26A" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="pale">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset=".22" stop-color="#F7FAF8"/>
+      <stop offset=".42" stop-color="#E6EEE8" stop-opacity=".85"/>
+      <stop offset=".62" stop-color="#E6EEE8" stop-opacity=".16"/>
+      <stop offset="1" stop-color="#E6EEE8" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feGaussianBlur stdDeviation="14"/>
+    </filter>
+  </defs>
+  <rect x="100" y="112" width="824" height="824" rx="185" fill="#000" opacity=".35" filter="url(#shadow)"/>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#field)"/>
+  <rect x="101.5" y="101.5" width="821" height="821" rx="183.5" fill="none" stroke="url(#edge)" stroke-width="3"/>
+  <circle cx="462" cy="480" r="420" fill="url(#spill)"/>
+  <g opacity=".72">
+    <circle cx="650" cy="519" r="67" fill="url(#pale)"/>
+    <circle cx="383" cy="623" r="60" fill="url(#pale)"/>
+    <circle cx="543" cy="352" r="53" fill="url(#pale)"/>
+    <circle cx="648" cy="672" r="46" fill="url(#pale)"/>
+    <circle cx="266" cy="491" r="41" fill="url(#pale)"/>
+    <circle cx="758" cy="391" r="36" fill="url(#pale)"/>
+  </g>
+  <circle cx="462" cy="480" r="214" fill="url(#heart)"/>
+</svg>
