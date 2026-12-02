@@ -154,10 +154,16 @@ test("the status mid-run shows each file's step", async () => {
 // A media file whose transcription waits until the caller's signal aborts.
 function hangingRunner(id) {
   const memory = createSourceMemory({ store, readOriginal });
+  // `reached` resolves once the hanging file is being read, so a test stops it
+  // mid-read and not before (a fixed wait lost that race when the suite ran on load).
+  let reach;
+  const reached = new Promise((resolve) => (reach = resolve));
   const transcribe = (_path, { signal }) => new Promise((_resolve, reject) => {
     signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+    reach();
   });
-  return createWorkflowRunner({ store, memory, transcriber: { transcribe, probeDuration: async () => 40 }, builders: { knowledge: async () => ({}) }, lane: createLane(), seenOf: async () => null });
+  const runner = createWorkflowRunner({ store, memory, transcriber: { transcribe, probeDuration: async () => 40 }, builders: { knowledge: async () => ({}) }, lane: createLane(), seenOf: async () => null });
+  return Object.assign(runner, { reached });
 }
 const tick = () => new Promise((resolve) => setTimeout(resolve, 20));
 
@@ -166,7 +172,7 @@ test("a watcher leaving does not stop the run; stop does, and the run is paused"
   const live = hangingRunner(id);
   const watcher = new AbortController();
   const running = live.run(id, "knowledge", { signal: watcher.signal });
-  await tick();
+  await live.reached;
   watcher.abort();
   await tick();
   assert.equal((await live.status(id, "knowledge")).state, "running");

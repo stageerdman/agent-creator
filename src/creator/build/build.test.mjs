@@ -22,9 +22,13 @@ const media = (path, feeds) => file(path, feeds, { text: "media" });
 // `transcribe` may hang until aborted (`hang: true`) or fail for `fail` paths.
 function makeBuild({ hang = false, fail = [], clock } = {}) {
   const calls = [];
+  // `reached` resolves once a hanging file is being read, so Stop lands mid-read
+  // (a fixed wait lost that race when the whole suite ran in parallel).
+  let reach;
+  const reached = new Promise((resolve) => (reach = resolve));
   const transcribe = (path, { signal }) => {
     calls.push(path);
-    if (hang) return new Promise((_resolve, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true }));
+    if (hang) return new Promise((_resolve, reject) => (signal.addEventListener("abort", () => reject(signal.reason), { once: true }), reach()));
     if (fail.includes(path)) return Promise.reject(new CantExtract(path, "no-audio"));
     return Promise.resolve({ text: `words of ${path}`, verdict: "ok" });
   };
@@ -33,7 +37,7 @@ function makeBuild({ hang = false, fail = [], clock } = {}) {
   const builders = { instructions: builder("instructions"), knowledge: builder("knowledge"), skills: builder("skills") };
   const memory = createSourceMemory({ store, readOriginal });
   const phases = createPhases({ store, memory, transcriber: { transcribe, probeDuration: async () => 30 }, builders, lane: createLane(), seenOf: async () => null });
-  return { build: createBuild({ store, phases, clock }), calls, built };
+  return { build: createBuild({ store, phases, clock }), calls, built, reached };
 }
 
 async function agentWith(files) {
@@ -107,7 +111,7 @@ test("Stop pauses the whole Build; after a restart it is still paused and Resume
   const id = await agentWith([file("a.md", ["instructions"]), media("t.mp3", ["rag"])]);
   const first = makeBuild({ hang: true });
   const running = first.build.run(id, {});
-  await tick();
+  await first.reached;
   assert.equal((await first.build.status(id)).state, "running");
   assert.equal(first.build.stop(id), true);
   await assert.rejects(running, { kind: "cancelled", cut: { path: "t.mp3", name: "t.mp3", elapsedSec: 0 } });
