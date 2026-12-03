@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <title>Agent Creator · loop scene</title>
-<!-- The 30 s loop, as a scene: the app's two real pages in iframes, driven frame by frame by scene.js.
+<!-- The 50 s loop (v3), as a scene: her talk and her folder are drawn here (invented, dummy content); the drop,
+     the field and the chat are the app's two real pages in iframes. All driven frame by frame by scene.js.
      Open /loop/scene.html?t=12.3 to look at one moment; render.mjs calls window.renderAt(t) per frame. -->
 <style>
   html, body { margin: 0; width: 1440px; height: 810px; overflow: hidden; background: #0B1410; }
@@ -11,43 +12,95 @@
   iframe { position: absolute; left: 0; top: 0; width: 1440px; height: 810px; border: 0; transform-origin: 0 0; background: #0B1410; }
   #fx { position: absolute; inset: 0; width: 1440px; height: 810px; pointer-events: none; }
   #ui { position: absolute; inset: 0; pointer-events: none; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", Inter, system-ui, sans-serif; }
+
+  /* Her folder (shots 1-3): a desktop and one Finder-like window, no sidebar, toolbar, count or path bar */
+  #finder { position: absolute; left: 0; top: 0; width: 1440px; height: 810px; transform-origin: 0 0; }
+  /* the desktop behind it: screen-sized, never zoomed (a zoomed desktop is a layer of many thousand px), it only slides */
+  #desk { position: absolute; left: 0; top: 0; width: 1500px; height: 810px;
+    background: radial-gradient(1100px 700px at 720px 50%, #1A201D 0%, #121614 60%, #0E1110 100%); }
+  #win { position: absolute; left: 160px; top: 36px; width: 1120px; height: 590px; border-radius: 11px; overflow: hidden;
+    background: #1D211F; box-shadow: 0 0 0 1px rgba(255,255,255,.09), 0 28px 70px rgba(0,0,0,.55); }
+  #win.zoomed { box-shadow: none; border-radius: 0; }
+  #win.zoomed .bar, #win.zoomed .tile:not(.hero), #win.zoomed .hero .name { display: none; }
+  #win .bar { position: absolute; left: 0; right: 0; top: 0; height: 38px; background: #262B28; border-bottom: 1px solid rgba(0,0,0,.35); }
+  #win .bar i { position: absolute; top: 13px; width: 12px; height: 12px; border-radius: 50%; }
+  #win .bar i:nth-child(1) { left: 14px; background: #FF5F57; } #win .bar i:nth-child(2) { left: 34px; background: #FEBC2E; } #win .bar i:nth-child(3) { left: 54px; background: #28C840; }
+  #wtitle { position: absolute; left: 0; right: 0; top: 0; line-height: 38px; text-align: center; color: #D9DED9; font: 600 13px/38px -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
+  #win .content { position: absolute; left: 0; right: 0; top: 38px; bottom: 0; overflow: hidden; }
+  #grid { position: absolute; left: 0; top: 0; width: 1120px; }
+  .tile { position: absolute; width: 180px; height: 150px; }
+  .tile .sel { position: absolute; left: 6px; top: 4px; width: 168px; height: 108px; border-radius: 7px; background: rgba(255,255,255,.13); opacity: 0; }
+  .tile .thumb { position: absolute; left: 10px; top: 8px; width: 160px; height: 100px; display: flex; align-items: flex-end; justify-content: center; transform-origin: 50% 50%; }
+  .tile canvas { display: block; }
+  .tile .vid { width: 160px; height: 90px; border-radius: 3px; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
+  .tile .scan { width: 128px; height: 92px; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
+  .tile .name { position: absolute; left: 4px; right: 4px; top: 114px; text-align: center; }
+  .tile .name span { display: inline-block; max-width: 160px; padding: 1px 6px; border-radius: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: top;
+    color: rgba(237,239,230,.5); font: 400 13px/17px -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
+  .cover { position: relative; width: 66px; height: 98px; box-sizing: border-box; padding: 10px 7px 0; border-radius: 1px 3px 3px 1px; box-shadow: 0 3px 9px rgba(0,0,0,.5), inset 3px 0 0 rgba(0,0,0,.18); text-align: left; }
+  .cover b { display: block; font: 600 10.5px/1.12 "New York", "Iowan Old Style", Georgia, serif; letter-spacing: .01em; }
+  .cover small { position: absolute; left: 7px; bottom: 8px; font: 500 5.5px/1 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; opacity: .8; }
+  .doc { position: relative; width: 74px; height: 96px; background: #E9EBE4; clip-path: polygon(0 0, 76% 0, 100% 18%, 100% 100%, 0 100%); box-shadow: 0 2px 8px rgba(0,0,0,.4); }
+  .doc::before { content: ""; position: absolute; right: 0; top: 0; width: 24%; height: 18%; background: linear-gradient(225deg, transparent 50%, #C9CCC3 50%); }
+  .doc::after { content: ""; position: absolute; left: 11px; right: 11px; top: 24px; bottom: 14px;
+    background: repeating-linear-gradient(180deg, rgba(40,48,44,.32) 0 2px, transparent 2px 7px); }
+  .doc.pdf::after { top: 20px; background: linear-gradient(180deg, rgba(40,48,44,.5) 0 4px, transparent 4px 9px), repeating-linear-gradient(180deg, rgba(40,48,44,.26) 0 2px, transparent 2px 6px) 0 9px / 100% 100% no-repeat; }
+  .doc.md::after { background: repeating-linear-gradient(180deg, rgba(40,48,44,.32) 0 2px, transparent 2px 7px) 0 0 / 70% 100% no-repeat, repeating-linear-gradient(180deg, transparent 0 14px, rgba(40,48,44,.32) 14px 16px, transparent 16px 21px); }
+
+  /* Shot 1: the player bar of her talk (only the time, from the pause on) and the pause mark */
+  #player { position: absolute; left: 0; right: 0; bottom: 0; height: 90px; background: linear-gradient(180deg, transparent, rgba(0,0,0,.45)); }
+  #player .track { position: absolute; left: 28px; right: 28px; bottom: 22px; height: 3px; border-radius: 2px; background: rgba(237,239,230,.22); }
+  #player .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; background: rgba(237,239,230,.85); }
+  #player .knob { position: absolute; top: -4px; width: 11px; height: 11px; margin-left: -5.5px; border-radius: 50%; background: #EDEFE6; }
+  #ptime { position: absolute; left: 28px; bottom: 34px; color: rgba(237,239,230,.85); font-size: 15px; font-variant-numeric: tabular-nums; }
+  #pause { position: absolute; left: 684px; top: 369px; width: 72px; height: 72px; border-radius: 50%; background: rgba(0,0,0,.42); }
+  #pause i { position: absolute; top: 22px; width: 8px; height: 28px; border-radius: 2px; background: rgba(237,239,230,.9); }
+  #pause i:first-child { left: 25px; } #pause i:last-child { left: 39px; }
+
+  /* Shot 3: the drag image, a stack of the selected files with its badge */
+  #stack { position: absolute; left: 0; top: 0; width: 1px; height: 1px; transform-origin: 0 0; }
+  #stack canvas { position: absolute; box-shadow: 0 6px 16px rgba(0,0,0,.5); opacity: .92; }
+  #stack .badge { position: absolute; left: 64px; top: -34px; min-width: 30px; height: 26px; padding: 0 8px; box-sizing: border-box; border-radius: 13px; background: #FF3B30; color: #fff;
+    font: 600 14px/26px -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; text-align: center; box-shadow: 0 2px 6px rgba(0,0,0,.4); }
+
+  /* Shot 4: the three homes' dim labels (20 px of 1080 = 15 css, 45 %) */
+  #homes span { position: absolute; top: 0; left: 0; width: 200px; margin-left: -100px; text-align: center; color: #EDEFE6; font-size: 15px; font-weight: 500; letter-spacing: .02em; }
+
   #cursor { position: absolute; left: 0; top: 0; width: 22px; height: 33px; transform-origin: 0 0; filter: drop-shadow(0 2px 3px rgba(0,0,0,.45)); }
-  #folder { position: absolute; left: 0; top: 0; width: 120px; transform-origin: 50% 40%; text-align: center; }
-  #folder svg { width: 84px; height: 70px; display: block; margin: 0 auto; filter: drop-shadow(0 6px 14px rgba(0,0,0,.45)); }
-  #folder .label { display: inline-block; margin-top: 6px; padding: 2px 8px; border-radius: 5px; background: rgba(43,108,226,.92); color: #fff; font: 500 13px/1.3 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; white-space: nowrap; }
-  #folder .badge { position: absolute; right: 6px; top: -8px; min-width: 26px; height: 26px; padding: 0 7px; box-sizing: border-box; border-radius: 13px; background: #FF3B30; color: #fff; font: 600 13px/26px -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
-  /* One caption per shot (v2): 64 px of 1080 = 48 css, weight 600, #EDEFE6, its baseline on y 679 css (905 of 1080; scene.js places it) */
+  /* One caption per shot: 64 px of 1080 = 48 css, weight 600, #EDEFE6, its baseline on y 679 css (905 of 1080; scene.js places it) */
   .title { position: absolute; left: 0; right: 0; margin: 0; text-align: center; color: #EDEFE6; font-weight: 600; font-size: 48px; line-height: 1.2; letter-spacing: -.01em;
     text-shadow: 0 2px 18px rgba(0,0,0,.75), 0 0 2px rgba(0,0,0,.5); white-space: nowrap; }
   #end { position: absolute; left: 0; right: 0; top: 0; text-align: center; }
   #end h1 { margin: 0; color: #EDEFE6; font-weight: 600; font-size: 48px; line-height: 1.2; letter-spacing: -.01em; }
   #end p { margin: 14px 0 0; color: #8C9A90; font-weight: 400; font-size: 18px; }
+  /* The seam: everything fades from and to the field's own dark */
+  #dark { position: absolute; inset: 0; background: #0B1410; pointer-events: none; }
 </style>
 </head>
 <body>
 <div id="stage">
   <iframe id="A" src="/new-agent.html" scrolling="no"></iframe>
   <iframe id="B" src="/agent-page.html" scrolling="no"></iframe>
+  <div id="desk"></div>
+  <div id="finder">
+    <div id="win">
+      <div class="bar"><i></i><i></i><i></i><div id="wtitle">Ines Duarte</div></div>
+      <div class="content"><div id="grid"></div></div>
+    </div>
+  </div>
   <canvas id="fx"></canvas>
   <div id="ui">
-    <div id="folder">
-      <svg viewBox="0 0 84 70" aria-hidden="true">
-        <defs>
-          <linearGradient id="fb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6CC3F7"/><stop offset="1" stop-color="#3E9BE6"/></linearGradient>
-          <linearGradient id="ff" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8AD3FA"/><stop offset="1" stop-color="#4FA9EC"/></linearGradient>
-        </defs>
-        <path d="M4 10a5 5 0 0 1 5-5h20l6 6h40a5 5 0 0 1 5 5v44a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z" fill="url(#fb)"/>
-        <path d="M4 22a5 5 0 0 1 5-5h66a5 5 0 0 1 5 5v38a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z" fill="url(#ff)"/>
-        <path d="M4 22a5 5 0 0 1 5-5h66a5 5 0 0 1 5 5v1H4z" fill="rgba(255,255,255,.35)"/>
-      </svg>
-      <span class="label">Ines Duarte</span>
-    </div>
+    <div id="player"><div class="track"><div class="fill"></div><div class="knob"></div></div><div id="ptime">14:20</div></div>
+    <div id="pause"><i></i><i></i></div>
+    <div id="homes"><span>Instructions</span><span>Knowledge</span><span>Skills</span></div>
+    <div id="stack"><span class="badge">412</span></div>
     <svg id="cursor" viewBox="0 0 22 33" aria-hidden="true">
       <path d="M2 2v25.5l6.2-6 4.1 9.6 4.4-1.9-4.1-9.4h8.6z" fill="#000" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/>
     </svg>
     <div id="title" class="title"></div>
     <div id="end"><h1>Drop in a life’s work. Talk to it.</h1><p>Agent Creator · for Mac</p></div>
   </div>
+  <div id="dark"></div>
 </div>
 <script type="module" src="/loop/scene.js"></script>
 </body>

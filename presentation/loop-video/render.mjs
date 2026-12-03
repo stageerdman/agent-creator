@@ -1,7 +1,9 @@
 // Renders the loop scene frame by frame in headless Chrome and encodes it with ffmpeg.
 //   node render.mjs --frames=0.5,12.2     -> out/check/frame_<t>.png only (quick look at moments)
-//   node render.mjs                       -> out/agent-creator_loop_30s_1080p.mp4 (+ agent-creator_loop_30s.mov, .webm, poster)
-// Options: --fps=60  --from=0 --to=30 (seconds, for a partial render)
+//   node render.mjs                       -> out/agent-creator_loop_50s_1080p.mp4 (+ agent-creator_loop_50s.mov, .webm, poster)
+//                                            and the same .mov at the old link, agent-creator_loop_30s.mov (v2 is kept
+//                                            as agent-creator_loop_v2_30s.mov)
+// Options: --fps=60  --from=0 --to=50 (seconds, for a partial render)
 // The page is 1440x810 css at deviceScaleFactor 4/3, so every frame is 1920x1080.
 import { chromium } from 'playwright-core';
 import ffmpegPath from 'ffmpeg-static';
@@ -11,7 +13,7 @@ import { startServer } from './serve.mjs';
 
 const arg = name => { const a = process.argv.find(x => x.startsWith(`--${name}=`)); return a ? a.slice(name.length + 3) : null; };
 const OUT = new URL('./out/', import.meta.url);
-const FPS = Number(arg('fps') || 60), FROM = Number(arg('from') || 0), TO = Number(arg('to') || 30);
+const FPS = Number(arg('fps') || 60), FROM = Number(arg('from') || 0), TO = Number(arg('to') || 50);
 const port = Number(process.env.PORT) || 3505;
 
 const server = await startServer(port);
@@ -50,7 +52,7 @@ try {
     for (const t of frames.split(',').map(Number)) { await writeFile(new URL(`frame_${t.toFixed(2)}.png`, dir), await shot(t)); console.log('check frame', t); }
   } else {
     await mkdir(OUT, { recursive: true });
-    const mp4 = new URL('agent-creator_loop_30s_1080p.mp4', OUT).pathname;
+    const mp4 = new URL('agent-creator_loop_50s_1080p.mp4', OUT).pathname;
     const enc = spawn(ffmpegPath, ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'png', '-i', '-',
       '-c:v', 'libx264', '-preset', 'slow', '-crf', '18', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-movflags', '+faststart',
       '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', mp4], { stdio: ['pipe', 'inherit', 'inherit'] });
@@ -65,15 +67,19 @@ try {
     enc.stdin.end(); await done;
     console.log('wrote', mp4);
     // The hand-off file: the same H.264 stream in a QuickTime .mov (lossless remux, no re-encode)
-    const mov = new URL('agent-creator_loop_30s.mov', OUT).pathname;
+    const mov = new URL('agent-creator_loop_50s.mov', OUT).pathname;
     await run(ffmpegPath, ['-y', '-loglevel', 'error', '-i', mp4, '-c', 'copy', '-movflags', '+faststart', '-f', 'mov', mov]);
     console.log('wrote', mov);
-    // A VP9 WebM next to it, and a poster still (the face with the headline)
+    // The old link keeps working: the same bytes at the v1/v2 path (git stores them once)
+    const { copyFile } = await import('node:fs/promises');
+    const link = new URL('agent-creator_loop_30s.mov', OUT).pathname;
+    await copyFile(mov, link); console.log('wrote', link);
+    // A VP9 WebM next to it, and a poster still (the mark with the headline)
     const webm = mp4.replace(/\.mp4$/, '.webm'), poster = new URL('agent-creator_loop_poster_1080p.png', OUT).pathname;
     await run(ffmpegPath, ['-y', '-loglevel', 'error', '-i', mp4, '-c:v', 'libvpx-vp9', '-b:v', '0', '-crf', '32', '-row-mt', '1', '-pix_fmt', 'yuv420p', webm]);
     console.log('wrote', webm);
     const { writeFile } = await import('node:fs/promises');
-    await writeFile(poster, await shot(27.5)); console.log('wrote', poster);
+    await writeFile(poster, await shot(47.5)); console.log('wrote', poster);
   }
 } finally {
   await browser.close();

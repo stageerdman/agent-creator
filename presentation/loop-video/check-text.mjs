@@ -1,17 +1,27 @@
-// Checks the v2 rule "one thing, one line": at each shot's midpoint the only visible text is what the script allows.
+// Checks the rule "one thing, one line" (v3 script): at each shot's midpoint the only visible text is what the script allows.
 //   PORT=3506 node check-text.mjs          (use a spare port if render.mjs is running on 3505)
 // Visible = a text node (or textarea value) whose element and every ancestor (and its iframe) is displayed,
 // not hidden, with a combined opacity above 0.05, and whose box lies inside the 1440x810 frame after the iframe's transform.
+// The words come from content.mjs, the same module the scene shows them from.
 import { chromium } from 'playwright-core';
 import { startServer } from './serve.mjs';
+import { NAME, CAPTIONS, HEADLINE, TAG, PLAYER_TIME, BADGE, HOMES, EXCHANGES, FILES, BOOKS } from './content.mjs';
 
 const port = Number(process.env.PORT) || 3505;
+const cap = n => CAPTIONS[n][0], [E1, E2, E3] = EXCHANGES, WHERE = 'Where from';
 const SHOTS = [
-  { t: 3, allow: ['Ines Duarte', 'Drop in a life’s work.'] },
-  { t: 9, allow: ['It learns how they think.'] },
-  { t: 15.5, allow: ['They want my number first. Do I give it?', 'Not yet. Let them say the first number.', 'Talk to it.'] },
-  { t: 22, allow: ['Not yet. Let them say the first number.', 'Where from', 'Whoever says the first number has drawn the map.', 'lisbon-workshop-2019.txt', 'See exactly where it came from.'] },
-  { t: 27.5, allow: ['Drop in a life’s work. Talk to it.', 'Agent Creator · for Mac'] },
+  { t: 2.5, allow: [cap(0)] },                                                        // her talk (14:20 shows from the pause at 3.6)
+  { t: 4.0, allow: [cap(0), PLAYER_TIME] },                                           // paused: the player time
+  { t: 7.5, allow: [cap(1), NAME, ...FILES.map(f => f.name), ...BOOKS.map(b => b.title)] },   // her folder: title, file names, covers
+  { t: 12.5, allow: [cap(2), BADGE] },                                                // the drag: only the badge
+  { t: 17, allow: [cap(3), ...HOMES] },                                               // the homes and their dim labels
+  { t: 21.5, allow: [cap(4)] },                                                       // the mark forming
+  { t: 27.5, allow: [cap(5), E1.q, E1.a, WHERE] },
+  { t: 34, allow: [cap(6), E1.q, E1.a, E2.q, E2.a, WHERE] },
+  { t: 42, allow: [cap(7), E3.q, E3.a, WHERE, E3.passage, E3.cite] },
+  { t: 47.5, allow: [HEADLINE, TAG] },
+  { t: 49.9, allow: [] },                                                             // the seam: dark, nothing
+  { t: 0, allow: [] },
 ];
 const BANNED = /\b(born|alive|soul|private|offline)\b/i;
 
@@ -59,9 +69,11 @@ try {
       };
       function chain(el) {
         let a = 1;
-        for (let e = el; e && e.nodeType === 1; e = e.parentElement) {
+        for (let e = el, prev = null; e && e.nodeType === 1; prev = e, e = e.parentElement) {
           const cs = e.ownerDocument.defaultView.getComputedStyle(e);
           if (cs.display === 'none' || cs.visibility === 'hidden') return 0;
+          // a closed <details> draws only its summary (its content keeps its computed display, so test it here)
+          if (e.tagName === 'DETAILS' && !e.open && prev && prev.tagName !== 'SUMMARY') return 0;
           a *= Number(cs.opacity);
         }
         return a;

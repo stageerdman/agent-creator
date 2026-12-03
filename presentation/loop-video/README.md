@@ -1,63 +1,75 @@
-# Loop video: 30 s, seamless, 1080p
+# Loop video: 50 s, seamless, 1080p (v3, the life's work story)
 
-The presentation's loop ("Drop in a life's work. Talk to it."). It is rendered from the app's **real pages**
-(`new-agent.html` and `agent-page.html`, their real CSS and modules), driven frame by frame on dummy data
-(Ines Duarte, a negotiation coach, with 412 files). None of it is drawn by hand.
+The presentation's loop ("Drop in a life's work. Talk to it."). Her talk and her folder are **designed
+scenes** drawn in `scene.js` (canvas and HTML) with dummy content for an invented person, Ines Duarte: no real
+person, face, footage, book cover, logo or channel. The drop, the field, the mark and the chat are the app's
+**real pages** (`new-agent.html` and `agent-page.html`, their real CSS and modules), driven frame by frame.
 
-**Watch it:** open **`out/agent-creator_loop_30s.mov`** (QuickTime, Keynote, any player; set it to loop).
-That file is the hand-off and is kept in git; the app does not serve the video. The other files are made
-next to it by `render.mjs` and are not committed.
+**Watch it:** open **`out/agent-creator_loop_50s.mov`** (QuickTime, Keynote, any player; set it to loop).
+The old link **`out/agent-creator_loop_30s.mov`** holds the same v3 video (identical bytes, so git keeps it once),
+and **v2** (the 30 s calm cut) is kept as **`out/agent-creator_loop_v2_30s.mov`**. Those three files are
+kept in git; the app does not serve the video. The other files are made next to them by `render.mjs` and are not committed.
 
 | File (in `out/`) | What it is |
 |---|---|
-| `agent-creator_loop_30s.mov` | **The hand-off.** H.264 in QuickTime .mov, 1920x1080, 60 fps, 30.0 s, no audio. Seamless: the last frame flows into the first |
-| `agent-creator_loop_30s_1080p.mp4` | The same stream as MP4 (the .mov is a lossless remux of it) |
-| `agent-creator_loop_30s_1080p.webm` | The same, in VP9 |
-| `agent-creator_loop_poster_1080p.png` | Poster still: the face and the headline (t = 27.5 s) |
+| `agent-creator_loop_50s.mov` | **The hand-off (v3).** H.264 in QuickTime .mov, 1920x1080, 60 fps, 50.0 s (3000 frames), no audio. Seamless: it fades to the field's dark and frame 0 fades up from the same dark |
+| `agent-creator_loop_30s.mov` | The same v3 file at the v1/v2 path, so existing links keep working |
+| `agent-creator_loop_v2_30s.mov` | v2, the 30 s calm cut, as signed off |
+| `agent-creator_loop_50s_1080p.mp4` | The v3 stream as MP4 (the .mov is a lossless remux of it) |
+| `agent-creator_loop_50s_1080p.webm` | The same, in VP9 |
+| `agent-creator_loop_poster_1080p.png` | Poster still: the mark and the headline (t = 47.5 s) |
 
-## The shots (v2, the calm cut)
+## The shots (v3)
 
-Script: `updates/2026-12-01 PRESENTATION - OPEN/loop-video-script-v2.md`. One thing and one caption per shot;
-every other bit of app text is hidden by **video-only CSS** that `scene.js` injects into the iframes (the real
-app is not changed). Captions: 48 css (64 of 1080), weight 600, one baseline at y 679 css (905 of 1080).
+Script: `updates/2026-12-01 PRESENTATION - OPEN/loop-video-script-v3.md`. One thing and one caption per shot;
+the app text a shot doesn't need is hidden by **video-only CSS** that `scene.js` injects into the iframes (the
+real app is not changed). Captions: 48 css (64 of 1080), weight 600, one baseline at y 679 css (905 of 1080).
+All words live in `content.mjs`, shared by the scene and the text check.
 
 | # | t (s) | What happens | Caption |
 |---|---|---|---|
-| 1 | 0–6 | Bare field with drifting fireflies. A folder labelled "Ines Duarte" slides in from the right, is dropped at the centre and opens into hundreds of fireflies that hang across the field. Menu, Sketcher and header hidden | Drop in a life's work. |
-| 2 | 6–12 | No cut: every firefly rises and flies to the centre, where they form her face (`makeLook('Ines Duarte')`); it flashes once (~10.2 s) and settles lit. No other words | It learns how they think. |
-| 3 | 12–19 | Match cut to the same face on the agent page. The question types into the Talk box: "They want my number first. Do I give it?"; the 8-word answer streams in: "Not yet. Let them say the first number." Name, profile/talk switch, capability map, placeholders and "← Agents" hidden | Talk to it. |
-| 4 | 19–25 | Slow push from the answer down. "Where from" opens the passage "Whoever says the first number has drawn the map." and `lisbon-workshop-2019.txt`; the question fades out and the answer dims to 35 % | See exactly where it came from. |
-| 5 | 25–30 | 400 ms fade to the bare field and the face alone; headline and "Agent Creator · for Mac"; the face loosens into the opening's drifters (frame 1799 flows into frame 0) | Drop in a life's work. Talk to it. |
+| 1 | 0–5 | Her talk, drawn: a dark stage, a warm spotlight, Ines seen from behind on the right third (no face), a full hall in silhouette, a side screen with one warm firefly-coloured dot. A hand lifts, she turns a little. At 3.6 s it pauses: the picture holds and dims 10 %, a pause mark shows for 600 ms, the player bar reads `14:20` | Every talk. |
+| 2 | 5–10 | Pull-back: the paused talk becomes one tile of a Finder-like window "Ines Duarte" with 42 tiles (stage and studio stills, microphones, three typographic covers *Let Them Go First* / *Slow Yes* / *Rooms We Leave*, documents, notebook scans). File names 13 px at 50 %. The window scrolls one row | Every book. Every note. |
+| 3 | 10–15 | ⌘A: the selection ripples top left to bottom right (400 ms), the cursor grabs, the tiles fold into a stack with the badge `412`. The window and its desktop swipe away left as the app's field comes in; the drop at the centre (13.6 s) folds the stack into a soft knot of light | Drop in a life's work. |
+| 4 | 15–19 | The knot bursts: 412 fireflies fly in three streams to three soft homes low in the field, each glowing as it fills. Labels `Instructions` · `Knowledge` · `Skills` (15 css = 20 of 1080, 45 %) | Every file finds its place. |
+| 5 | 19–24 | Labels fade, the homes lift and spread, their fireflies fly in from every side and form her mark (`makeLook('Ines Duarte')`), one flash at 22.4 s | It learns how they think. |
+| 6 | 24–31 | Match cut to the same mark on the agent page. "They want my number first. Do I give it?" types and is sent; "Not yet. Let them say the first number." streams; a closed Where from fades in | Talk to it. |
+| 7 | 31–37 | Exchange 1 dims to 35 %. "The deal stalled. Should I push?" / "No. Slow down. A stall is where yes gets made." / closed Where from | It answers the way they would. |
+| 8 | 37–45 | Exchange 1 scrolls out, exchange 2 dims. "They went silent on the call. Now what?" / "Don't fill it. The silence is doing the work." The cursor opens Where from (40.6 s): "[14:20] When they go quiet, don't rescue them. The silence is doing the work." from `The Quiet Number – Porto 2018.mp4`; the underline draws under the last sentence; the camera frames the passage | See exactly where it came from. |
+| 9 | 45–50 | 400 ms fade to the bare field and the mark alone; headline and "Agent Creator · for Mac". At 48 s the mark's fireflies drift outward into the dark by 49.8 s; frame 0 fades up from that dark (0–0.3 s) | Drop in a life's work. Talk to it. |
+
+**The cite is what the app shows.** For a transcribed talk the app cites the original file: the talk's
+transcript is keyed by its source path (`src/creator/talkPrompt.mjs`, `excerpts[].file`), and the transcript
+keeps one `[mm:ss]` per paragraph, so the passage starts with `[14:20]`. The other two answers carry their
+real Where from DOM too (closed): `lisbon-workshop-2019.txt` and `Slow Yes.pdf`.
 
 ## How it works
 
 - `serve.mjs`: a static server. `/` serves `src/server/public` (with the two pages' boot script stripped);
   `/loop/…` serves this folder.
-- `scene.html` + `scene.js`: both pages run in iframes. `window.renderAt(t)` sets the whole scene at
-  `t` seconds as a **pure function of t**: the DOM state (messages, Build card, run line, section lines),
-  the camera (CSS zoom per iframe), the fireflies (the app's own `wanderAt`, `flightAt`, `flyerAlpha`)
-  and the face (the app's `makeLook` / `layoutOf` / `flash`, drawn with the logo's sprite). Open
-  `/loop/scene.html?t=12.3` to look at one moment.
+- `scene.html` + `scene.js`: the drawn talk and folder, and both app pages in iframes. `window.renderAt(t)` sets
+  the whole scene at `t` seconds as a **pure function of t**: the talk picture, the folder (scroll, selection,
+  fold), the DOM of the chat, the cameras (CSS zoom per layer), the fireflies (the app's `flightAt`) and the mark
+  (the app's `makeLook` / `layoutOf` / `flash`, drawn with the logo's sprite). Open `/loop/scene.html?t=12.3`
+  to look at one moment.
 - `render.mjs`: headless Chrome (playwright-core, your installed Chrome) at 1440x810 css × 4/3 = 1920x1080.
   It screenshots every frame and pipes it to ffmpeg (ffmpeg-static), libx264 crf 18, then remuxes the MP4
-  to the .mov and makes the WebM and the poster.
+  to the .mov, copies it to the old link and makes the WebM and the poster.
 
 ## Run it
 
 ```sh
 cd presentation/loop-video
 npm install
-node render.mjs --frames=4,12.2,27.6   # check stills -> out/check/
-node render.mjs                        # the full loop -> out/ (about 8-10 min)
+node render.mjs --frames=2.5,7.5,42    # check stills -> out/check/
+node render.mjs                        # the full loop -> out/ (about 15-20 min)
 PORT=3506 node check-text.mjs          # the only visible text at each shot's midpoint is what the script allows
-node check-mov.mjs 3,9,15.5,22,27.5    # duration, frame count and stills from the rendered .mov
+node check-mov.mjs 2.5,7.5,12.5,17,21.5,27.5,34,42,47.5   # duration, frame count and stills from the .mov
 ```
 
-Then commit `out/agent-creator_loop_30s.mov` (the only file in `out/` that git keeps).
+Then commit the three `.mov` files in `out/` (the only files there that git keeps).
 
-Notes: headless Chrome drops out every few hundred frames on this machine, so `render.mjs` reopens the tab
-or browser and goes on from the same frame (frames don't depend on each other, so nothing changes).
+Notes: headless Chrome sometimes drops out on this machine, so `render.mjs` reopens the tab or browser and goes
+on from the same frame (frames don't depend on each other, so nothing changes). The desktop behind the
+folder is never zoomed, and in shot 1 only the talk's tile is drawn, so no layer grows to many thousand px.
 `--from` / `--to` render a part; `--fps` changes the rate.
-
-Reuse: the scene is the base for the other presentation pieces. Change the dummy data at the top of
-`scene.js` and the timings in `camera()` / `renderA()` / `renderB()`.
