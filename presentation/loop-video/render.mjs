@@ -73,7 +73,7 @@ try {
     await run(ffmpegPath, ['-y', '-loglevel', 'error', '-i', mp4, '-c:v', 'libvpx-vp9', '-b:v', '0', '-crf', '32', '-row-mt', '1', '-pix_fmt', 'yuv420p', webm]);
     console.log('wrote', webm);
     const { writeFile } = await import('node:fs/promises');
-    await writeFile(poster, await shot(29.0)); console.log('wrote', poster);
+    await writeFile(poster, await shot(27.5)); console.log('wrote', poster);
   }
 } finally {
   await browser.close();

@@ -16,11 +16,12 @@
   #folder svg { width: 84px; height: 70px; display: block; margin: 0 auto; filter: drop-shadow(0 6px 14px rgba(0,0,0,.45)); }
   #folder .label { display: inline-block; margin-top: 6px; padding: 2px 8px; border-radius: 5px; background: rgba(43,108,226,.92); color: #fff; font: 500 13px/1.3 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; white-space: nowrap; }
   #folder .badge { position: absolute; right: 6px; top: -8px; min-width: 26px; height: 26px; padding: 0 7px; box-sizing: border-box; border-radius: 13px; background: #FF3B30; color: #fff; font: 600 13px/26px -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
-  .title { position: absolute; left: 0; right: 0; text-align: center; color: #EDEFE6; font-weight: 600; font-size: 46px; letter-spacing: -.01em;
+  /* One caption per shot (v2): 64 px of 1080 = 48 css, weight 600, #EDEFE6, its baseline on y 679 css (905 of 1080; scene.js places it) */
+  .title { position: absolute; left: 0; right: 0; margin: 0; text-align: center; color: #EDEFE6; font-weight: 600; font-size: 48px; line-height: 1.2; letter-spacing: -.01em;
     text-shadow: 0 2px 18px rgba(0,0,0,.75), 0 0 2px rgba(0,0,0,.5); white-space: nowrap; }
-  #end { position: absolute; left: 0; right: 0; top: 470px; text-align: center; }
-  #end h1 { margin: 0; color: #EDEFE6; font-weight: 600; font-size: 64px; letter-spacing: -.015em; }
-  #end p { margin: 18px 0 0; color: #8C9A90; font-weight: 400; font-size: 24px; }
+  #end { position: absolute; left: 0; right: 0; top: 0; text-align: center; }
+  #end h1 { margin: 0; color: #EDEFE6; font-weight: 600; font-size: 48px; line-height: 1.2; letter-spacing: -.01em; }
+  #end p { margin: 14px 0 0; color: #8C9A90; font-weight: 400; font-size: 18px; }
 </style>
 </head>
 <body>
@@ -40,7 +41,6 @@
         <path d="M4 22a5 5 0 0 1 5-5h66a5 5 0 0 1 5 5v1H4z" fill="rgba(255,255,255,.35)"/>
       </svg>
       <span class="label">Ines Duarte</span>
-      <span class="badge">412</span>
     </div>
     <svg id="cursor" viewBox="0 0 22 33" aria-hidden="true">
       <path d="M2 2v25.5l6.2-6 4.1 9.6 4.4-1.9-4.1-9.4h8.6z" fill="#000" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/>
