@@ -126,7 +126,14 @@ face. v3 keeps v2's rule (one thing, one line per shot) and is **50 s** long on 
 | V4 | **Render** (Shutter) | `presentation/loop-video/out/agent-creator_loop_50s.mov` (+ MP4, WebM, poster) | 50.00 s, 3000 frames, 1920×1080, 60 fps; the dark seam at 49.8 s → 0.3 s has no jump; caption stills at every midpoint |
 | V5 | **Review and sign-off** (Steve) | Watch it looped and muted at laptop size, frame stills from the .mov at every midpoint, cut and the seam | A stranger can say what any paused second is about; the 14:20 surprise reads on the first viewing; the report is filed |
 
-**Status (3 Dec):** V1 done (`loop-video-script-v3.md`).
+**Status (3 Dec):** V1 done (`loop-video-script-v3.md`). **V2–V4 done (Shutter):** the talk and the folder are
+drawn in `presentation/loop-video/scene.js` (no face, no real footage, cover, logo or channel; covers are
+typographic), the 9 shots run on the script's times, and `check-text.mjs` passes at the 9 midpoints plus the pause
+(4.0 s) and the dark seam (49.9 s, 0 s). The cite is what the app shows: a talk's transcript is keyed by its source
+path (`talkPrompt.mjs`, `excerpts[].file`), so it reads `The Quiet Number – Porto 2018.mp4`. Rendered to
+`presentation/loop-video/out/agent-creator_loop_50s.mov` (50.00 s, 3000 frames, 1920×1080, 60 fps). **Link note:**
+the same v3 file is also at the old path `…/out/agent-creator_loop_30s.mov` so existing links keep working, and v2
+is kept as `…/out/agent-creator_loop_v2_30s.mov`. Next: V5, Steve's review.
 
 ## Roadmap: phase 4, the core features (Steve writes, Shutter pictures)
 

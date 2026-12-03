@@ -41,7 +41,7 @@ try {
         used++;
         await page.evaluate(t => window.renderAt(t), t);
         return await page.screenshot({ type: 'png', animations: 'disabled', caret: 'hide' });
-      } catch (e) { if (k >= 4) throw e; console.error(`retry frame t=${t.toFixed(3)}: ${e.message.split('\n')[0]}`); await open(); }
+      } catch (e) { if (k >= 9) throw e; console.error(`retry frame t=${t.toFixed(3)}: ${e.message.split('\n')[0]}`); await open(); }
     }
   };
 
