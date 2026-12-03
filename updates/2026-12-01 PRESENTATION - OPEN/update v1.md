@@ -87,7 +87,26 @@ The v1 file stays in place until v2 passes review.
 script, video-only CSS hides the other app text per shot (the real app is unchanged), and
 `presentation/loop-video/check-text.mjs` passes at 3, 9, 15.5, 22 and 27.5 s. v2 replaces v1 at the same
 hand-off path, `presentation/loop-video/out/agent-creator_loop_30s.mov` (30.00 s, 1800 frames, 1920×1080,
-60 fps). L4 (Steve's review) next.
+60 fps). L4 done (Steve): signed off.
+
+**L4 sign-off (3 Dec, Steve): approved, no send-back.** I watched the .mov frame by frame, using 25 stills
+decoded from the file itself (`node presentation/loop-video/check-mov.mjs <times>`), at every shot's middle,
+at every cut and across the loop seam.
+- 0–6 s, *Drop in a life's work.* The "Ines Duarte" folder comes in from the right, lands in the middle and bursts
+  into fireflies. Clear at a glance, and the only text on screen is the folder name and the caption.
+- 6–12 s, *It learns how they think.* The field draws in and settles into the coloured mark. No UI. The caption fades
+  out before the mark rests, so the mark gets a second on its own.
+- 12–19 s, *Talk to it.* The mark sits above one box, then one question and one eight-word answer. The question and
+  answer can be read in one glance.
+- 19–25 s, *See exactly where it came from.* The camera pushes in on "Where from". The quote and
+  `lisbon-workshop-2019.txt` stay bright while the answer dims to the background. This is the proof shot.
+- 25–30 s, end card: the mark, *Drop in a life's work. Talk to it.* and "Agent Creator · for Mac". The mark then
+  scatters into the opening drifters. The frames at 29.95 s and 0.5 s match, so there is no visible seam.
+Pace: each caption is on screen for 4–5 s, with nothing else competing for attention. The video is calm.
+Accepted nitpick: in the Talk shot, the answer line's left edge moves about 9 px while the camera eases. You can't see it
+at viewing speed, so it isn't worth another render.
+**Final video:** `presentation/loop-video/out/agent-creator_loop_30s.mov`. This repo path is the URL. The app does not
+serve the video, and nothing is published.
 
 ## Roadmap: phase 4, the core features (Steve writes, Shutter pictures)
 
