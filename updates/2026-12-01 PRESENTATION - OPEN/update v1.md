@@ -135,6 +135,21 @@ path (`talkPrompt.mjs`, `excerpts[].file`), so it reads `The Quiet Number – Po
 the same v3 file is also at the old path `…/out/agent-creator_loop_30s.mov` so existing links keep working, and v2
 is kept as `…/out/agent-creator_loop_v2_30s.mov`. Next: V5, Steve's review.
 
+**V5 sign-off (3 Dec, Steve): approved, no send-back.** I went through the .mov using 20 stills decoded from the
+file itself (`node check-mov.mjs`, ffprobe: 50.00 s, 3000 frames, 1920×1080, 60 fps): every shot midpoint, the
+pause, the cut into the drop, the third answer arriving, the end card and the seam. With no sound the story reads
+in order. **Life's work:** a lit stage, a full hall, the scrubber stopped at 14:20, then her folder: talks, three
+book covers, transcripts and notebook scans, with "Ines Duarte" in the title bar. **Drop:** three files fan out
+under the cursor with a 412 badge. **It forms:** one firefly, then three named homes, then the coloured mark.
+**Talking to them:** three short questions with short answers in her voice. Each answer has a Where from; the last
+one opens on `[14:20] … The silence is doing the work.` from `The Quiet Number – Porto 2018.mp4`, the talk we
+opened on. That is the surprise, and it lands. It is richer than v2 and still calm: one line per shot, lots of
+dark space, no clutter. The seam goes dark to dark with no jump. Two small things I accepted: the folder's bottom
+row is cut off by the window edge (that reads as "there's more"), and the thread pushes in slightly between the
+second and third exchange (that reads as a camera move, not a glitch). **Final video:**
+`presentation/loop-video/out/agent-creator_loop_50s.mov`, **50.00 s** (the same file is at `…_30s.mov` for old
+links). Roadmap V1–V5 done.
+
 ## Roadmap: phase 4, the core features (Steve writes, Shutter pictures)
 
 The brief changed the shape a little: the user named four points (simple creation,
