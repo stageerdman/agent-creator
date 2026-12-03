@@ -69,6 +69,22 @@ engineers. They decide in seconds whether something is "for me".
 - [x] Phase 3: the one-file HTML prototype (roadmap below): `presentation/prototype/agent-creator-prototype.html`, see its README
 - [ ] Phase 4: 3–5 core features (roadmap below). 4.1 done: `features.md`
 
+## Roadmap: loop video v2, calmer (Steve scripts, Shutter builds)
+
+User feedback on the v1 loop (3 Dec): too much going on, too much text, viewers get lost. v1 had 10 shots at
+about 3 s each, and every frame showed UI text: menu counts, the Sketcher chat, the Build card, the run line,
+the capability map. v2 has **5 shots at 5–7 s each** and puts **one thing and one line** on screen at a time.
+The v1 file stays in place until v2 passes review.
+
+| # | Phase | What it makes | Ends with (check) |
+|---|---|---|---|
+| L1 | **Script** (Steve) | `loop-video-script-v2.md`: the shot count and per-shot seconds (with the reasons), and for each shot the one thing shown, the one-line caption, and the UI text removed | Every shot passes the "one thing" test (you can say what it shows in five words); ≤ 30.0 s; the loop seam is defined; no *born / alive / soul / private / offline*; no claim beyond what ships |
+| L2 | **Quiet scene** (Shutter) | A per-shot "quiet" layer in `presentation/loop-video/scene.js`: hides or replaces the UI listed for each shot (CSS `visibility:hidden` / `display:none` or shorter dummy lines), and drops the v1 states that no longer appear (Sketcher, roosts, Build card, run line, capability map) | `/loop/scene.html?t=` at each shot's midpoint shows only the listed elements (a DOM check in `check-mov.mjs` or a small script: no visible text node outside the allowed list per shot) |
+| L3 | **Retime and render** (Shutter) | The new timeline in `camera()` / `renderA()` / `renderB()`, captions on one baseline, one slow push per shot; renders the .mov, MP4, WebM and poster | 30.00 s, 1920×1080, 60 fps; frame 1799 flows into frame 0 with no jump; caption stills at each shot's midpoint |
+| L4 | **Review and sign-off** (Steve) | Watch it on loop, muted, at laptop size; then the two-second test per shot | Paused at any second, a stranger can say what the shot is about; no text sits on screen that the shot doesn't need; the report "Presentation · Loop video" is filed |
+
+**Status (3 Dec):** L1 done (`loop-video-script-v2.md`). L2–L4 next, for Shutter.
+
 ## Roadmap: phase 4, the core features (Steve writes, Shutter pictures)
 
 The brief changed the shape a little: the user named four points (simple creation,

@@ -1,5 +1,9 @@
 # Loop video: Steve's review (2026-12-01)
 
+> **Replaced on 3 Dec:** the v1 cut was sent back for a full rethink after user feedback (too busy, too much text).
+> The new script is `loop-video-script-v2.md`. The fixes below and the report draft are for v1 only; the report
+> gets filed after the v2 review (phase L4 in `update v1.md`).
+
 **Verdict: sent back to Shutter for one polish pass.** The story, timing, counts and spelling all pass. Five framing
 details are left; they're listed below. File the report "Presentation · Loop video" only after the re-render passes
 this list.
