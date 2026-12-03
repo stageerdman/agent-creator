@@ -11,7 +11,10 @@ Scene = two same-origin iframes of the REAL pages (A=/new-agent.html, B=/agent-p
 - fireflies-dna.js: BOX 56 (MID 28, GROW 1.3), flash(dtMs), topicColor(k), makeLook(name), layoutOf(dots[{slot,fill,topic}],look) → {scale, pts: Map(dot→{ux,uy,r})}. Logo draw: x = MID+(ux+sin(t/8000·2π+seedA)·1.5)·scale (box units; k=css/56), a=.12+.8·flash, size 2r(1+.3·flash), radial sprite, 'lighter'.
 - firefly-orbit.js: FLY, hash, rng, outQuad, inQuad, inOutQuad, dnaSprite(doc,hex). creation-screen.js: wanderAt(id,tMs,{w,h,pad}) → {x,y,glow}; field dots solid r1.8 FLY alpha .32; flyers sprite r4.5 'lighter'; FLY_MS 780.
 
-## Shots (page coords 1440x810)
+## Shots v2 (current, 3 Dec): the calm cut
+Script: `updates/2026-12-01 PRESENTATION - OPEN/loop-video-script-v2.md`. 5 shots 0–6 drop / 6–12 flies form the face / 12–19 talk (question + 8-word answer) / 19–25 Where from (passage + `lisbon-workshop-2019.txt`, answer dims to 35 %) / 25–30 end card + seam. One caption each, 48 css on baseline y 679. Video-only CSS injected into the iframes hides all other app text per shot. `check-text.mjs` asserts the visible text at 3, 9, 15.5, 22, 27.5 s.
+
+## Shots v1 (superseded, kept for reference; page coords 1440x810)
 1. 0–3 A bare field, 24 periodic drifters (period 30 s, screen space). Cursor drags Finder folder ghost 'Ines Duarte · 412 items' from off right to (560,400), release 1.7, 412 flies spill to wanderAt spots (area w1060 h810). cam 1.0→1.02. Title "Drop in a life's work." 0.6–2.8.
 2. 3–6.5 close on Sketcher bottom (s≈1.9): type "She coaches negotiation. Make her someone I can ask before a deal." → div.you; reply streams "I've sketched **Ines Duarte**: calm, slow to answer, never names a number first." 5.3 cut to menu header close (s≈2.2): name appears + word-lit.
 3. 6.5–10.5 wide, body.split: 397 flies leave in random order 6.75–9.35 (900 ms curved flights) to roosts (x≈1380, y = h2 centre; cluster r 22 knowledge, 8 others); counts tick; section.took while landing; 15 stay dim.
@@ -26,4 +29,4 @@ Scene = two same-origin iframes of the REAL pages (A=/new-agent.html, B=/agent-p
 Cursor: macOS arrow, scales with camera (clamped). Titles bottom third (y≈690), soft shadow. Never the words born/alive/soul.
 
 ## Delivery
-out/agent-creator_loop_30s_1080p.mp4 (<15 MB), .webm, poster PNG → copy to src/server/public/loop/ + loop-video.html (autoplay muted loop playsinline) + explicit routes in src/server/app.mjs (staticFile reads `new URL(name, PUBLIC)`, so 'loop/x.mp4' works). Run npm test. Feature f-presentation-loop-video-4 pct + line; update `updates/2026-12-01 PRESENTATION - OPEN/update v1.md`; README.md; commit; git pull --rebase; push.
+The hand-off is `out/agent-creator_loop_30s.mov` (kept in git; the app does not serve the video). The .mp4, .webm and poster are made next to it and not committed. Run npm test. Feature f-presentation-loop-video-4 pct + line; update `updates/2026-12-01 PRESENTATION - OPEN/update v1.md`; README.md; commit; git pull --rebase; push.

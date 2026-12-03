@@ -83,7 +83,11 @@ The v1 file stays in place until v2 passes review.
 | L3 | **Retime and render** (Shutter) | The new timeline in `camera()` / `renderA()` / `renderB()`, captions on one baseline, one slow push per shot; renders the .mov, MP4, WebM and poster | 30.00 s, 1920×1080, 60 fps; frame 1799 flows into frame 0 with no jump; caption stills at each shot's midpoint |
 | L4 | **Review and sign-off** (Steve) | Watch it on loop, muted, at laptop size; then the two-second test per shot | Paused at any second, a stranger can say what the shot is about; no text sits on screen that the shot doesn't need; the report "Presentation · Loop video" is filed |
 
-**Status (3 Dec):** L1 done (`loop-video-script-v2.md`). L2–L4 next, for Shutter.
+**Status (3 Dec):** L1 done (`loop-video-script-v2.md`). L2 and L3 done (Shutter): the scene follows the v2
+script, video-only CSS hides the other app text per shot (the real app is unchanged), and
+`presentation/loop-video/check-text.mjs` passes at 3, 9, 15.5, 22 and 27.5 s. v2 replaces v1 at the same
+hand-off path, `presentation/loop-video/out/agent-creator_loop_30s.mov` (30.00 s, 1800 frames, 1920×1080,
+60 fps). L4 (Steve's review) next.
 
 ## Roadmap: phase 4, the core features (Steve writes, Shutter pictures)
 

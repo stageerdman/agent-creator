@@ -13,22 +13,21 @@ next to it by `render.mjs` and are not committed.
 | `agent-creator_loop_30s.mov` | **The hand-off.** H.264 in QuickTime .mov, 1920x1080, 60 fps, 30.0 s, no audio. Seamless: the last frame flows into the first |
 | `agent-creator_loop_30s_1080p.mp4` | The same stream as MP4 (the .mov is a lossless remux of it) |
 | `agent-creator_loop_30s_1080p.webm` | The same, in VP9 |
-| `agent-creator_loop_poster_1080p.png` | Poster still: the face and the headline (t = 29 s) |
+| `agent-creator_loop_poster_1080p.png` | Poster still: the face and the headline (t = 27.5 s) |
 
-## The shots
+## The shots (v2, the calm cut)
 
-| t (s) | Page | What happens |
-|---|---|---|
-| 0–3 | new agent | Bare field, 24 drifting fireflies. A Finder folder "Ines Duarte · 412" is dragged in and dropped near the centre, and 412 fireflies spill out across the whole frame. Title "Drop in a life's work." |
-| 3–6.5 | Sketcher, menu | Close-up: "She coaches negotiation…" is typed and the Sketcher replies. Cut to the menu: the name lands and lights up |
-| 6.5–10.5 | wide | 397 fireflies fly to Instructions / Knowledge / Skills, the counts tick, and 15 unused files stay in the field |
-| 10.5–13 | Build card | Macro shot on the real Build card, fitted and centred (the Sketcher is widened so no line wraps; it narrows back to 480 at the press, 12.32 s); the cursor presses Build, which leaves "Started 09:41 · 397 files" |
-| 13–17 | wide | The run line ("Transcribing … on this Mac", "Writing Knowledge", "Built") with every firefly lighting up as its file is written. Title "Built on your Mac." |
-| 17–19.5 | field | Opens on bare field (the menu is fully out of frame). The agent's face (24 dots, the logo maths, its own look from its name) lands and flashes |
-| 19.5–21.5 | agent page | Match cut to the same face as the page logo; the capability rows type in |
-| 21.5–25.5 | talk | "They want my number first. Do I give it?" gets an answer, with "First words" lighting up. Title "Talk to it." on the same line as the other titles, the Talk box above it and "← Agents" out of frame |
-| 25.5–28 | Where from | The cursor opens "Where from"; a cut-in punch on the passage and `workshops/lisbon-workshop-2019.txt` (2.45x pushing to 2.52x), the tagline fully out of frame |
-| 28–30 | end card | "Drop in a life's work. Talk to it." / "Agent Creator · for Mac"; the face drifts apart into the opening's 24 fireflies |
+Script: `updates/2026-12-01 PRESENTATION - OPEN/loop-video-script-v2.md`. One thing and one caption per shot;
+every other bit of app text is hidden by **video-only CSS** that `scene.js` injects into the iframes (the real
+app is not changed). Captions: 48 css (64 of 1080), weight 600, one baseline at y 679 css (905 of 1080).
+
+| # | t (s) | What happens | Caption |
+|---|---|---|---|
+| 1 | 0–6 | Bare field with drifting fireflies. A folder labelled "Ines Duarte" slides in from the right, is dropped at the centre and opens into hundreds of fireflies that hang across the field. Menu, Sketcher and header hidden | Drop in a life's work. |
+| 2 | 6–12 | No cut: every firefly rises and flies to the centre, where they form her face (`makeLook('Ines Duarte')`); it flashes once (~10.2 s) and settles lit. No other words | It learns how they think. |
+| 3 | 12–19 | Match cut to the same face on the agent page. The question types into the Talk box: "They want my number first. Do I give it?"; the 8-word answer streams in: "Not yet. Let them say the first number." Name, profile/talk switch, capability map, placeholders and "← Agents" hidden | Talk to it. |
+| 4 | 19–25 | Slow push from the answer down. "Where from" opens the passage "Whoever says the first number has drawn the map." and `lisbon-workshop-2019.txt`; the question fades out and the answer dims to 35 % | See exactly where it came from. |
+| 5 | 25–30 | 400 ms fade to the bare field and the face alone; headline and "Agent Creator · for Mac"; the face loosens into the opening's drifters (frame 1799 flows into frame 0) | Drop in a life's work. Talk to it. |
 
 ## How it works
 
@@ -50,6 +49,8 @@ cd presentation/loop-video
 npm install
 node render.mjs --frames=4,12.2,27.6   # check stills -> out/check/
 node render.mjs                        # the full loop -> out/ (about 8-10 min)
+PORT=3506 node check-text.mjs          # the only visible text at each shot's midpoint is what the script allows
+node check-mov.mjs 3,9,15.5,22,27.5    # duration, frame count and stills from the rendered .mov
 ```
 
 Then commit `out/agent-creator_loop_30s.mov` (the only file in `out/` that git keeps).
