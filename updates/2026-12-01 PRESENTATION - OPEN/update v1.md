@@ -108,6 +108,26 @@ at viewing speed, so it isn't worth another render.
 **Final video:** `presentation/loop-video/out/agent-creator_loop_30s.mov`. This repo path is the URL. The app does not
 serve the video, and nothing is published.
 
+## Roadmap: loop video v3, the life's work story (Steve scripts, Shutter builds)
+
+User feedback on v2 (3 Dec): calm, but too plain. They want to see the life's work first, and more of the
+conversation. Their flow: we're watching a famous person's talk, it pauses, we see their folder (videos, books,
+transcripts), everything is selected and dropped in, the creation plays (the fireflies go home, the mark forms),
+then several short exchanges with grounded answers. **Still no real person:** v3 makes the invented Ines Duarte a
+public figure (a negotiator, author and speaker) with invented talks, books and file names, and never shows her
+face. v3 keeps v2's rule (one thing, one line per shot) and is **50 s** long on purpose: four acts at v2's pace
+(reasons in the script). v2's `…_30s.mov` stays the live video until V5 signs v3 off.
+
+| # | Phase | What it makes | Ends with (check) |
+|---|---|---|---|
+| V1 | **Script** (Steve) | `loop-video-script-v3.md`: the invented figure and her life's work, 9 shots with timings and the reasons for 50 s, one caption and the allowed text per shot, the closing surprise (the last answer cites the talk from shot 1 at 14:20), an honesty check against what ships | Every shot passes the five-word test; no real person, face, brand or logo; no *born / alive / soul / private / offline*; every claim traced to shipped code; seam defined |
+| V2 | **Her life's work, drawn** (Shutter) | The talk frame (her from behind on a lit stage, a full hall in silhouette, a slide with one warm dot), about 40 folder tiles (talk and interview stills, 3 typographic book covers, transcripts, PDFs, notebook scans) in HTML/canvas, from the palette | Steve's two-second test on stills: "that's a real person's life's work"; nothing resembles a real person, conference, channel or publisher |
+| V3 | **Scene** (Shutter) | New shots 1–4 in `presentation/loop-video/scene.js` (talk + pause at 14:20, folder window + scroll, ⌘A ripple + drag badge + drop, three firefly homes); shot 5 reuses v2's gather; a 3-exchange Talk thread that scrolls and dims; Where from opened once with the `[14:20]` passage and underline | `check-text.mjs` extended to the 9 midpoints: only the allowed text per shot; the video `cite` matches what the app really shows |
+| V4 | **Render** (Shutter) | `presentation/loop-video/out/agent-creator_loop_50s.mov` (+ MP4, WebM, poster) | 50.00 s, 3000 frames, 1920×1080, 60 fps; the dark seam at 49.8 s → 0.3 s has no jump; caption stills at every midpoint |
+| V5 | **Review and sign-off** (Steve) | Watch it looped and muted at laptop size, frame stills from the .mov at every midpoint, cut and the seam | A stranger can say what any paused second is about; the 14:20 surprise reads on the first viewing; the report is filed |
+
+**Status (3 Dec):** V1 done (`loop-video-script-v3.md`).
+
 ## Roadmap: phase 4, the core features (Steve writes, Shutter pictures)
 
 The brief changed the shape a little: the user named four points (simple creation,
