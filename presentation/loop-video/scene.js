@@ -1,5 +1,7 @@
-// The 50 s loop (v3, the life's work story: updates/2026-12-01 PRESENTATION - OPEN/loop-video-script-v3.md), as a
-// pure function of time. Her talk and her folder are designed scenes drawn here, with dummy content for an invented
+// The 55 s loop (v4: updates/2026-12-01 PRESENTATION - OPEN/loop-video-script-v4.md): a 7 s opening of three real
+// faces above the app's own Talk box (see "v4: the opening" below), then the v3 life's work story
+// (loop-video-script-v3.md) retimed: shots 1-2 at 4 s each, the rest +5 s. As a pure function of time.
+// The v3 notes below are in v3's own time t (0-50 s); renderAt(T) maps the v4 time T onto it (v3At). Her talk and her folder are designed scenes drawn here, with dummy content for an invented
 // person (no face, no real footage, book, logo or channel). The drop, the field, the mark and the chat are the
 // app's two real pages (served without their boot script by serve.mjs) in iframes; this file sets their DOM, draws
 // the fireflies and the mark with the app's own maths, and moves a camera. A video-only stylesheet hides every bit
@@ -19,7 +21,7 @@
 import { flash, topicColor, makeLook, layoutOf } from '/fireflies-dna.js';
 import { FLY, hash, rng } from '/firefly-orbit.js';
 import { flightAt } from '/creation-screen.js';
-import { NAME, LOOP, CAPTIONS, END, EXCHANGES, UNDERLINED, FILES, BOOKS, PLAYER_TIME } from '/loop/content.mjs';
+import { NAME, LOOP, V3_LOOP, OPENING, PEOPLE, CUTS, talkLine, CREDIT, CREDIT_AT, CAPTIONS, END, EXCHANGES, UNDERLINED, FILES, BOOKS, PLAYER_TIME } from '/loop/content.mjs';
 
 const W = 1440, H = 810, TAU = Math.PI * 2;
 const BASELINE = 679;                 // css px of 810 = 905 of 1080: every caption and the headline sit on it
@@ -290,7 +292,7 @@ const DRIFT = (() => {
   return out;
 })();
 function driftAt(i, t) {
-  const d = DRIFT[i], w = TAU * t / LOOP;
+  const d = DRIFT[i], w = TAU * t / V3_LOOP;
   return { x: d.bx + d.ax1 * Math.sin(d.k1 * w + d.px1) + d.ax2 * Math.sin(2 * w + d.px2), y: d.by + d.ay1 * Math.sin(d.k1 * w + d.py1) + d.ay2 * Math.cos(3 * w + d.py2) };
 }
 
@@ -375,7 +377,7 @@ function drawField(ctx, t) {
 
 /* ================= the scene ================= */
 const $ = s => document.querySelector(s);
-const frameA = $('#A'), frameB = $('#B'), fx = $('#fx'), cursor = $('#cursor'), title = $('#title'), end = $('#end'), dark = $('#dark');
+const frameA = $('#A'), frameB = $('#B'), fx = $('#fx'), cursor = $('#cursor'), title = $('#title'), end = $('#end'), dark = $('#dark'), credit = $('#credit');
 const finder = $('#finder'), desk = $('#desk'), win = $('#win'), grid = $('#grid'), wtitle = $('#wtitle'), player = $('#player'), pfill = $('#player .fill'), pknob = $('#player .knob'), ptime = $('#ptime');
 const pauseMark = $('#pause'), stack = $('#stack'), badge = $('#stack .badge'), homes = [...document.querySelectorAll('#homes span')];
 const DPR = () => window.devicePixelRatio || 1;
@@ -624,12 +626,12 @@ function renderFolder(t) {
   }
 }
 
-function renderAt(tIn) {
-  const t = ((tIn % LOOP) + LOOP) % LOOP;
+/* The v3 story at its own time t (0-50 s); T is the v4 time (the player bar comes in after the push, 7.0-7.4 s). */
+function renderV3(t, T) {
   renderFolder(t);
   renderB(t);
   // shot 1: the player bar (only the time, from the pause on) and the pause mark
-  const pa = 1 - seg(t, 5.0, 5.4);
+  const pa = (1 - seg(t, 5.0, 5.4)) * seg(T, OPENING, OPENING + .4);
   put(K, 'player', pa.toFixed(3), v => { player.style.display = +v ? '' : 'none'; player.style.opacity = v; });
   const prog = (14 * 60 + 20 - (TALK_PAUSE - Math.min(t, TALK_PAUSE))) / (38 * 60 + 5) * 100;
   pfill.style.width = prog.toFixed(3) + '%'; pknob.style.left = prog.toFixed(3) + '%';
@@ -681,13 +683,129 @@ function renderAt(tIn) {
     stack.style.transform = `translate(${(cu.x + 6).toFixed(2)}px, ${(cu.y + 46).toFixed(2)}px) scale(${sh.toFixed(3)})`;
   }
   put(K, 'badge', t >= 11.4, v => { badge.style.visibility = v ? '' : 'hidden'; });
-  // one caption per shot, one baseline, 400 ms fades; then the headline and the tag
-  const cap = CAPTIONS.find(x => t >= x[1] && t < x[2]);
-  if (cap) { put(K, 'cap', cap[0], v => { title.textContent = v; }); title.style.opacity = fade(t, cap[1], cap[2]).toFixed(3); }
+}
+
+/* ================= v4: the opening (0-7 s) =================
+   O1-O3: one famous face fills the frame, the app's own Talk box under it (`Talk to …`), hard cuts at 1.8 and 3.2 s.
+   O4: a fast pull-back turns the face into the third of four cards in a row; the fourth is Ines's talk (no name,
+   no box); the famous cards dim; at 5.6 s the camera pushes into card 4 until it fills the frame at 7.0 s, the
+   frame v3 shot 1 starts on (the talk tile zoomed to the full frame). Cards and boxes live in one world (the row,
+   1440x810 at camera scale 1). */
+const OFIELD = '#0B0F0D';
+const CARD = { w: 300, h: 168.75, y: 250, x: i => 60 + i * 340 };       // the row, world coords
+const BOX_H = 46, BOX_GAP = 14;                                           // the Talk box under each card (world)
+const BOX_O1 = { x: 360, y: 692, w: 720 };                                // the Talk box in O1-O3 (screen)
+const EYE_Y = 236, EYE_D = 100;                                          // the shared eye line, the eye distance (card frame)
+const PULL = [4.6, 4.9], PUSH = [5.6, 7.0];
+const cardCentre = i => ({ x: CARD.x(i) + CARD.w / 2, y: CARD.y + CARD.h / 2 });
+const FULL = W / CARD.w;                                                   // camera scale at which a card fills the frame
+const v3At = T => T < OPENING ? 0 : T < OPENING + 8 ? (T - OPENING) * 1.25 : T - 5;   // shots 1 and 2 at 4 s each
+/* A camera move that keeps one world point gliding on a straight screen path while the zoom goes log-linear. */
+function glide(c0, c1, P, k) {
+  const s = Math.exp(lerp(Math.log(c0.s), Math.log(c1.s), k)), a = toScreen(c0, P.x, P.y), b = toScreen(c1, P.x, P.y);
+  return camAt(P.x - (lerp(a.x, b.x, k) - W / 2) / s, P.y - (lerp(a.y, b.y, k) - H / 2) / s, s);
+}
+const onCard = i => camAt(cardCentre(i).x, cardCentre(i).y, FULL);
+function camO(T) {
+  if (T < PULL[0]) return onCard(2);
+  const row = camAt(W / 2, H / 2, 1);
+  if (T < PUSH[0]) return glide(onCard(2), row, cardCentre(2), 1 - Math.pow(1 - seg(T, ...PULL), 3));   // ease-out
+  return glide(row, onCard(3), cardCentre(3), ease(seg(T, ...PUSH)));
+}
+const personAt = T => (T < CUTS[0] ? 0 : T < CUTS[1] ? 1 : 2);
+
+let PHOTOS, OP;
+/* A face in the card's own 1440x810 frame: the eyes level and on the shared line, toned to the field. */
+function drawFaceCard(g, p) {
+  const img = PHOTOS[p], [[lx, ly], [rx, ry]] = PEOPLE[p].eyes, sc = EYE_D / Math.hypot(rx - lx, ry - ly);
+  g.fillStyle = OFIELD; g.fillRect(0, 0, W, H);
+  g.save(); g.filter = 'saturate(0.8)';
+  g.translate(W / 2, EYE_Y); g.rotate(-Math.atan2(ry - ly, rx - lx)); g.scale(sc, sc); g.translate(-(lx + rx) / 2, -(ly + ry) / 2);
+  g.drawImage(img, 0, 0); g.restore();
+  g.save(); g.translate(W / 2, 330); g.scale(1, .78);                       // a soft dark vignette into the field
+  const gr = g.createRadialGradient(0, 0, 0, 0, 0, 640);
+  gr.addColorStop(0, 'rgba(11,15,13,0)'); gr.addColorStop(.52, 'rgba(11,15,13,0)'); gr.addColorStop(.84, 'rgba(11,15,13,.8)'); gr.addColorStop(1, 'rgba(11,15,13,1)');
+  g.fillStyle = gr; g.fillRect(-W, -H * 2, W * 2, H * 4); g.restore();
+  const low = g.createLinearGradient(0, 560, 0, H);                         // the bottom sinks into the field under the box
+  low.addColorStop(0, 'rgba(11,15,13,0)'); low.addColorStop(1, 'rgba(11,15,13,1)');
+  g.fillStyle = low; g.fillRect(0, 560, W, H - 560);
+}
+/* The opening's drifters: a few calm fireflies in the dark around the face (screen space). */
+const ODRIFT = (() => { const r = rng(hash('loop:open')), out = []; for (let i = 0; i < 9; i++) out.push({ x: r() < .5 ? 40 + r() * 260 : 1140 + r() * 260, y: 60 + r() * 600, a: 10 + r() * 16, p: r() * TAU, d: 7 + r() * 5 }); return out; })();
+
+function renderOpening(T) {
+  const on = T < OPENING;
+  put(K, 'opening', on, v => { OP.root.style.display = v ? '' : 'none'; });
+  if (!on) return;
+  const c = camO(T), g = sizeCanvas(OP.cv, W, H, DPR() * 1.5);
+  g.fillStyle = OFIELD; g.fillRect(0, 0, W, H);
+  const pulled = T >= PULL[0], dim = ease(seg(T, 4.9, 5.4));
+  for (let i = 0; i < 4; i++) {
+    if (!pulled && i !== 2) continue;
+    const a = toScreen(c, CARD.x(i), CARD.y), w = CARD.w * c.s, h = CARD.h * c.s;
+    if (a.x > W || a.x + w < 0 || a.y > H || a.y + h < 0) continue;
+    g.save(); g.beginPath(); g.roundRect(a.x, a.y, w, h, 8 * clamp((FULL - c.s) / (FULL - 1))); g.clip();
+    g.translate(a.x, a.y); g.scale(w / W, h / H);
+    if (i < 3) drawFaceCard(g, pulled ? i : personAt(T));
+    else drawStage(g, W, H, (T - OPENING) * 1.25, HERO_LOOK);              // = v3's talk tile at t = 0 once T = 7
+    if (i < 3 && dim > 0) { g.fillStyle = OFIELD; g.globalAlpha = .6 * dim; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
+    g.restore();
+  }
+  // a few fireflies in the dark (O1-O3), gone as the row comes in
+  const fa = 1 - seg(T, PULL[0], PULL[1]);
+  if (fa > 0) {
+    g.globalCompositeOperation = 'lighter';
+    for (const d of ODRIFT) sprite(g, spriteOf(FLY), d.x + d.a * Math.sin(T * .6 + d.p), d.y + d.a * .6 * Math.cos(T * .5 + d.p), d.d, .45 * fa);
+    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+  }
+  // the Talk boxes: one under the face in O1-O3; in O4 one under each famous card, riding the camera
+  const kP = 1 - Math.pow(1 - seg(T, ...PULL), 3);
+  OP.boxes.forEach((b, i) => {
+    let r;
+    const wpt = toScreen(c, CARD.x(i), CARD.y + CARD.h + BOX_GAP), world = { x: wpt.x, y: wpt.y, w: CARD.w, s: c.s };
+    if (i === 2) r = pulled && T >= PULL[1] ? world : { x: lerp(BOX_O1.x, world.x, kP), y: lerp(BOX_O1.y, world.y, kP), w: lerp(BOX_O1.w, CARD.w, kP), s: lerp(1, c.s, kP) };
+    else r = pulled ? world : null;
+    put(b.k, 'show', !!r, v => { b.el.style.display = v ? '' : 'none'; });
+    if (!r) return;
+    const txt = talkLine(PEOPLE[i === 2 && !pulled ? personAt(T) : i].name);
+    put(b.k, 'txt', txt, v => { b.el.placeholder = v; });
+    put(b.k, 'w', r.w.toFixed(2), v => { b.el.style.width = v + 'px'; });
+    b.el.style.transform = `translate(${r.x.toFixed(2)}px, ${r.y.toFixed(2)}px) scale(${r.s.toFixed(4)})`;
+    put(b.k, 'a', (i < 3 ? lerp(1, .4, dim) : 1).toFixed(3), v => { b.el.style.opacity = v; });
+  });
+  // the caret blinks once in O1, at the start of the placeholder
+  const ca = T >= .45 && T < .95 || T >= 1.35 && T < 1.8;
+  put(K, 'caret', ca, v => { OP.caret.style.display = v ? '' : 'none'; });
+}
+
+/* The real Talk box: #talk-box's own rules, read from the app's stylesheet in page B, put on the opening's boxes. */
+function copyTalkBoxCSS(docB) {
+  const out = [], seen = new Set();
+  for (const sheet of docB.styleSheets) {
+    let rules; try { rules = sheet.cssRules; } catch { continue; }
+    for (const r of rules) {
+      const sel = r.selectorText;
+      if (!sel || seen.has(sel) || !['#talk-box', '#talk-box::placeholder', ':root'].includes(sel)) continue;
+      seen.add(sel);   // the app's own sheet comes first; the video-only sheet's later #talk-box::placeholder is skipped
+      out.push(r.cssText.replace(':root', '#opening').replaceAll('#talk-box', '#opening .obox'));
+    }
+  }
+  if (!seen.has('#talk-box') || !seen.has('#talk-box::placeholder')) throw new Error('#talk-box CSS not found in agent-page.html');
+  style(document, out.join('\n'));
+}
+
+function renderAt(tIn) {
+  const T = ((tIn % LOOP) + LOOP) % LOOP;
+  renderV3(v3At(T), T);
+  renderOpening(T);
+  // one caption per shot, one baseline, 400 ms fades; then the headline, the tag and the credit line
+  const cap = CAPTIONS.find(x => T >= x[1] && T < x[2]);
+  if (cap) { put(K, 'cap', cap[0], v => { title.textContent = v; }); title.style.opacity = fade(T, cap[1], cap[2]).toFixed(3); }
   else title.style.opacity = '0';
-  end.style.opacity = (t >= END[0] && t < END[1] ? fade(t, END[0], END[1]) : 0).toFixed(3);
-  // the seam: frame 0 fades up from the field's dark (0-0.3 s); the end is that dark from 49.8 s
-  dark.style.opacity = (t < .3 ? 1 - ease(t / .3) : t >= 49.8 ? 1 : 0).toFixed(4);
+  end.style.opacity = (T >= END[0] && T < END[1] ? fade(T, END[0], END[1]) : 0).toFixed(3);
+  put(K, 'credit', seg(T, CREDIT_AT, CREDIT_AT + .4).toFixed(3), v => { credit.style.display = +v ? '' : 'none'; credit.style.opacity = v; });
+  // the seam: frame 0 fades up from the dark (0-0.3 s); the end is that dark from 54.8 s (v3's 49.8)
+  dark.style.opacity = (T < .3 ? 1 - ease(T / .3) : T >= LOOP - .2 ? 1 : 0).toFixed(4);
   return true;
 }
 
@@ -706,6 +824,17 @@ window.ready = (async () => {
   const docA = frameA.contentDocument; style(docA, KILL); style(docA, VIDEO_A); A = { doc: docA, sky: docA.querySelector('#sky') };
   B = setupB(frameB.contentDocument); FB = framesB();
   buildFolder();
+  // v4's opening: the three photos, the real #talk-box CSS, one box per famous card and the caret
+  PHOTOS = await Promise.all(PEOPLE.map(async p => { const im = new Image(); im.src = '/loop/people/' + p.file; await im.decode(); return im; }));
+  copyTalkBoxCSS(frameB.contentDocument);
+  const root = $('#opening');
+  OP = { root, cv: $('#ocv'), caret: $('#ocaret'), boxes: [0, 1, 2].map(() => {
+    const el = Object.assign(document.createElement('textarea'), { className: 'obox', readOnly: true, rows: 1, tabIndex: -1 });
+    el.style.height = BOX_H + 'px'; root.append(el); return { el, k: {} };
+  }) };
+  root.append(OP.caret);
+  OP.caret.style.transform = `translate(${BOX_O1.x + 15}px, ${BOX_O1.y + 13}px)`;
+  credit.innerHTML = ''; for (const line of CREDIT) credit.append(Object.assign(document.createElement('div'), { textContent: line }));
   ptime.textContent = PLAYER_TIME;
   await document.fonts.ready;
   onBaseline(title, CAPTIONS[0][0]);

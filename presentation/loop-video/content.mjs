@@ -1,23 +1,44 @@
-// The words of the v3 loop (updates/2026-12-01 PRESENTATION - OPEN/loop-video-script-v3.md), shared by scene.js
-// (in the browser) and check-text.mjs (in node), so the text check always allows exactly what the scene shows.
-// Ines Duarte and all her work are invented: no real person, talk, book, channel or conference.
+// The words of the v4 loop (updates/2026-12-01 PRESENTATION - OPEN/loop-video-script-v4.md: the opening, then the
+// v3 story), shared by scene.js (in the browser) and check-text.mjs (in node), so the text check always allows
+// exactly what the scene shows. Ines Duarte and all her work are invented; the only real people are the opening's
+// three faces (PEOPLE), with their photo credit on the end card.
 
 export const NAME = 'Ines Duarte';
-export const LOOP = 50;
+export const LOOP = 55;          // v4: the opening (0-7 s) + the v3 story
+export const V3_LOOP = 50;       // the v3 story's own clock (scene.js maps the v4 time onto it)
+export const OPENING = 7;
 
+// v4 (loop-video-script-v4.md): the opening's real people. Only their faces and the app's own `Talk to {name}`
+// placeholder are shown: no question is sent to them and no answer appears. Photos and licences: people/SOURCES.md.
+// eyes: the left and right eye centres in the original photo's pixels (the crop puts them on one line).
+export const PEOPLE = [
+  { name: 'Barack Obama', file: 'obama.jpg', eyes: [[1195, 576], [1470, 573]] },
+  { name: 'Tony Robbins', file: 'robbins.jpg', eyes: [[523, 552], [603, 548]] },
+  { name: 'Warren Buffett', file: 'buffett.jpg', eyes: [[395, 360], [555, 378]] },
+];
+export const CUTS = [1.8, 3.2];                     // hard cuts: Obama -> Robbins -> Buffett
+export const talkLine = name => `Talk to ${name}`;  // the app's talkPlaceholder(name, true)
+export const CREDIT = [
+  'Not affiliated with or endorsed by the people shown. Photos: Pete Souza / The White House (public domain);',
+  'Steve Jurvetson, CC BY 2.0, cropped and toned; US International Trade Administration (public domain).',
+];
+export const CREDIT_AT = 50.4;
+
+// Captions in v4 time (seconds of the 55 s loop).
 export const CAPTIONS = [
-  ['Every talk.', .8, 4.4],
-  ['Every book. Every note.', 5.6, 9.4],
-  ['Drop in a life’s work.', 10.6, 14.4],
-  ['Every file finds its place.', 15.6, 18.4],
-  ['It learns how they think.', 19.6, 23.4],
-  ['Talk to it.', 24.8, 30.4],
-  ['It answers the way they would.', 31.6, 36.4],
-  ['See exactly where it came from.', 41.2, 44.4],
+  ['Anyone whose work you have.', 4.9, 6.6],
+  ['Every talk.', 7.4, 10.6],
+  ['Every book. Every note.', 11.5, 14.5],
+  ['Drop in a life’s work.', 15.6, 19.4],
+  ['Every file finds its place.', 20.6, 23.4],
+  ['It learns how they think.', 24.6, 28.4],
+  ['Talk to it.', 29.8, 35.4],
+  ['It answers the way they would.', 36.6, 41.4],
+  ['See exactly where it came from.', 46.2, 49.4],
 ];
 export const HEADLINE = 'Drop in a life’s work. Talk to it.';
 export const TAG = 'Agent Creator · for Mac';
-export const END = [45.6, 49.4];
+export const END = [50.6, 54.4];
 
 export const PLAYER_TIME = '14:20';
 export const BADGE = '412';
