@@ -1,26 +1,30 @@
-// The words of the v4 loop (updates/2026-12-01 PRESENTATION - OPEN/loop-video-script-v4.md: the opening, then the
-// v3 story), shared by scene.js (in the browser) and check-text.mjs (in node), so the text check always allows
-// exactly what the scene shows. Ines Duarte and all her work are invented; the only real people are the opening's
-// three faces (PEOPLE), with their photo credit on the end card.
+// The words of the v5 loop (updates/2026-12-01 PRESENTATION - OPEN/loop-video-script-v5.md: the group-chat
+// opening, then the v4/v3 story), shared by scene.js (in the browser) and check-text.mjs (in node), so the text
+// check always allows exactly what the scene shows. Ines Duarte and all her work are invented; the only real people
+// are the opening's three (PEOPLE), with the credit on the end card.
 
 export const NAME = 'Ines Duarte';
-export const LOOP = 55;          // v4: the opening (0-7 s) + the v3 story
+export const LOOP = 55;          // v4/v5: the opening (0-7 s) + the v3 story
 export const V3_LOOP = 50;       // the v3 story's own clock (scene.js maps the v4 time onto it)
 export const OPENING = 7;
 
-// v4 (loop-video-script-v4.md): the opening's real people. Only their faces and the app's own `Talk to {name}`
-// placeholder are shown: no question is sent to them and no answer appears. Photos and licences: people/SOURCES.md.
-// eyes: the left and right eye centres in the original photo's pixels (the crop puts them on one line).
+// v5 (loop-video-script-v5.md): the opening is a group chat, "The Board". The three real people answer your question
+// in lines invented for this video (playful, in their public style; the credit says so). Photos: people/SOURCES.md.
+// eyes: the left and right eye centres in the original photo's pixels (the round crops put them level).
+// line: their one message in the chat, word for word from the script.
 export const PEOPLE = [
-  { name: 'Barack Obama', file: 'obama.jpg', eyes: [[1195, 576], [1470, 573]] },
-  { name: 'Tony Robbins', file: 'robbins.jpg', eyes: [[537, 545], [605, 532]] },
-  { name: 'Warren Buffett', file: 'buffett.jpg', eyes: [[395, 360], [555, 378]] },
+  { name: 'Barack Obama', file: 'obama.jpg', eyes: [[1195, 576], [1470, 573]], line: 'Let me be clear: you’ve earned this.' },
+  { name: 'Tony Robbins', file: 'robbins.jpg', eyes: [[537, 545], [605, 532]], line: 'YES!! Stand tall. Ask for MORE 🔥' },
+  { name: 'Warren Buffett', file: 'buffett.jpg', eyes: [[395, 360], [555, 378]], line: 'Rule No. 1: never say your number first.' },
 ];
-export const CUTS = [1.8, 3.2];                     // hard cuts: Obama -> Robbins -> Buffett
-export const talkLine = name => `Talk to ${name}`;  // the app's talkPlaceholder(name, true)
+export const ASK = 'Salary talk tomorrow. Any tips?';   // your blue bubble, already sent when the chat opens
+export const GROUP = 'The Board';
+export const members = n => `${n} agents`;
+export const SYSTEM = `You added ${NAME}`;
+export const TAPBACKS = ['😂', '‼️'];                  // Obama on Robbins' caps (3.0 s), Robbins on Buffett's rule (3.9 s)
 export const CREDIT = [
-  'Not affiliated with or endorsed by the people shown. Photos: Pete Souza / The White House (public domain);',
-  'Steve Jurvetson, CC BY 2.0, cropped and toned; US International Trade Administration (public domain).',
+  'Not affiliated with or endorsed by the people shown. Their messages are invented for this video.',
+  'Photos: Pete Souza / The White House (public domain); Steve Jurvetson, CC BY 2.0, cropped and toned; US International Trade Administration (public domain).',
 ];
 export const CREDIT_AT = 50.4;
 

@@ -21,7 +21,7 @@
 import { flash, topicColor, makeLook, layoutOf } from '/fireflies-dna.js';
 import { FLY, hash, rng } from '/firefly-orbit.js';
 import { flightAt } from '/creation-screen.js';
-import { NAME, LOOP, V3_LOOP, OPENING, PEOPLE, CUTS, talkLine, CREDIT, CREDIT_AT, CAPTIONS, END, EXCHANGES, UNDERLINED, FILES, BOOKS, PLAYER_TIME } from '/loop/content.mjs';
+import { NAME, LOOP, V3_LOOP, OPENING, PEOPLE, ASK, GROUP, members, SYSTEM, TAPBACKS, CREDIT, CREDIT_AT, CAPTIONS, END, EXCHANGES, UNDERLINED, FILES, BOOKS, PLAYER_TIME } from '/loop/content.mjs';
 
 const W = 1440, H = 810, TAU = Math.PI * 2;
 const BASELINE = 679;                 // css px of 810 = 905 of 1080: every caption and the headline sit on it
@@ -685,131 +685,208 @@ function renderV3(t, T) {
   put(K, 'badge', t >= 11.4, v => { badge.style.visibility = v ? '' : 'hidden'; });
 }
 
-/* ================= v4: the opening (0-7 s) =================
-   O1-O3: one famous face fills the frame, the app's own Talk box under it (`Talk to …`), hard cuts at 1.8 and 3.2 s.
-   O4: a fast pull-back turns the face into the third of four cards in a row; the fourth is Ines's talk (no name,
-   no box); the famous cards dim; at 5.6 s the camera pushes into card 4 until it fills the frame at 7.0 s, the
-   frame v3 shot 1 starts on (the talk tile zoomed to the full frame). Cards and boxes live in one world (the row,
-   1440x810 at camera scale 1). */
+/* ================= v5: the opening (0-7 s), "The Board" (loop-video-script-v5.md) =================
+   C1 Obama's banner drops onto a black phone screen; the camera zooms into it. C2 the tap opens the group chat.
+   C3-C4 Robbins and Buffett type and answer; tapbacks. C5 you add Ines: her round photo (her stage, live from
+   drawStage) and typing dots. C6 the camera pushes into her photo until, at 7.0 s, it is v3 shot 1 full frame.
+   The chat is DOM in one world div (#chat, 1440x810 at camera scale 1, sharp at any zoom, seen by check-text);
+   Ines's round photo is drawn in screen space on #opush, above the chat, so the push can go far past the chat. */
 const OFIELD = '#0B0F0D';
-const CARD = { w: 300, h: 168.75, y: 250, x: i => 60 + i * 340 };       // the row, world coords
-const BOX_H = 46, BOX_GAP = 14;                                           // the Talk box under each card (world)
-const BOX_O1 = { x: 360, y: 692, w: 720 };                                // the Talk box in O1-O3 (screen)
-const EYE_Y = 236, EYE_D = 100;                                          // the shared eye line, the eye distance (card frame)
-const PULL = [4.6, 4.9], PUSH = [5.6, 7.0];
-const cardCentre = i => ({ x: CARD.x(i) + CARD.w / 2, y: CARD.y + CARD.h / 2 });
-const FULL = W / CARD.w;                                                   // camera scale at which a card fills the frame
+const PH = { x: 510, y: 45, w: 420, h: 750 };                     // the phone screen, world
+const BAN = { x: 15, y: 18, w: 390, h: 72 };                       // the banner, phone coords
+const BAN_C = { x: PH.x + BAN.x + BAN.w / 2, y: PH.y + BAN.y + BAN.h / 2 };
+const THREAD_Y = 112, GAP = 12, NAME_H = 17, SYS_H = 14, AV = 30, BX = 50, RX = 408, DOTS = { w: 51, h: 33 };
+const OPEN = [1.98, 2.3];                                          // the chat comes up under the fading banner
+const PUSH = [5.6, 7.0], S_CHAT = 1.18, S_END = 90;               // S_END: the 30 px circle is far past the corners by 6.6 s
+const INES_U = 729 / 30, INES_F0 = { x: 930, y: 440 };             // her photo: 729 stage units across the circle, on her
 const v3At = T => T < OPENING ? 0 : T < OPENING + 8 ? (T - OPENING) * 1.25 : T - 5;   // shots 1 and 2 at 4 s each
 /* A camera move that keeps one world point gliding on a straight screen path while the zoom goes log-linear. */
 function glide(c0, c1, P, k) {
   const s = Math.exp(lerp(Math.log(c0.s), Math.log(c1.s), k)), a = toScreen(c0, P.x, P.y), b = toScreen(c1, P.x, P.y);
   return camAt(P.x - (lerp(a.x, b.x, k) - W / 2) / s, P.y - (lerp(a.y, b.y, k) - H / 2) / s, s);
 }
-const onCard = i => camAt(cardCentre(i).x, cardCentre(i).y, FULL);
+const CAM0 = camAt(720, 420, 1), CHAT0 = camAt(720, 405, 1.12), CHAT1 = camAt(720, 420, S_CHAT);
+const camBan = T => camAt(BAN_C.x, BAN_C.y, 3.4 * Math.pow(3.5 / 3.4, seg(T, 1.1, 1.9)));
+let OP, INES_P;   // the chat's elements; Ines's photo centre (world) once the thread is still
 function camO(T) {
-  if (T < PULL[0]) return onCard(2);
-  const row = camAt(W / 2, H / 2, 1);
-  if (T < PUSH[0]) return glide(onCard(2), row, cardCentre(2), 1 - Math.pow(1 - seg(T, ...PULL), 3));   // ease-out
-  return glide(row, onCard(3), cardCentre(3), ease(seg(T, ...PUSH)));
+  if (T < .55) return CAM0;
+  if (T < 1.1) return glide(CAM0, camBan(1.1), BAN_C, ease(seg(T, .55, 1.1)));
+  if (T < 1.9) return camBan(T);
+  if (T < OPEN[1]) return glide(camBan(1.9), CHAT0, BAN_C, ease(seg(T, 1.9, OPEN[1])));
+  if (T < 4.6) return mix(CHAT0, CHAT1, ease(seg(T, OPEN[1], 4.6)));
+  const onI = camAt(INES_P.x, INES_P.y, S_CHAT);
+  if (T < PUSH[0]) return mix(CHAT1, onI, ease(seg(T, 4.6, PUSH[0])));
+  return camAt(INES_P.x, INES_P.y, Math.exp(lerp(Math.log(S_CHAT), Math.log(S_END), ease(seg(T, ...PUSH)))));
 }
-const personAt = T => (T < CUTS[0] ? 0 : T < CUTS[1] ? 1 : 2);
-
-let PHOTOS, OP;
-/* A photo toned to the field (saturate .8) with its own edges faded out, so no rectangle edge shows in the card. */
-function feather(img) {
-  const w = img.naturalWidth, h = img.naturalHeight, f = .14 * Math.min(w, h);
-  const cv = Object.assign(document.createElement('canvas'), { width: w, height: h }), g = cv.getContext('2d');
-  g.filter = 'saturate(0.8)'; g.drawImage(img, 0, 0); g.filter = 'none';
-  g.globalCompositeOperation = 'destination-in';
-  for (const [x1, y1, len] of [[1, 0, w], [0, 1, h]]) {
-    const gr = g.createLinearGradient(0, 0, x1 * len, y1 * len);
-    gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(f / len, '#000'); gr.addColorStop(1 - f / len, '#000'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = gr; g.fillRect(0, 0, w, h);
-  }
-  return cv;
-}
-/* A face in the card's own 1440x810 frame: the eyes level and on the shared line, toned to the field. */
-function drawFaceCard(g, p) {
-  const img = PHOTOS[p], [[lx, ly], [rx, ry]] = PEOPLE[p].eyes, sc = EYE_D / Math.hypot(rx - lx, ry - ly);
-  g.fillStyle = OFIELD; g.fillRect(0, 0, W, H);
-  g.save();
-  g.translate(W / 2, EYE_Y); g.rotate(-Math.atan2(ry - ly, rx - lx)); g.scale(sc, sc); g.translate(-(lx + rx) / 2, -(ly + ry) / 2);
-  g.drawImage(img, 0, 0); g.restore();
-  g.save(); g.translate(W / 2, 330); g.scale(1, .78);                       // a soft dark vignette into the field
-  const gr = g.createRadialGradient(0, 0, 0, 0, 0, 640);
-  gr.addColorStop(0, 'rgba(11,15,13,0)'); gr.addColorStop(.52, 'rgba(11,15,13,0)'); gr.addColorStop(.84, 'rgba(11,15,13,.8)'); gr.addColorStop(1, 'rgba(11,15,13,1)');
-  g.fillStyle = gr; g.fillRect(-W, -H * 2, W * 2, H * 4); g.restore();
-  const low = g.createLinearGradient(0, 560, 0, H);                         // the bottom sinks into the field under the box
-  low.addColorStop(0, 'rgba(11,15,13,0)'); low.addColorStop(1, 'rgba(11,15,13,1)');
-  g.fillStyle = low; g.fillRect(0, 560, W, H - 560);
-  const side = g.createLinearGradient(0, 0, W, 0);                         // the card's own sides fade into the field
-  side.addColorStop(0, 'rgba(11,15,13,1)'); side.addColorStop(.03, 'rgba(11,15,13,1)'); side.addColorStop(.16, 'rgba(11,15,13,0)'); side.addColorStop(.84, 'rgba(11,15,13,0)'); side.addColorStop(.97, 'rgba(11,15,13,1)'); side.addColorStop(1, 'rgba(11,15,13,1)');
-  g.fillStyle = side; g.fillRect(0, 0, W, H);
-}
-/* The opening's drifters: a few calm fireflies in the dark around the face (screen space). */
+/* The opening's drifters: a few calm fireflies in the dark around the phone (screen space). */
 const ODRIFT = (() => { const r = rng(hash('loop:open')), out = []; for (let i = 0; i < 9; i++) out.push({ x: r() < .5 ? 40 + r() * 260 : 1140 + r() * 260, y: 60 + r() * 600, a: 10 + r() * 16, p: r() * TAU, d: 7 + r() * 5 }); return out; })();
+
+/* A round photo (as a data URL): toned to the field, eyes level, at 42 % of the height, 0.33 of the width apart. */
+function roundPhoto(img, [[lx, ly], [rx, ry]], size = 384) {
+  const cv = Object.assign(document.createElement('canvas'), { width: size, height: size }), g = cv.getContext('2d');
+  g.fillStyle = '#2A2A2C'; g.fillRect(0, 0, size, size);
+  const sc = .33 * size / Math.hypot(rx - lx, ry - ly);
+  g.filter = 'saturate(0.8)'; g.translate(size / 2, .42 * size); g.rotate(-Math.atan2(ry - ly, rx - lx)); g.scale(sc, sc);
+  g.translate(-(lx + rx) / 2, -(ly + ry) / 2); g.drawImage(img, 0, 0);
+  return cv.toDataURL('image/png');
+}
+/* Ines's photo for the header: the same crop of her stage as her live photo in the thread starts on. */
+function inesPhoto(size = 256) {
+  const cv = Object.assign(document.createElement('canvas'), { width: size, height: size }), g = cv.getContext('2d');
+  g.fillStyle = '#090807'; g.fillRect(0, 0, size, size);
+  const k = size / (INES_U * AV); g.translate(size / 2 - INES_F0.x * k, size / 2 - INES_F0.y * k); g.scale(k, k);
+  drawStage(g, W, H, -2.7, HERO_LOOK);
+  return cv.toDataURL('image/png');
+}
+
+/* The chat's DOM: the phone, the banner, the header, the blocks of the thread, the input bar. */
+function buildChat(photos, ines) {
+  const mk = (tag, cls, parent, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; parent.append(e); return e; };
+  const chat = $('#chat'), phone = mk('div', 'phone', chat);
+  const field = mk('div', 'field', phone);
+  const head = mk('div', 'head', phone), thread = mk('div', 'thread', phone);
+  const heads = [...photos, ines].map(u => Object.assign(mk('img', 'hp', head), { src: u }));
+  mk('div', 'gname', head, GROUP); const gcount = mk('div', 'gcount', head, members(3)); mk('div', 'hair', head);
+  const banner = mk('div', 'banner', phone);
+  Object.assign(mk('img', 'bp', banner), { src: photos[0] }); mk('div', 'bn', banner, PEOPLE[0].name); mk('div', 'bm', banner, PEOPLE[0].line);
+  const TAIL = { them: 'M8 0H20V20H0C6 19 8 14 8 8Z', you: 'M12 0H0V20H20C14 19 12 14 12 8Z' };
+  const block = (kind, o = {}) => {
+    const b = { kind, from: o.from ?? 0, at: o.at ?? null, k: {} };
+    if (kind === 'sys') { b.el = mk('div', 'sys', thread, SYSTEM); thread.append(b.el); return b; }
+    if (kind !== 'you') { b.name = mk('div', 'nm', thread, o.name); if (o.photo) b.av = Object.assign(mk('img', 'av', thread), { src: o.photo }); }
+    b.bub = mk('div', 'bub ' + (kind === 'you' ? 'me' : 'them'), thread);
+    if (o.text) b.tx = mk('div', 'tx', b.bub, o.text);
+    b.dots = mk('div', 'dots', b.bub); b.dot = [0, 1, 2].map(() => mk('i', '', b.dots));
+    if (o.text) {
+      b.tail = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); b.tail.setAttribute('class', 'tail'); b.tail.setAttribute('viewBox', '0 0 20 20');
+      const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', TAIL[kind === 'you' ? 'you' : 'them']); p.setAttribute('fill', kind === 'you' ? '#0A84FF' : '#26262A'); b.tail.append(p); thread.append(b.tail);
+    }
+    if (o.tap) { b.tap = mk('div', 'tap', thread, o.tap[0]); b.tapAt = o.tap[1]; }
+    return b;
+  };
+  const blocks = [
+    block('you', { text: ASK }),
+    block('them', { name: PEOPLE[0].name, photo: photos[0], text: PEOPLE[0].line }),
+    block('them', { name: PEOPLE[1].name, photo: photos[1], text: PEOPLE[1].line, from: 2.3, at: 2.75, tap: [TAPBACKS[0], 3.0] }),
+    block('them', { name: PEOPLE[2].name, photo: photos[2], text: PEOPLE[2].line, from: 3.1, at: 3.55, tap: [TAPBACKS[1], 3.9] }),
+    block('sys', { from: 4.6 }),
+    block('ines', { name: NAME, from: 4.85 }),
+  ];
+  // each message bubble's size, tight to its longest line (measured once; the text never re-wraps while it morphs)
+  for (const b of blocks) {
+    if (!b.tx) continue;
+    const r = b.tx.ownerDocument.createRange(); r.selectNodeContents(b.tx);
+    const line = Math.max(...[...r.getClientRects()].map(q => q.width));
+    b.tx.style.width = Math.ceil(line + 1) + 'px';
+    const box = b.bub.getBoundingClientRect(); b.w = box.width; b.h = box.height;
+  }
+  OP = { root: $('#opening'), cv: $('#ocv'), push: $('#opush'), chat, phone, head, heads, gcount, banner, blocks };
+  INES_P = layoutAt(6).ines;
+}
+
+/* Where every block of the thread is at time T (phone coords), and Ines's photo centre (world). Pure. */
+function layoutAt(T) {
+  let y = THREAD_Y, ines = null;
+  const out = OP.blocks.map(b => {
+    if (T < b.from) return null;
+    const a = seg(T, b.from, b.from + (b.kind === 'sys' ? .25 : .15));
+    let w = b.w, h = b.h, m = 1;
+    if (b.kind === 'ines') { w = DOTS.w; h = DOTS.h; m = 0; }
+    else if (b.at != null) { m = 1 - Math.pow(1 - seg(T, b.at, b.at + .18), 3); w = lerp(DOTS.w, b.w, m); h = lerp(DOTS.h, b.h, m); }
+    const top = y, by = top + (b.kind === 'you' || b.kind === 'sys' ? 0 : NAME_H), rise = 6 * (1 - a);
+    y += (b.kind === 'sys' ? SYS_H : by - top + h) + GAP;
+    if (b.kind === 'ines') ines = { x: PH.x + 12 + AV / 2, y: PH.y + by + h - AV / 2 + rise };
+    return { top: top + rise, by: by + rise, w, h, m, a };
+  });
+  return { out, ines };
+}
+
+const px = v => v.toFixed(2) + 'px';
+function renderChat(T) {
+  const { out } = layoutAt(T), chatA = seg(T, ...OPEN);
+  OP.head.style.opacity = chatA.toFixed(3);
+  // the banner: drops in (ease-out, ~8 px overshoot), the tap pulse, then it fades as the chat comes up
+  const p = seg(T, .3, .55), c1 = 1.45, back = 1 + (c1 + 1) * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2);
+  const by = lerp(-90, BAN.y, back), pulse = 1 - .02 * Math.sin(Math.PI * seg(T, 1.9, 1.98));
+  const ba = T < .3 ? 0 : 1 - seg(T, OPEN[0], 2.25);
+  put(K, 'ban', ba > 0, v => { OP.banner.style.display = v ? '' : 'none'; });
+  OP.banner.style.opacity = ba.toFixed(3);
+  OP.banner.style.transform = `translate(${px(BAN.x)}, ${px(by)}) scale(${pulse.toFixed(4)})`;
+  // the header: three photos, then Ines's joins and the count turns to 4 at 4.6 s
+  const k4 = ease(seg(T, 4.6, 4.85)), gw = lerp(42 + 2 * 28.5, 42 + 3 * 28.5, k4), x0 = PH.w / 2 - gw / 2;
+  OP.heads.forEach((im, i) => {
+    const s = i < 3 ? 1 : lerp(.4, 1, k4);
+    im.style.transform = `translate(${px(x0 + i * 28.5)}, 16px) scale(${s.toFixed(3)})`;
+    if (i === 3) im.style.opacity = k4.toFixed(3);
+  });
+  put(K, 'members', members(T >= 4.6 ? 4 : 3), v => { OP.gcount.textContent = v; });
+  // the thread
+  OP.blocks.forEach((b, i) => {
+    const L = out[i], on = !!L && chatA > 0;
+    put(b.k, 'on', on, v => { for (const e of [b.el, b.name, b.av, b.bub, b.tail, b.tap]) if (e) e.style.display = v ? '' : 'none'; });
+    if (!on) return;
+    const op = (L.a * chatA).toFixed(3);
+    if (b.kind === 'sys') { b.el.style.opacity = op; b.el.style.transform = `translateY(${px(L.top)})`; return; }
+    const left = b.kind === 'you' ? RX - L.w : BX;
+    b.bub.style.opacity = (b.kind === 'ines' ? L.a * chatA * (1 - seg(T, 5.7, 5.9)) : +op).toFixed(3);
+    b.bub.style.transform = `translate(${px(left)}, ${px(L.by)})`;
+    b.bub.style.width = px(L.w); b.bub.style.height = px(L.h);
+    if (b.name) { b.name.style.opacity = op; b.name.style.transform = `translate(${px(BX + 12)}, ${px(L.top)})`; }
+    if (b.av) { b.av.style.opacity = op; b.av.style.transform = `translate(12px, ${px(L.by + L.h - AV)})`; }
+    if (b.tx) b.tx.style.opacity = (b.at == null ? 1 : seg(T, b.at + .06, b.at + .18)).toFixed(3);
+    const dotsOn = b.kind === 'ines' || (b.at != null && T < b.at);
+    put(b.k, 'dots', dotsOn, v => { b.dots.style.display = v ? '' : 'none'; });
+    if (dotsOn) b.dot.forEach((d, j) => { d.style.opacity = (.35 + .65 * (.5 - .5 * Math.cos(TAU * (T - j * .15) / .9))).toFixed(3); });
+    if (b.tail) {
+      b.tail.style.opacity = (L.m * +op).toFixed(3);
+      b.tail.style.transform = `translate(${px(b.kind === 'you' ? RX - 12 : BX - 8)}, ${px(L.by + L.h - 20)})`;
+    }
+    if (b.tap) {
+      const q = seg(T, b.tapAt, b.tapAt + .22), s = q < .6 ? lerp(.4, 1.1, ease(q / .6)) : lerp(1.1, 1, (q - .6) / .4);
+      b.tap.style.opacity = (T < b.tapAt ? 0 : seg(T, b.tapAt, b.tapAt + .06) * +op).toFixed(3);
+      b.tap.style.transform = `translate(${px(left + L.w - 4 - 12.75)}, ${px(L.by - 6 - 12.75)}) scale(${s.toFixed(3)})`;
+    }
+  });
+  return out;
+}
+
+/* Ines's round photo in screen space: her stage, live. As the camera pushes, the stage inside grows to fill the
+   frame (exactly the full frame from s ~24 on, so at 7.0 s it is v3 shot 1), and the circle opens past the corners. */
+function drawInes(g, c, T) {
+  const L = layoutAt(T).ines, p = toScreen(c, L.x, L.y), r = AV / 2 * c.s;
+  const x = Math.max(0, Math.log(c.s / S_CHAT) / Math.log(S_END / S_CHAT)), gk = 1 - Math.pow(1 - Math.min(1, x / .7), 2);
+  const sig = Math.pow(S_CHAT / INES_U, 1 - gk), f = { x: lerp(INES_F0.x, W / 2, gk), y: lerp(INES_F0.y, H / 2, gk) };
+  g.save(); g.beginPath(); g.arc(p.x, p.y, r, 0, TAU); g.clip();
+  g.fillStyle = '#090807'; g.fillRect(0, 0, W, H);
+  g.translate(p.x - f.x * sig, p.y - f.y * sig); g.scale(sig, sig);
+  drawStage(g, W, H, (T - OPENING) * 1.25, HERO_LOOK);
+  g.restore();
+}
 
 function renderOpening(T) {
   const on = T < OPENING;
   put(K, 'opening', on, v => { OP.root.style.display = v ? '' : 'none'; });
   if (!on) return;
-  const c = camO(T), g = sizeCanvas(OP.cv, W, H, DPR() * 1.5);
+  const c = camO(T), g = sizeCanvas(OP.cv, W, H, DPR());
   g.fillStyle = OFIELD; g.fillRect(0, 0, W, H);
-  const pulled = T >= PULL[0], dim = ease(seg(T, 4.9, 5.4));
-  for (let i = 0; i < 4; i++) {
-    if (!pulled && i !== 2) continue;
-    const a = toScreen(c, CARD.x(i), CARD.y), w = CARD.w * c.s, h = CARD.h * c.s;
-    if (a.x > W || a.x + w < 0 || a.y > H || a.y + h < 0) continue;
-    g.save(); g.beginPath(); g.roundRect(a.x, a.y, w, h, 8 * clamp((FULL - c.s) / (FULL - 1))); g.clip();
-    g.translate(a.x, a.y); g.scale(w / W, h / H);
-    if (i < 3) drawFaceCard(g, pulled ? i : personAt(T));
-    else drawStage(g, W, H, (T - OPENING) * 1.25, HERO_LOOK);              // = v3's talk tile at t = 0 once T = 7
-    if (i < 3 && dim > 0) { g.fillStyle = OFIELD; g.globalAlpha = .6 * dim; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
-    g.restore();
-  }
-  // a few fireflies in the dark (O1-O3), gone as the row comes in
-  const fa = 1 - seg(T, PULL[0], PULL[1]);
+  // a few fireflies in the dark around the phone; gone while the banner fills the frame and once the push starts
+  const fa = .45 * (1 - clamp((c.s - 1.2) / 1.8)) * (1 - seg(T, PUSH[0], 6.2));
   if (fa > 0) {
     g.globalCompositeOperation = 'lighter';
-    for (const d of ODRIFT) sprite(g, spriteOf(FLY), d.x + d.a * Math.sin(T * .6 + d.p), d.y + d.a * .6 * Math.cos(T * .5 + d.p), d.d, .45 * fa);
+    for (const d of ODRIFT) sprite(g, spriteOf(FLY), d.x + d.a * Math.sin(T * .6 + d.p), d.y + d.a * .6 * Math.cos(T * .5 + d.p), d.d, fa);
     g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
   }
-  // the Talk boxes: one under the face in O1-O3; in O4 one under each famous card, riding the camera
-  const kP = 1 - Math.pow(1 - seg(T, ...PULL), 3);
-  OP.boxes.forEach((b, i) => {
-    let r;
-    const wpt = toScreen(c, CARD.x(i), CARD.y + CARD.h + BOX_GAP), world = { x: wpt.x, y: wpt.y, w: CARD.w, s: c.s };
-    if (i === 2) r = pulled && T >= PULL[1] ? world : { x: lerp(BOX_O1.x, world.x, kP), y: lerp(BOX_O1.y, world.y, kP), w: lerp(BOX_O1.w, CARD.w, kP), s: lerp(1, c.s, kP) };
-    else r = pulled ? world : null;
-    put(b.k, 'show', !!r, v => { b.el.style.display = v ? '' : 'none'; });
-    if (!r) return;
-    const txt = talkLine(PEOPLE[i === 2 && !pulled ? personAt(T) : i].name);
-    put(b.k, 'txt', txt, v => { b.el.placeholder = v; });
-    put(b.k, 'w', r.w.toFixed(2), v => { b.el.style.width = v + 'px'; });
-    b.el.style.transform = `translate(${r.x.toFixed(2)}px, ${r.y.toFixed(2)}px) scale(${r.s.toFixed(4)})`;
-    put(b.k, 'a', (i < 3 ? lerp(1, .4, dim) : 1).toFixed(3), v => { b.el.style.opacity = v; });
-  });
-  // the caret blinks once in O1, at the start of the placeholder
-  const ca = T >= .45 && T < .95 || T >= 1.35 && T < 1.8;
-  put(K, 'caret', ca, v => { OP.caret.style.display = v ? '' : 'none'; });
+  // the chat rides the camera; it fades to the field as the push leaves it (5.8-6.4 s)
+  const ca = 1 - seg(T, 5.8, 6.4);
+  put(K, 'chat', ca > 0, v => { OP.chat.style.display = v ? '' : 'none'; });
+  if (ca > 0) { OP.chat.style.opacity = ca.toFixed(3); OP.chat.style.transform = camCSS(c); renderChat(T); }
+  // Ines's photo, above the chat
+  const ia = seg(T, 4.85, 5.0);
+  put(K, 'ines', ia > 0, v => { OP.push.style.display = v ? '' : 'none'; });
+  if (ia > 0) { OP.push.style.opacity = ia.toFixed(3); drawInes(sizeCanvas(OP.push, W, H, DPR()), c, T); }
+  window.__camO = c;
 }
 
-/* The real Talk box: #talk-box's own rules, read from the app's stylesheet in page B, put on the opening's boxes. */
-function copyTalkBoxCSS(docB) {
-  const out = [], seen = new Set();
-  for (const sheet of docB.styleSheets) {
-    let rules; try { rules = sheet.cssRules; } catch { continue; }
-    for (const r of rules) {
-      const sel = r.selectorText;
-      if (!sel || !['#talk-box', '#talk-box::placeholder', ':root'].includes(sel)) continue;
-      if (sel !== ':root' && seen.has(sel)) continue;   // every :root (app-background.css has --field, the page the rest)
-      seen.add(sel);   // the app's own sheet comes first; the video-only sheet's later #talk-box::placeholder is skipped
-      out.push(r.cssText.replace(':root', '#opening').replaceAll('#talk-box', '#opening .obox'));
-    }
-  }
-  if (!seen.has('#talk-box') || !seen.has('#talk-box::placeholder')) throw new Error('#talk-box CSS not found in agent-page.html');
-  style(document, out.join('\n'));
-}
 
 function renderAt(tIn) {
   const T = ((tIn % LOOP) + LOOP) % LOOP;
@@ -841,16 +918,9 @@ window.ready = (async () => {
   const docA = frameA.contentDocument; style(docA, KILL); style(docA, VIDEO_A); A = { doc: docA, sky: docA.querySelector('#sky') };
   B = setupB(frameB.contentDocument); FB = framesB();
   buildFolder();
-  // v4's opening: the three photos, the real #talk-box CSS, one box per famous card and the caret
-  PHOTOS = await Promise.all(PEOPLE.map(async p => { const im = new Image(); im.src = '/loop/people/' + p.file; await im.decode(); return feather(im); }));
-  copyTalkBoxCSS(frameB.contentDocument);
-  const root = $('#opening');
-  OP = { root, cv: $('#ocv'), caret: $('#ocaret'), boxes: [0, 1, 2].map(() => {
-    const el = Object.assign(document.createElement('textarea'), { className: 'obox', readOnly: true, rows: 1, tabIndex: -1 });
-    el.style.height = BOX_H + 'px'; root.append(el); return { el, k: {} };
-  }) };
-  root.append(OP.caret);
-  OP.caret.style.transform = `translate(${BOX_O1.x + 15}px, ${BOX_O1.y + 13}px)`;
+  // v5's opening: the three round photos from the full-size originals, Ines's from her stage, then the chat's DOM
+  const photos = await Promise.all(PEOPLE.map(async p => { const im = new Image(); im.src = '/loop/people/' + p.file; await im.decode(); return roundPhoto(im, p.eyes); }));
+  buildChat(photos, inesPhoto());
   credit.innerHTML = ''; for (const line of CREDIT) credit.append(Object.assign(document.createElement('div'), { textContent: line }));
   ptime.textContent = PLAYER_TIME;
   await document.fonts.ready;

@@ -73,12 +73,36 @@
   #end { position: absolute; left: 0; right: 0; top: 0; text-align: center; }
   #end h1 { margin: 0; color: #EDEFE6; font-weight: 600; font-size: 48px; line-height: 1.2; letter-spacing: -.01em; }
   #end p { margin: 14px 0 0; color: #8C9A90; font-weight: 400; font-size: 18px; }
-  /* v4's opening (O1-O4): the faces and cards on a canvas; the Talk boxes are <textarea class="obox">, styled by the
-     app's own #talk-box rules (scene.js copies them from agent-page.html's stylesheet at load) */
+  /* v5's opening (loop-video-script-v5.md "The look", its 1920 px sizes x 0.75): a group chat on a dark phone screen.
+     #ocv: the field and fireflies; #chat: the chat in world coords (scene.js moves it with the camera);
+     #opush: Ines's round photo, live, above the chat (the push goes through it) */
   #opening { position: absolute; inset: 0; overflow: hidden; background: #0B0F0D; }
-  #ocv { position: absolute; left: 0; top: 0; width: 1440px; height: 810px; }
-  #opening .obox { position: absolute; left: 0; top: 0; margin: 0; overflow: hidden; transform-origin: 0 0; pointer-events: none; }
-  #ocaret { position: absolute; left: 0; top: 0; width: 1.5px; height: 20px; background: #E6EEE8; }
+  #ocv, #opush { position: absolute; left: 0; top: 0; width: 1440px; height: 810px; }
+  #chat { position: absolute; left: 0; top: 0; width: 1440px; height: 810px; transform-origin: 0 0;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  #chat .phone { position: absolute; left: 510px; top: 45px; width: 420px; height: 750px; border-radius: 48px; overflow: hidden; background: #000; box-shadow: 0 0 0 1.5px #1E2A24; }
+  #chat .phone > *, #chat .thread > *, #chat .head > * { position: absolute; left: 0; top: 0; }
+  #chat .head, #chat .thread { width: 420px; height: 750px; }
+  #chat .hp { width: 42px; height: 42px; border-radius: 50%; box-shadow: 0 0 0 1.5px #000; transform-origin: 50% 50%; }
+  #chat .gname { top: 64px; width: 420px; text-align: center; color: #fff; font-size: 12.75px; font-weight: 600; line-height: 16px; }
+  #chat .gcount { top: 81px; width: 420px; text-align: center; color: #8E8E93; font-size: 9.75px; line-height: 13px; }
+  #chat .hair { top: 100px; width: 420px; height: .75px; background: #1C1C1E; }
+  #chat .banner { width: 390px; height: 72px; border-radius: 19.5px; background: rgba(44,44,46,.92); transform-origin: 50% 50%; }
+  #chat .banner > * { position: absolute; }
+  #chat .bp { left: 12px; top: 12px; width: 48px; height: 48px; border-radius: 50%; }
+  #chat .bn { left: 72px; top: 15px; color: #fff; font-size: 15px; font-weight: 700; line-height: 19px; }
+  #chat .bm { left: 72px; top: 36px; right: 14px; color: #E5E5EA; font-size: 15px; line-height: 19px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #chat .nm { color: #8E8E93; font-size: 10.5px; line-height: 14px; white-space: nowrap; }
+  #chat .av { width: 30px; height: 30px; border-radius: 50%; }
+  #chat .bub { box-sizing: border-box; padding: 10.5px 15px; border-radius: 19.5px; overflow: hidden; font-size: 19.5px; line-height: 1.25; color: #fff; }
+  #chat .bub.them { background: #26262A; } #chat .bub.me { background: #0A84FF; }
+  #chat .tx { display: block; max-width: 270px; }
+  #chat .dots { position: absolute; left: 0; top: 0; width: 51px; height: 33px; }
+  #chat .dots i { position: absolute; top: 12.75px; width: 7.5px; height: 7.5px; border-radius: 50%; background: #8E8E93; }
+  #chat .dots i:nth-child(1) { left: 10.5px; } #chat .dots i:nth-child(2) { left: 21.75px; } #chat .dots i:nth-child(3) { left: 33px; }
+  #chat .tail { width: 20px; height: 20px; overflow: visible; }  #chat .tap { width: 25.5px; height: 25.5px; border-radius: 50%; background: #3A3A3C; box-shadow: 0 0 0 1.5px #000; text-align: center; font-size: 13.5px; line-height: 25.5px; transform-origin: 50% 50%; }
+  #chat .sys { width: 420px; text-align: center; color: #8E8E93; font-size: 10.5px; line-height: 14px; }
+  #chat .field { left: 12px; top: 690px; width: 396px; height: 34px; box-sizing: border-box; border-radius: 17px; border: .75px solid #3A3A3C; }
   /* The end card's credit line: 14 px of 1080 = 10.5 css, #8C9A90 at 60 %, two lines centred at y 1030 / 1050 of 1080 */
   #credit { position: absolute; left: 0; right: 0; top: 765px; text-align: center; color: rgba(140,154,144,.6); font-size: 10.5px; font-weight: 400; line-height: 15px; }
   /* The seam: everything fades from and to the field's own dark */
@@ -97,7 +121,7 @@
     </div>
   </div>
   <canvas id="fx"></canvas>
-  <div id="opening"><canvas id="ocv"></canvas><div id="ocaret"></div></div>
+  <div id="opening"><canvas id="ocv"></canvas><div id="chat"></div><canvas id="opush"></canvas></div>
   <div id="ui">
     <div id="player"><div class="track"><div class="fill"></div><div class="knob"></div></div><div id="ptime">14:20</div></div>
     <div id="pause"><i></i><i></i></div>
