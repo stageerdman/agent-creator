@@ -172,3 +172,22 @@ line changes. In `content.mjs`, `CREDIT` becomes these two lines.
 - At 6.9 s and 7.0 s there's no jump into v3 shot 1, and the seam (54.9 → 0.1 s) is the same dark.
 - Render to `presentation/loop-video/out/agent-creator_loop_v5_55s.mov`. Don't touch v4's files. At sign-off
   (G4), v4 is kept as `…_v4_55s.mov`, and v5 goes to the live links.
+
+---
+
+## G4 sign-off (Steve, 2026-12-04): **signed off**
+
+Judged on stills decoded from `out/agent-creator_loop_55s.mov` (55.00 s, 3300 frames, 1920×1080, 60 fps) at
+0.15, 0.6, 1.0, 1.9, 2.1, 2.3, 2.6, 3.05, 4.2, 4.9, 5.4, 5.8, 6.2, 6.6, 6.9, 7.0, 52.5 and 54.9 s.
+
+| Shot | Verdict |
+|---|---|
+| C1 | Passes the two-second test: at 1.0 s the banner fills the frame, "Barack Obama messaged me" in one look. The drop and zoom are calm. |
+| C2 | The tap opens into the chat. The 0.2 s dissolve lets the banner sit on the header text for a few frames; it reads as a dissolve, not a fault. |
+| C3–C4 | Feels real and fun: names over bubbles, round photos, typing dots, 😂 and ‼️ land on the right bubbles. At 4.2 s, "they're answering my question" in two seconds. Every line word for word. |
+| C5 | *You added Ines Duarte*, the fourth header photo and **4 agents** all show. Her 40 px photo is dark, but that's on purpose: the push reveals her. The caption crosses the phone's edge but reads cleanly. |
+| C6 | The zoom lands: the circle holds her stage at 6.2 s and opens to the full frame by 6.6 s. 6.6, 6.9 and 7.0 s are the same frame, so there's no jump into v4. |
+| 9 / seam | The credit line is word for word. 54.9 s is the field's dark, and 0.15 s fades up from the same dark. The seam is clean. |
+
+Still open for the user, not for the build: **the public website waits for their decision** on real faces with
+invented messages (see the honesty check).
