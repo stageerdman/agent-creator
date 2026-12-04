@@ -183,6 +183,13 @@ with it. v4 is rendered to `out/agent-creator_loop_55s.mov` and copied to the cu
 v4 midpoint (now also reading the Talk-to placeholders). Next: W4, Steve's sign-off (the two-second test on the
 1.0 s still) and the two open questions for the user above.
 
+**W4 review (4 Dec):** Robbins' eye points fixed in `content.mjs` (now [537, 545] and [605, 532], checked against
+`people/robbins.jpg`) and the 55 s loop re-rendered to the same paths. Pupils measured in frames decoded from the
+.mov (mean eye y / eye distance, of 1080): Obama 310.7 / 136.1 (0.9 s), Robbins 312.8 / 129.8 (2.5 s, was
+~300 / 120), Buffett 312.3 / 134.5 (3.9 s). The eye lines sit within 2.1 px of each other (±4 allowed) and the
+three faces are the same size within about 5 %; Robbins' head is level now. The 5.5 s pull-back and the 54.9 s
+dark seam are unchanged.
+
 ## Roadmap: phase 4, the core features (Steve writes, Shutter pictures)
 
 The brief changed the shape a little: the user named four points (simple creation,

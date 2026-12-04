@@ -13,7 +13,7 @@ export const OPENING = 7;
 // eyes: the left and right eye centres in the original photo's pixels (the crop puts them on one line).
 export const PEOPLE = [
   { name: 'Barack Obama', file: 'obama.jpg', eyes: [[1195, 576], [1470, 573]] },
-  { name: 'Tony Robbins', file: 'robbins.jpg', eyes: [[523, 552], [603, 548]] },
+  { name: 'Tony Robbins', file: 'robbins.jpg', eyes: [[537, 545], [605, 532]] },
   { name: 'Warren Buffett', file: 'buffett.jpg', eyes: [[395, 360], [555, 378]] },
 ];
 export const CUTS = [1.8, 3.2];                     // hard cuts: Obama -> Robbins -> Buffett
