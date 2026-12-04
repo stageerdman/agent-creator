@@ -1,25 +1,46 @@
-# Loop video: 50 s, seamless, 1080p (v3, the life's work story)
+# Loop video: 55 s, seamless, 1080p (v4: famous minds first, then the life's work story)
 
-The presentation's loop ("Drop in a life's work. Talk to it."). Her talk and her folder are **designed
-scenes** drawn in `scene.js` (canvas and HTML) with dummy content for an invented person, Ines Duarte: no real
-person, face, footage, book cover, logo or channel. The drop, the field, the mark and the chat are the app's
-**real pages** (`new-agent.html` and `agent-page.html`, their real CSS and modules), driven frame by frame.
+The presentation's loop ("Drop in a life's work. Talk to it."). **v4** opens with three real famous faces,
+each above the app's own Talk box (`Talk to Barack Obama`, `… Tony Robbins`, `… Warren Buffett`), hard cuts,
+then a pull-back to four cards; the fourth is Ines's stage, and the camera pushes into it to start the v3 story.
+The opening shows real photos only (free licences, `people/SOURCES.md`) and never puts words in their mouths.
+Everything after it is invented: her talk and her folder are **designed scenes** drawn in `scene.js` (canvas
+and HTML) with dummy content for an invented person, Ines Duarte. The Talk box, the drop, the field, the mark
+and the chat are the app's **real pages and CSS** (`new-agent.html` and `agent-page.html`), driven frame by frame.
 
-**Watch it:** open **`out/agent-creator_loop_50s.mov`** (QuickTime, Keynote, any player; set it to loop).
-The old link **`out/agent-creator_loop_30s.mov`** holds the same v3 video (identical bytes, so git keeps it once),
-and **v2** (the 30 s calm cut) is kept as **`out/agent-creator_loop_v2_30s.mov`**. Those three files are
-kept in git; the app does not serve the video. The other files are made next to them by `render.mjs` and are not committed.
+**Watch it:** open **`out/agent-creator_loop_55s.mov`** (QuickTime, Keynote, any player; set it to loop).
+The older links **`out/agent-creator_loop_50s.mov`** and **`out/agent-creator_loop_30s.mov`** hold the same v4
+video (identical bytes, so git keeps it once). **v3** (50 s, no opening) is kept as
+**`out/agent-creator_loop_v3_50s.mov`**, **v2** (30 s calm cut) as **`out/agent-creator_loop_v2_30s.mov`**.
+Those .mov files are kept in git; the app does not serve the video. The other files are made by `render.mjs`
+and not committed.
 
 | File (in `out/`) | What it is |
 |---|---|
-| `agent-creator_loop_50s.mov` | **The hand-off (v3).** H.264 in QuickTime .mov, 1920x1080, 60 fps, 50.0 s (3000 frames), no audio. Seamless: it fades to the field's dark and frame 0 fades up from the same dark |
-| `agent-creator_loop_30s.mov` | The same v3 file at the v1/v2 path, so existing links keep working |
+| `agent-creator_loop_55s.mov` | **The hand-off (v4).** H.264 in QuickTime .mov, 1920x1080, 60 fps, 55.0 s (3300 frames), no audio. Seamless: it fades to the field's dark at 54.8 s and frame 0 fades up from the same dark |
+| `agent-creator_loop_50s.mov`, `…_30s.mov` | The same v4 file at the older paths, so existing links show the newest video |
+| `agent-creator_loop_v3_50s.mov` | v3, the 50 s life's work story, as signed off |
 | `agent-creator_loop_v2_30s.mov` | v2, the 30 s calm cut, as signed off |
-| `agent-creator_loop_50s_1080p.mp4` | The v3 stream as MP4 (the .mov is a lossless remux of it) |
-| `agent-creator_loop_50s_1080p.webm` | The same, in VP9 |
-| `agent-creator_loop_poster_1080p.png` | Poster still: the mark and the headline (t = 47.5 s) |
+| `agent-creator_loop_55s_1080p.mp4` | The v4 stream as MP4 (the .mov is a lossless remux of it) |
+| `agent-creator_loop_55s_1080p.webm` | The same, in VP9 |
+| `agent-creator_loop_poster_1080p.png` | Poster still: the mark, the headline and the credit line (t = 52.5 s) |
 
-## The shots (v3)
+## The opening (v4, 0–7 s)
+
+Script: `updates/2026-12-01 PRESENTATION - OPEN/loop-video-script-v4.md`.
+
+| # | t (s) | What happens | Text |
+|---|---|---|---|
+| O1 | 0–1.8 | Obama's face (eyes on one line, toned, feathered into the field) above the real `#talk-box`; the caret blinks once | `Talk to Barack Obama` (placeholder) |
+| O2 | 1.8–3.2 | Hard cut: Tony Robbins, same crop and box | `Talk to Tony Robbins` |
+| O3 | 3.2–4.6 | Hard cut: Warren Buffett (stands in for Hormozi, who has no free photo) | `Talk to Warren Buffett` |
+| O4 | 4.6–7 | Pull-back to a row of four cards, the three faces dim; the fourth is Ines's stage; push into it, which becomes v3 shot 1 | Anyone whose work you have. |
+
+From 7 s the v3 story runs as below, every time + 5 s (shots 1 and 2 are 4 s each instead of 5). The end
+card carries a small credit line: *Not affiliated with or endorsed by the people shown*, and each photo's author
+and licence (`CREDIT` in `content.mjs`). It fades with the end card.
+
+## The shots (v3, times in v3's own clock)
 
 Script: `updates/2026-12-01 PRESENTATION - OPEN/loop-video-script-v3.md`. One thing and one caption per shot;
 the app text a shot doesn't need is hidden by **video-only CSS** that `scene.js` injects into the iframes (the
@@ -64,7 +85,7 @@ npm install
 node render.mjs --frames=2.5,7.5,42    # check stills -> out/check/
 node render.mjs                        # the full loop -> out/ (about 15-20 min)
 PORT=3506 node check-text.mjs          # the only visible text at each shot's midpoint is what the script allows
-node check-mov.mjs 2.5,7.5,12.5,17,21.5,27.5,34,42,47.5   # duration, frame count and stills from the .mov
+node check-mov.mjs 0.15,0.9,2.5,3.9,5.8,9,13,17.5,22,26.5,32.5,39,47,52.5,54.9   # duration, frame count and stills from the .mov
 ```
 
 Then commit the three `.mov` files in `out/` (the only files there that git keeps).
