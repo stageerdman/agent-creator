@@ -175,7 +175,13 @@ it's a straight swap if they send a licensed Hormozi photo. (2) Real faces in an
 laws, even with a free photo. This version is fine for pitches and private links. Before the public website, the
 user decides (the alternative is invented faces in the same layout).
 
-**Status (4 Dec):** W1 done (`loop-video-script-v4.md`). Next: W2, Shutter.
+**Status (4 Dec):** W1 done (`loop-video-script-v4.md`). **W2 and W3 done (Shutter):** the three photos and
+`SOURCES.md` are in `presentation/loop-video/people/`; O1–O4 are in `scene.js` with the app's real `#talk-box`
+CSS (font, colours, placeholder colour `--quiet`); v3 retimed; the credit line sits on the end card and fades
+with it. v4 is rendered to `out/agent-creator_loop_55s.mov` and copied to the current links `…_50s.mov` and
+`…_30s.mov` (so Start and old links show v4); v3 is kept as `…_v3_50s.mov`. `check-text.mjs` passes at every
+v4 midpoint (now also reading the Talk-to placeholders). Next: W4, Steve's sign-off (the two-second test on the
+1.0 s still) and the two open questions for the user above.
 
 ## Roadmap: phase 4, the core features (Steve writes, Shutter pictures)
 

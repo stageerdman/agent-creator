@@ -11,7 +11,10 @@ Scene = two same-origin iframes of the REAL pages (A=/new-agent.html, B=/agent-p
 - fireflies-dna.js: BOX 56 (MID 28, GROW 1.3), flash(dtMs), topicColor(k), makeLook(name), layoutOf(dots[{slot,fill,topic}],look) → {scale, pts: Map(dot→{ux,uy,r})}. Logo draw: x = MID+(ux+sin(t/8000·2π+seedA)·1.5)·scale (box units; k=css/56), a=.12+.8·flash, size 2r(1+.3·flash), radial sprite, 'lighter'.
 - firefly-orbit.js: FLY, hash, rng, outQuad, inQuad, inOutQuad, dnaSprite(doc,hex). creation-screen.js: wanderAt(id,tMs,{w,h,pad}) → {x,y,glow}; field dots solid r1.8 FLY alpha .32; flyers sprite r4.5 'lighter'; FLY_MS 780.
 
-## Shots v2 (current, 3 Dec): the calm cut
+## Shots v4 (current, 4 Dec): famous minds first
+Script: `updates/2026-12-01 PRESENTATION - OPEN/loop-video-script-v4.md`; shot table in README.md. 0–7 s opening drawn by `renderOpening(T)` on its own canvas (faces from `people/`, eyes aligned by `PEOPLE[i].eyes`, real `#talk-box` + `:root` rules copied from agent-page's sheet onto `.obox`); hard cuts at `CUTS`; `PULL` 4.6–4.9 to four cards; `PUSH` 5.6–7.0 into card 4 = v3 shot 1. Then `renderV3(v3At(T))` (shots 1–2 at 1.25× speed, then T − 5). Hand-off `out/agent-creator_loop_55s.mov` (+ same bytes at `_50s`/`_30s`), v3 kept as `_v3_50s.mov`.
+
+## Shots v2 (3 Dec): the calm cut
 Script: `updates/2026-12-01 PRESENTATION - OPEN/loop-video-script-v2.md`. 5 shots 0–6 drop / 6–12 flies form the face / 12–19 talk (question + 8-word answer) / 19–25 Where from (passage + `lisbon-workshop-2019.txt`, answer dims to 35 %) / 25–30 end card + seam. One caption each, 48 css on baseline y 679. Video-only CSS injected into the iframes hides all other app text per shot. `check-text.mjs` asserts the visible text at 3, 9, 15.5, 22, 27.5 s.
 
 ## Shots v1 (superseded, kept for reference; page coords 1440x810)
