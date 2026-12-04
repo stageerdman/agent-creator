@@ -26,7 +26,7 @@ const SHOTS = [
   { t: 47.0, allow: [cap(8), E3.q, E3.a, WHERE, E3.passage, E3.cite] },               // after the passage opens
   { t: 52.5, allow: [HEADLINE, TAG, ...CREDIT] },                                     // the end card and the credit line
   { t: 54.9, allow: [] },                                                             // the seam: dark, nothing
-  { t: 0, allow: [] },
+  { t: 0, allow: [talk[0]] },                                                         // frame 0: Obama's box is there, under the seam's full dark (#dark at 1)
 ];
 const BANNED = /\b(born|alive|soul|private|offline)\b/i;
 
@@ -67,7 +67,7 @@ try {
           out.push(s);
         }
         for (const ta of doc.querySelectorAll('textarea, input')) {
-          const v = (ta.value || '').trim();
+          const v = (ta.value || ta.placeholder || '').trim();   // an empty box shows its placeholder (v4's 'Talk to …' lines)
           if (v && baseAlpha * chain(ta) > 0.05 && inFrame(ta.getBoundingClientRect())) out.push(v);
         }
         if (!frameEl) for (const f of doc.querySelectorAll('iframe')) walk(f.contentDocument, f);

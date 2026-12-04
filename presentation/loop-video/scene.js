@@ -743,7 +743,7 @@ function drawFaceCard(g, p) {
   low.addColorStop(0, 'rgba(11,15,13,0)'); low.addColorStop(1, 'rgba(11,15,13,1)');
   g.fillStyle = low; g.fillRect(0, 560, W, H - 560);
   const side = g.createLinearGradient(0, 0, W, 0);                         // the card's own sides fade into the field
-  side.addColorStop(0, 'rgba(11,15,13,1)'); side.addColorStop(.1, 'rgba(11,15,13,0)'); side.addColorStop(.9, 'rgba(11,15,13,0)'); side.addColorStop(1, 'rgba(11,15,13,1)');
+  side.addColorStop(0, 'rgba(11,15,13,1)'); side.addColorStop(.03, 'rgba(11,15,13,1)'); side.addColorStop(.16, 'rgba(11,15,13,0)'); side.addColorStop(.84, 'rgba(11,15,13,0)'); side.addColorStop(.97, 'rgba(11,15,13,1)'); side.addColorStop(1, 'rgba(11,15,13,1)');
   g.fillStyle = side; g.fillRect(0, 0, W, H);
 }
 /* The opening's drifters: a few calm fireflies in the dark around the face (screen space). */
@@ -820,7 +820,7 @@ function renderAt(tIn) {
   if (cap) { put(K, 'cap', cap[0], v => { title.textContent = v; }); title.style.opacity = fade(T, cap[1], cap[2]).toFixed(3); }
   else title.style.opacity = '0';
   end.style.opacity = (T >= END[0] && T < END[1] ? fade(T, END[0], END[1]) : 0).toFixed(3);
-  put(K, 'credit', seg(T, CREDIT_AT, CREDIT_AT + .4).toFixed(3), v => { credit.style.display = +v ? '' : 'none'; credit.style.opacity = v; });
+  put(K, 'credit', fade(T, CREDIT_AT, END[1]).toFixed(3), v => { credit.style.display = +v ? '' : 'none'; credit.style.opacity = v; });
   // the seam: frame 0 fades up from the dark (0-0.3 s); the end is that dark from 54.8 s (v3's 49.8)
   dark.style.opacity = (T < .3 ? 1 - ease(T / .3) : T >= LOOP - .2 ? 1 : 0).toFixed(4);
   return true;
