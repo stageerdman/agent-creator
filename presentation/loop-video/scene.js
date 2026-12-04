@@ -780,7 +780,7 @@ function buildChat(photos, ines) {
     b.tx.style.width = Math.ceil(line + 1) + 'px';
     const box = b.bub.getBoundingClientRect(); b.w = box.width; b.h = box.height;
   }
-  OP = { root: $('#opening'), cv: $('#ocv'), push: $('#opush'), chat, phone, head, heads, gcount, banner, blocks };
+  OP = { root: $('#opening'), cv: $('#ocv'), push: $('#opush'), chat, phone, head, thread, heads, gcount, banner, blocks };
   INES_P = layoutAt(6).ines;
 }
 
@@ -820,15 +820,16 @@ function renderChat(T) {
     if (i === 3) im.style.opacity = k4.toFixed(3);
   });
   put(K, 'members', members(T >= 4.6 ? 4 : 3), v => { OP.gcount.textContent = v; });
-  // the thread
+  // the thread: it comes up as one layer, so a bubble and its tail never show their overlap mid-fade
+  OP.thread.style.opacity = chatA.toFixed(3);
   OP.blocks.forEach((b, i) => {
     const L = out[i], on = !!L && chatA > 0;
     put(b.k, 'on', on, v => { for (const e of [b.el, b.name, b.av, b.bub, b.tail, b.tap]) if (e) e.style.display = v ? '' : 'none'; });
     if (!on) return;
-    const op = (L.a * chatA).toFixed(3);
+    const op = L.a.toFixed(3);
     if (b.kind === 'sys') { b.el.style.opacity = op; b.el.style.transform = `translateY(${px(L.top)})`; return; }
     const left = b.kind === 'you' ? RX - L.w : BX;
-    b.bub.style.opacity = (b.kind === 'ines' ? L.a * chatA * (1 - seg(T, 5.7, 5.9)) : +op).toFixed(3);
+    b.bub.style.opacity = (b.kind === 'ines' ? L.a * (1 - seg(T, 5.7, 5.9)) : +op).toFixed(3);
     b.bub.style.transform = `translate(${px(left)}, ${px(L.by)})`;
     b.bub.style.width = px(L.w); b.bub.style.height = px(L.h);
     if (b.name) { b.name.style.opacity = op; b.name.style.transform = `translate(${px(BX + 12)}, ${px(L.top)})`; }
