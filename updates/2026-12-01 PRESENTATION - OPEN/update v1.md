@@ -46,8 +46,10 @@ engineers. They decide in seconds whether something is "for me".
 
 ## Rules for the whole series
 
-- **Invented people only.** No real person's name, face or material (the
-  repo's Tony Robbins instance isn't used). The demo person is **Ines
+- **Invented people only** (exception since 4 Dec: the loop video v4 opening
+  shows three real faces with free-licence photos, credited, and never says
+  anything in their name; see `loop-video-script-v4.md`). No real person's
+  material or words (the repo's Tony Robbins instance isn't used). The demo person is **Ines
   Duarte**, who already exists in the app's mock data.
 - **Real look, never a screen recording.** Never capture the user's real
   screen (team rule). Shutter rebuilds the screens as HTML and canvas from
@@ -149,6 +151,31 @@ row is cut off by the window edge (that reads as "there's more"), and the thread
 second and third exchange (that reads as a camera move, not a glitch). **Final video:**
 `presentation/loop-video/out/agent-creator_loop_50s.mov`, **50.00 s** (the same file is at `…_30s.mov` for old
 links). Roadmap V1–V5 done.
+
+## Roadmap: loop video v4, famous minds first (Steve scripts, Shutter builds)
+
+User brief (4 Dec): before the v3 story, open with real famous people shown as agents you can talk to, so a
+viewer gets what Agent Creator is in 2–3 seconds. Real photos matter to the user. **The idea:** a famous face
+above the app's own Talk box, `Talk to Barack Obama`, with no caption. Three hard cuts (Obama, Robbins, Buffett),
+then a pull-back to four cards. The fourth is Ines's stage, under *Anyone whose work you have.*, and the camera
+pushes into it to start the v3 story. v3 is trimmed by 2 s (shots 1 and 2, 5 → 4 s each), so the total is
+**55 s**. **Rule change, for the opening only:** real faces, never invented words from them (no question sent,
+no answer). Everything after the opening stays invented. Full concept, shot list, photo sources and licences:
+`loop-video-script-v4.md`. v3's `…_50s.mov` stays the live video until W4 signs v4 off.
+
+| # | Phase | What it makes | Ends with (check) |
+|---|---|---|---|
+| W1 | **Concept + script** (Steve) | `loop-video-script-v4.md`: the one idea, the 13-shot list with times, the handover into v3, the trims, the photo list with sources and licences, the endorsement flag, and the credit line | Each new shot passes the five-word test; every photo is public domain or CC BY with its file page, author and licence written down; no invented quote from a real person; no *born / alive / soul / private / offline*; seam defined |
+| W2 | **Photos** (Shutter) | Download the 3 originals from Commons into `presentation/loop-video/people/`, plus `SOURCES.md`; one shared crop (head and shoulders, eyes on one line) and tone (saturation 80 %, vignette into `#0B0F0D`) | Stills of O1–O3 side by side: the eyes line up within ±4 px; all three faces are clearly recognisable; the licence for each file matches its Commons page |
+| W3 | **Scene + render** (Shutter) | O1–O4 in `scene.js` (real `#talk-box` CSS, hard cuts, the pull-back to 4 cards, the push into card 4 that becomes v3 shot 1); v3 retimed (+7 s, shots 1 and 2 at 4 s); the credit line on the end card; render `out/agent-creator_loop_55s.mov` | 55.00 s, 3300 frames, 1080p60; `check-text.mjs` passes at the 13 midpoints listed in the script; the dark seam has no jump |
+| W4 | **Review + sign-off** (Steve) | Stills decoded from the .mov at every midpoint, at the hard cuts, at the push into card 4 and at the seam; the two-second test on the 1.0 s still | A stranger looking at the 1.0 s still says "you can talk to Obama"; the opening runs into v3 with no visible seam; the credit line is readable when paused; the endorsement question is put to the user before anything goes public |
+
+**Open for the user (asked at the hand-off, not before):** (1) Hormozi has no free photo. Buffett stands in, and
+it's a straight swap if they send a licensed Hormozi photo. (2) Real faces in an ad need consent under publicity
+laws, even with a free photo. This version is fine for pitches and private links. Before the public website, the
+user decides (the alternative is invented faces in the same layout).
+
+**Status (4 Dec):** W1 done (`loop-video-script-v4.md`). Next: W2, Shutter.
 
 ## Roadmap: phase 4, the core features (Steve writes, Shutter pictures)
 
