@@ -715,11 +715,24 @@ function camO(T) {
 const personAt = T => (T < CUTS[0] ? 0 : T < CUTS[1] ? 1 : 2);
 
 let PHOTOS, OP;
+/* A photo toned to the field (saturate .8) with its own edges faded out, so no rectangle edge shows in the card. */
+function feather(img) {
+  const w = img.naturalWidth, h = img.naturalHeight, f = .14 * Math.min(w, h);
+  const cv = Object.assign(document.createElement('canvas'), { width: w, height: h }), g = cv.getContext('2d');
+  g.filter = 'saturate(0.8)'; g.drawImage(img, 0, 0); g.filter = 'none';
+  g.globalCompositeOperation = 'destination-in';
+  for (const [x1, y1, len] of [[1, 0, w], [0, 1, h]]) {
+    const gr = g.createLinearGradient(0, 0, x1 * len, y1 * len);
+    gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(f / len, '#000'); gr.addColorStop(1 - f / len, '#000'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  }
+  return cv;
+}
 /* A face in the card's own 1440x810 frame: the eyes level and on the shared line, toned to the field. */
 function drawFaceCard(g, p) {
   const img = PHOTOS[p], [[lx, ly], [rx, ry]] = PEOPLE[p].eyes, sc = EYE_D / Math.hypot(rx - lx, ry - ly);
   g.fillStyle = OFIELD; g.fillRect(0, 0, W, H);
-  g.save(); g.filter = 'saturate(0.8)';
+  g.save();
   g.translate(W / 2, EYE_Y); g.rotate(-Math.atan2(ry - ly, rx - lx)); g.scale(sc, sc); g.translate(-(lx + rx) / 2, -(ly + ry) / 2);
   g.drawImage(img, 0, 0); g.restore();
   g.save(); g.translate(W / 2, 330); g.scale(1, .78);                       // a soft dark vignette into the field
@@ -729,6 +742,9 @@ function drawFaceCard(g, p) {
   const low = g.createLinearGradient(0, 560, 0, H);                         // the bottom sinks into the field under the box
   low.addColorStop(0, 'rgba(11,15,13,0)'); low.addColorStop(1, 'rgba(11,15,13,1)');
   g.fillStyle = low; g.fillRect(0, 560, W, H - 560);
+  const side = g.createLinearGradient(0, 0, W, 0);                         // the card's own sides fade into the field
+  side.addColorStop(0, 'rgba(11,15,13,1)'); side.addColorStop(.1, 'rgba(11,15,13,0)'); side.addColorStop(.9, 'rgba(11,15,13,0)'); side.addColorStop(1, 'rgba(11,15,13,1)');
+  g.fillStyle = side; g.fillRect(0, 0, W, H);
 }
 /* The opening's drifters: a few calm fireflies in the dark around the face (screen space). */
 const ODRIFT = (() => { const r = rng(hash('loop:open')), out = []; for (let i = 0; i < 9; i++) out.push({ x: r() < .5 ? 40 + r() * 260 : 1140 + r() * 260, y: 60 + r() * 600, a: 10 + r() * 16, p: r() * TAU, d: 7 + r() * 5 }); return out; })();
@@ -785,7 +801,8 @@ function copyTalkBoxCSS(docB) {
     let rules; try { rules = sheet.cssRules; } catch { continue; }
     for (const r of rules) {
       const sel = r.selectorText;
-      if (!sel || seen.has(sel) || !['#talk-box', '#talk-box::placeholder', ':root'].includes(sel)) continue;
+      if (!sel || !['#talk-box', '#talk-box::placeholder', ':root'].includes(sel)) continue;
+      if (sel !== ':root' && seen.has(sel)) continue;   // every :root (app-background.css has --field, the page the rest)
       seen.add(sel);   // the app's own sheet comes first; the video-only sheet's later #talk-box::placeholder is skipped
       out.push(r.cssText.replace(':root', '#opening').replaceAll('#talk-box', '#opening .obox'));
     }
@@ -825,7 +842,7 @@ window.ready = (async () => {
   B = setupB(frameB.contentDocument); FB = framesB();
   buildFolder();
   // v4's opening: the three photos, the real #talk-box CSS, one box per famous card and the caret
-  PHOTOS = await Promise.all(PEOPLE.map(async p => { const im = new Image(); im.src = '/loop/people/' + p.file; await im.decode(); return im; }));
+  PHOTOS = await Promise.all(PEOPLE.map(async p => { const im = new Image(); im.src = '/loop/people/' + p.file; await im.decode(); return feather(im); }));
   copyTalkBoxCSS(frameB.contentDocument);
   const root = $('#opening');
   OP = { root, cv: $('#ocv'), caret: $('#ocaret'), boxes: [0, 1, 2].map(() => {
