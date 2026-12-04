@@ -5,17 +5,19 @@
 // The words come from content.mjs, the same module the scene shows them from.
 import { chromium } from 'playwright-core';
 import { startServer } from './serve.mjs';
-import { NAME, CAPTIONS, HEADLINE, TAG, PLAYER_TIME, BADGE, HOMES, EXCHANGES, FILES, BOOKS, PEOPLE, talkLine, CREDIT } from './content.mjs';
+import { NAME, CAPTIONS, HEADLINE, TAG, PLAYER_TIME, BADGE, HOMES, EXCHANGES, FILES, BOOKS, PEOPLE, CREDIT,
+  ASK, GROUP, members, SYSTEM, TAPBACKS } from './content.mjs';
 
 const port = Number(process.env.PORT) || 3505;
 const cap = n => CAPTIONS[n][0], [E1, E2, E3] = EXCHANGES, WHERE = 'Where from';
-const talk = PEOPLE.map(p => talkLine(p.name));
-// v4 midpoints (loop-video-script-v4.md, "Done means")
+const [P1, P2, P3] = PEOPLE, names = PEOPLE.map(p => p.name), lines = PEOPLE.map(p => p.line);
+// v5 opening (loop-video-script-v5.md), then the v4 midpoints (loop-video-script-v4.md, "Done means")
 const SHOTS = [
-  { t: 0.9, allow: [talk[0]] },                                                       // O1: Obama, his Talk box line only
-  { t: 2.5, allow: [talk[1]] },                                                       // O2: Robbins
-  { t: 3.9, allow: [talk[2]] },                                                       // O3: Buffett
-  { t: 5.8, allow: [cap(0), ...talk] },                                               // O4: four cards, three dimmed lines, the caption
+  { t: 1.0, allow: [P1.name, P1.line] },                                              // close on Obama's bubble
+  { t: 2.5, allow: [GROUP, members(3), ASK, P1.name, P1.line, P2.name] },             // the thread, Robbins typing
+  { t: 4.2, allow: [GROUP, members(3), ASK, ...names, ...lines, ...TAPBACKS] },       // all three answered
+  { t: 5.8, allow: [GROUP, members(3), members(4), ASK, ...names, ...lines, ...TAPBACKS, SYSTEM, NAME, cap(0)] },
+  { t: 6.9, allow: [] },                                                              // inside Ines's photo
   { t: 9.0, allow: [cap(1), PLAYER_TIME] },                                           // her talk (14:20 shows from the pause at 9.8)
   { t: 13.0, allow: [cap(2), NAME, ...FILES.map(f => f.name), ...BOOKS.map(b => b.title)] },  // her folder: title, file names, covers
   { t: 17.5, allow: [cap(3), BADGE] },                                                // the drag: only the badge
@@ -26,7 +28,7 @@ const SHOTS = [
   { t: 47.0, allow: [cap(8), E3.q, E3.a, WHERE, E3.passage, E3.cite] },               // after the passage opens
   { t: 52.5, allow: [HEADLINE, TAG, ...CREDIT] },                                     // the end card and the credit line
   { t: 54.9, allow: [] },                                                             // the seam: dark, nothing
-  { t: 0, allow: [talk[0]] },                                                         // frame 0: Obama's box is there, under the seam's full dark (#dark at 1)
+  { t: 0, allow: [] },                                                                // frame 0: under the seam's full dark (#dark at 1)
 ];
 const BANNED = /\b(born|alive|soul|private|offline)\b/i;
 

@@ -1,5 +1,5 @@
-// The 55 s loop (v4: updates/2026-12-01 PRESENTATION - OPEN/loop-video-script-v4.md): a 7 s opening of three real
-// faces above the app's own Talk box (see "v4: the opening" below), then the v3 life's work story
+// The 55 s loop (v5: updates/2026-12-01 PRESENTATION - OPEN/loop-video-script-v5.md): a 7 s opening, a group chat
+// where three real people answer you (see "v5: the opening" below), then the v4/v3 life's work story
 // (loop-video-script-v3.md) retimed: shots 1-2 at 4 s each, the rest +5 s. As a pure function of time.
 // The v3 notes below are in v3's own time t (0-50 s); renderAt(T) maps the v4 time T onto it (v3At). Her talk and her folder are designed scenes drawn here, with dummy content for an invented
 // person (no face, no real footage, book, logo or channel). The drop, the field, the mark and the chat are the
@@ -696,24 +696,24 @@ const PH = { x: 510, y: 45, w: 420, h: 750 };                     // the phone s
 const BAN = { x: 15, y: 18, w: 390, h: 72 };                       // the banner, phone coords
 const BAN_C = { x: PH.x + BAN.x + BAN.w / 2, y: PH.y + BAN.y + BAN.h / 2 };
 const THREAD_Y = 112, GAP = 12, NAME_H = 17, SYS_H = 14, AV = 30, BX = 50, RX = 408, DOTS = { w: 51, h: 33 };
-const OPEN = [1.98, 2.3];                                          // the chat comes up under the fading banner
+const CHAT_UP = [1.98, 2.3];                                         // the chat comes up under the fading banner
 const PUSH = [5.6, 7.0], S_CHAT = 1.18, S_END = 90;               // S_END: the 30 px circle is far past the corners by 6.6 s
-const INES_U = 729 / 30, INES_F0 = { x: 930, y: 440 };             // her photo: 729 stage units across the circle, on her
+const INES_U = 729 / 30, INES_F0 = { x: 1010, y: 560 };            // her photo: 729 stage units across the circle, on her
 const v3At = T => T < OPENING ? 0 : T < OPENING + 8 ? (T - OPENING) * 1.25 : T - 5;   // shots 1 and 2 at 4 s each
 /* A camera move that keeps one world point gliding on a straight screen path while the zoom goes log-linear. */
 function glide(c0, c1, P, k) {
   const s = Math.exp(lerp(Math.log(c0.s), Math.log(c1.s), k)), a = toScreen(c0, P.x, P.y), b = toScreen(c1, P.x, P.y);
   return camAt(P.x - (lerp(a.x, b.x, k) - W / 2) / s, P.y - (lerp(a.y, b.y, k) - H / 2) / s, s);
 }
-const CAM0 = camAt(720, 420, 1), CHAT0 = camAt(720, 405, 1.12), CHAT1 = camAt(720, 420, S_CHAT);
+const CAM0 = camAt(720, 420, 1), CHAT0 = camAt(720, 393, 1.12), CHAT1 = camAt(720, 378, S_CHAT);   // the phone's top just inside the frame
 const camBan = T => camAt(BAN_C.x, BAN_C.y, 3.4 * Math.pow(3.5 / 3.4, seg(T, 1.1, 1.9)));
 let OP, INES_P;   // the chat's elements; Ines's photo centre (world) once the thread is still
 function camO(T) {
   if (T < .55) return CAM0;
   if (T < 1.1) return glide(CAM0, camBan(1.1), BAN_C, ease(seg(T, .55, 1.1)));
   if (T < 1.9) return camBan(T);
-  if (T < OPEN[1]) return glide(camBan(1.9), CHAT0, BAN_C, ease(seg(T, 1.9, OPEN[1])));
-  if (T < 4.6) return mix(CHAT0, CHAT1, ease(seg(T, OPEN[1], 4.6)));
+  if (T < CHAT_UP[1]) return glide(camBan(1.9), CHAT0, BAN_C, ease(seg(T, 1.9, CHAT_UP[1])));
+  if (T < 4.6) return mix(CHAT0, CHAT1, ease(seg(T, CHAT_UP[1], 4.6)));
   const onI = camAt(INES_P.x, INES_P.y, S_CHAT);
   if (T < PUSH[0]) return mix(CHAT1, onI, ease(seg(T, 4.6, PUSH[0])));
   return camAt(INES_P.x, INES_P.y, Math.exp(lerp(Math.log(S_CHAT), Math.log(S_END), ease(seg(T, ...PUSH)))));
@@ -803,12 +803,12 @@ function layoutAt(T) {
 
 const px = v => v.toFixed(2) + 'px';
 function renderChat(T) {
-  const { out } = layoutAt(T), chatA = seg(T, ...OPEN);
+  const { out } = layoutAt(T), chatA = seg(T, ...CHAT_UP);
   OP.head.style.opacity = chatA.toFixed(3);
   // the banner: drops in (ease-out, ~8 px overshoot), the tap pulse, then it fades as the chat comes up
   const p = seg(T, .3, .55), c1 = 1.45, back = 1 + (c1 + 1) * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2);
   const by = lerp(-90, BAN.y, back), pulse = 1 - .02 * Math.sin(Math.PI * seg(T, 1.9, 1.98));
-  const ba = T < .3 ? 0 : 1 - seg(T, OPEN[0], 2.25);
+  const ba = T < .3 ? 0 : 1 - seg(T, CHAT_UP[0], 2.25);
   put(K, 'ban', ba > 0, v => { OP.banner.style.display = v ? '' : 'none'; });
   OP.banner.style.opacity = ba.toFixed(3);
   OP.banner.style.transform = `translate(${px(BAN.x)}, ${px(by)}) scale(${pulse.toFixed(4)})`;
