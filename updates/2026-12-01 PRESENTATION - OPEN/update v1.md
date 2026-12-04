@@ -48,7 +48,9 @@ engineers. They decide in seconds whether something is "for me".
 
 - **Invented people only** (exception since 4 Dec: the loop video v4 opening
   shows three real faces with free-licence photos, credited, and never says
-  anything in their name; see `loop-video-script-v4.md`). No real person's
+  anything in their name; see `loop-video-script-v4.md`. Since v5 the
+  opening gives them short, playful, in-character chat messages at the
+  user's request, credited as invented; see `loop-video-script-v5.md`). No real person's
   material or words (the repo's Tony Robbins instance isn't used). The demo person is **Ines
   Duarte**, who already exists in the app's mock data.
 - **Real look, never a screen recording.** Never capture the user's real
@@ -200,6 +202,40 @@ Fix those two points, re-render, and send me the 0.9 / 2.5 / 3.9 stills. Nothing
 ~300 / 120), Buffett 312.3 / 134.5 (3.9 s). The eye lines sit within 2.1 px of each other (±4 allowed) and the
 three faces are the same size within about 5 %; Robbins' head is level now. The 5.5 s pull-back and the 54.9 s
 dark seam are unchanged.
+
+## Roadmap: loop video v5, the group chat (Steve scripts, Shutter builds)
+
+User brief (4 Dec): they love v4 and want one change, at the start. Show real messages arriving in their own
+messaging app, styled like a group chat on the phone: a message from Obama comes in, the camera zooms on his
+photo at the top, then the chat shows each sender's name and small round photo as Tony Robbins and Warren Buffett
+join in. Fun, in character, typing dots, reacting to each other, and it makes clear in a few seconds that these
+are agents you can talk to. Then the rest of v4, unchanged. Same 55 s, same seamless loop.
+
+**The idea:** you asked your agents one question, and they all answer at once. A banner drops in (Obama), the
+camera zooms into his photo, and the tap opens the group chat: your blue question at the top, three famous minds
+answering in their own style, with typing dots and tapbacks. Buffett's answer, *never say your number first*, is
+Ines's whole craft. So you add her to the chat, the camera pushes into her small round photo, and through it into
+her stage: v3 shot 1, at 7.0 s, exactly where v4 already is. **The chat replaces only O1–O4 (0–7.0 s).** From
+7.0 s on, v4 is unchanged frame for frame. The caption *Anyone whose work you have.* keeps its v4 times.
+**Rule change, stated plainly:** v4 never put words in a famous person's mouth. The user now asks for in-character
+messages, so v5 does that, **for the opening only**, with three guards: playful advice in their public style, no
+politics and no word about the product, and the end-card credit says the messages are invented. Full shot list,
+the exact chat lines and the look: `loop-video-script-v5.md`. v4 stays the live video until G4 signs v5 off.
+
+| # | Phase | What it makes | Ends with (check) |
+|---|---|---|---|
+| G1 | **Script** (Steve) | `loop-video-script-v5.md`: the idea, the phone and chat look, the shot list for 0–7.0 s with times to 0.1 s, the exact chat lines (words, sender, order, typing dots, tapbacks), the hand-off into v3 shot 1, the new credit line, the honesty check | Every line is short enough to read (≤ 8 words); each beat passes the five-word test; no politics, no product praise, no known real quote word for word; no *born / alive / soul / private / offline*; 55.00 s and the seam unchanged |
+| G2 | **Chat scene** (Shutter) | `renderChat(T)` for 0–7.0 s in `scene.js` (replaces the O1–O4 opening): the phone screen, the banner, the zoom, the chat with names, round photos (the same three files in `people/`), typing dots, bubble pops and tapbacks, Ines added, the push through her round photo into the v3 stage frame; the chat lines and credit in `content.mjs` | Stills at 1.0, 2.5, 4.2, 5.8 and 6.9 s match the script; `check-text.mjs` passes at those times with only the allowed text; at 7.0 s the frame is v4's 7.0 s frame (no jump) |
+| G3 | **Render** (Shutter) | `out/agent-creator_loop_v5_55s.mov` (v4's `…_55s.mov` and its links stay untouched) | 55.00 s, 3300 frames, 1920×1080, 60 fps; frames 7.0–55.0 s identical to v4's; the dark seam has no jump |
+| G4 | **Review + sign-off** (Steve) | Stills decoded from the .mov at every beat, the zoom, the push into Ines and the seam; the two-second test on the 1.0 s still; then v4 is kept as `…_v4_55s.mov` and v5 goes to the live links (`…_55s.mov`, `…_50s.mov`, `…_30s.mov`) | A stranger looking at the 4.2 s still says "they're answering my question"; every line is readable at laptop size; the endorsement question (now with invented messages) is put to the user before anything goes public |
+
+**Open for the user (asked at the hand-off, not before):** (1) Invented messages from real people in an ad
+raise the publicity and false-endorsement risk from v4. It's fine for pitches and private links. The public website
+needs the user's call, ideally after a quick legal check (the safe swap is invented faces, the same chat). (2) The app
+doesn't send messages to your messaging app today. The opening is a dramatised group chat, and v3's real Talk screen
+follows straight after it.
+
+**Status (4 Dec):** G1 done (`loop-video-script-v5.md`). Next: G2 and G3, Shutter.
 
 ## Roadmap: phase 4, the core features (Steve writes, Shutter pictures)
 
