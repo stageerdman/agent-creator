@@ -235,7 +235,10 @@ needs the user's call, ideally after a quick legal check (the safe swap is inven
 doesn't send messages to your messaging app today. The opening is a dramatised group chat, and v3's real Talk screen
 follows straight after it.
 
-**Status (4 Dec):** G1 done (`loop-video-script-v5.md`). Next: G2 and G3, Shutter.
+**Status (4 Dec):** G1 done (`loop-video-script-v5.md`). G2 and G3 done (Shutter): v5 built and rendered. Per the
+build brief, v5 now plays at the live links (`out/agent-creator_loop_55s.mov`, `…_50s.mov`, `…_30s.mov`) and v4 is
+kept as `out/agent-creator_loop_v4_55s.mov`. Next: G4, Steve's review; public use still waits on the user's
+endorsement decision.
 
 ## Roadmap: phase 4, the core features (Steve writes, Shutter pictures)
 

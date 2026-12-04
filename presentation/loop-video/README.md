@@ -1,31 +1,53 @@
-# Loop video: 55 s, seamless, 1080p (v4: famous minds first, then the life's work story)
+# Loop video: 55 s, seamless, 1080p (v5: a group chat first, then the life's work story)
 
-The presentation's loop ("Drop in a life's work. Talk to it."). **v4** opens with three real famous faces,
-each above the app's own Talk box (`Talk to Barack Obama`, `… Tony Robbins`, `… Warren Buffett`), hard cuts,
-then a pull-back to four cards; the fourth is Ines's stage, and the camera pushes into it to start the v3 story.
-The opening shows real photos only (free licences, `people/SOURCES.md`) and never puts words in their mouths.
+The presentation's loop ("Drop in a life's work. Talk to it."). **v5** opens with a messaging-app group chat,
+"The Board": you ask for salary tips, and Barack Obama, Tony Robbins and Warren Buffett answer (real photos,
+free licences, `people/SOURCES.md`; **the messages are invented**, and the end card says so). You add Ines
+Duarte, her typing dots show, and the camera pushes into her round photo, which becomes v3 shot 1. This opening
+is a **dramatised scene**: the app does not send to a messaging app. From 7.0 s the video is v4, unchanged.
 Everything after it is invented: her talk and her folder are **designed scenes** drawn in `scene.js` (canvas
 and HTML) with dummy content for an invented person, Ines Duarte. The Talk box, the drop, the field, the mark
 and the chat are the app's **real pages and CSS** (`new-agent.html` and `agent-page.html`), driven frame by frame.
 
 **Watch it:** open **`out/agent-creator_loop_55s.mov`** (QuickTime, Keynote, any player; set it to loop).
-The older links **`out/agent-creator_loop_50s.mov`** and **`out/agent-creator_loop_30s.mov`** hold the same v4
-video (identical bytes, so git keeps it once). **v3** (50 s, no opening) is kept as
+The older links **`out/agent-creator_loop_50s.mov`** and **`out/agent-creator_loop_30s.mov`** hold the same v5
+video (identical bytes, so git keeps it once). **v4** (the famous-faces opening) is kept as
+**`out/agent-creator_loop_v4_55s.mov`**, **v3** (50 s, no opening) as
 **`out/agent-creator_loop_v3_50s.mov`**, **v2** (30 s calm cut) as **`out/agent-creator_loop_v2_30s.mov`**.
 Those .mov files are kept in git; the app does not serve the video. The other files are made by `render.mjs`
 and not committed.
 
 | File (in `out/`) | What it is |
 |---|---|
-| `agent-creator_loop_55s.mov` | **The hand-off (v4).** H.264 in QuickTime .mov, 1920x1080, 60 fps, 55.0 s (3300 frames), no audio. Seamless: it fades to the field's dark at 54.8 s and frame 0 fades up from the same dark |
-| `agent-creator_loop_50s.mov`, `…_30s.mov` | The same v4 file at the older paths, so existing links show the newest video |
+| `agent-creator_loop_55s.mov` | **The hand-off (v5).** H.264 in QuickTime .mov, 1920x1080, 60 fps, 55.0 s (3300 frames), no audio. Seamless: it fades to the field's dark at 54.8 s and frame 0 fades up from the same dark |
+| `agent-creator_loop_50s.mov`, `…_30s.mov` | The same v5 file at the older paths, so existing links show the newest video |
+| `agent-creator_loop_v4_55s.mov` | v4, the famous-faces opening, as signed off |
 | `agent-creator_loop_v3_50s.mov` | v3, the 50 s life's work story, as signed off |
 | `agent-creator_loop_v2_30s.mov` | v2, the 30 s calm cut, as signed off |
-| `agent-creator_loop_55s_1080p.mp4` | The v4 stream as MP4 (the .mov is a lossless remux of it) |
+| `agent-creator_loop_55s_1080p.mp4` | The v5 stream as MP4 (the .mov is a lossless remux of it) |
 | `agent-creator_loop_55s_1080p.webm` | The same, in VP9 |
 | `agent-creator_loop_poster_1080p.png` | Poster still: the mark, the headline and the credit line (t = 52.5 s) |
 
-## The opening (v4, 0–7 s)
+## The opening (v5, 0–7 s)
+
+Script: `updates/2026-12-01 PRESENTATION - OPEN/loop-video-script-v5.md`. The chat is HTML in `scene.html`
+(`#chat`), laid out by `layoutAt(t)` in `scene.js`; its words are in `content.mjs`. Ines's round photo is drawn on
+the `#opush` canvas with her live stage inside it, so the push is one continuous zoom.
+
+| # | t (s) | What happens | Text |
+|---|---|---|---|
+| C1 | 0–1.9 | A lock-screen style banner drops in: Obama's photo and his line | `Barack Obama`, line 1 |
+| C2 | 1.9–2.3 | The banner pulses ("tap") and fades as the chat comes up under it (the thread fades as one layer) | `The Board`, `3 agents`, your question, Obama |
+| C3 | 2.3–3.1 | Robbins' typing dots, his bubble, Obama's 😂 on it | `YES!! Stand tall. Ask for MORE 🔥` |
+| C4 | 3.1–4.6 | Buffett's dots, his bubble, Robbins' ‼️ on it; a slow drift | `Rule No. 1: never say your number first.` |
+| C5 | 4.6–5.6 | *You added Ines Duarte*; a fourth header photo, `4 agents`; her photo and typing dots | caption `Anyone whose work you have.` from 4.9 |
+| C6 | 5.6–7.0 | Push into her round photo (her stage is live inside it); the chat fades out 5.8–6.2; at 7.0 s the frame is v3 shot 1 | caption until 6.6 |
+
+The thread is top-anchored under the header (it grows down). The caption overlaps the phone's input bar at
+5.0–5.8 s. The end card's credit line says *Not affiliated with or endorsed by the people shown. Their messages
+are invented for this video.* plus each photo's author and licence.
+
+### The v4 opening (kept as `agent-creator_loop_v4_55s.mov`)
 
 Script: `updates/2026-12-01 PRESENTATION - OPEN/loop-video-script-v4.md`.
 
@@ -88,7 +110,7 @@ PORT=3506 node check-text.mjs          # the only visible text at each shot's mi
 node check-mov.mjs 0.15,0.9,2.5,3.9,5.8,9,13,17.5,22,26.5,32.5,39,47,52.5,54.9   # duration, frame count and stills from the .mov
 ```
 
-Then commit the three `.mov` files in `out/` (the only files there that git keeps).
+Then commit the `.mov` files in `out/` (the only files there that git keeps; `git add -f`).
 
 Notes: headless Chrome sometimes drops out on this machine, so `render.mjs` reopens the tab or browser and goes
 on from the same frame (frames don't depend on each other, so nothing changes). The desktop behind the
