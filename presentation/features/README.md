@@ -3,12 +3,18 @@
 **`index.html` is the finished section.** Open it straight from disk: it needs no server,
 no network and no web fonts. Everything is scoped under `<section class="ac-features">`, so
 the `<style>`, the `<section>` and the small `<script>` (a quiet rise on scroll, off for
-reduced motion) can be pasted into the website as they are, with the four `.webp`/`.png`
-files next to it. Final words: `updates/2026-12-01 PRESENTATION - OPEN/features.md`, top.
+reduced motion) can be pasted into the website as they are. **The four stills are embedded in
+the file** as WebP data URIs (`~310 KB` total), so `index.html` alone is the whole page; the
+`.webp`/`.png` files here are the sources. If you re-render a still, re-embed its WebP.
+Two **Experience it** buttons (top, under the lede, and bottom) open the live prototype,
+`https://hr.erdman.xyz/portfolio/apps/agent-creator/prototype.html`, in a new tab.
+Final words: `updates/2026-12-01 PRESENTATION - OPEN/features.md`, top.
 
 `node presentation/features/check-page.mjs` opens it offline at 1440 and 390 px, fails on any
-page error, network request or broken image, and writes `review/page-desktop.png` and
-`review/page-phone.png`.
+page error, network request, broken or non-embedded image, or a wrong **Experience it** button,
+and writes `review/page-desktop.png` and `review/page-phone.png`.
+`node presentation/features/review/click-check.mjs` clicks both buttons and confirms each opens
+the prototype in a new tab.
 
 # Feature visuals
 
