@@ -850,15 +850,16 @@ function renderChat(T) {
   return out;
 }
 
-/* Ines's round photo in screen space: her stage, live. As the camera pushes, the stage inside grows to fill the
-   frame (exactly the full frame from s ~24 on, so at 7.0 s it is v3 shot 1), and the circle opens past the corners. */
+/* Ines's round photo in screen space: her stage, live. A true push: the stage inside grows with the camera
+   (s / INES_U, so exactly the full frame from s ~24 on and at 7.0 s it is v3 shot 1), and the circle opens past
+   the corners. She stays at the circle's centre and only late (cubic) drifts to her own place in that frame. */
 function drawInes(g, c, T) {
   const L = layoutAt(T).ines, p = toScreen(c, L.x, L.y), r = AV / 2 * c.s;
-  const x = Math.max(0, Math.log(c.s / S_CHAT) / Math.log(S_END / S_CHAT)), gk = 1 - Math.pow(1 - Math.min(1, x / .7), 2);
-  const sig = Math.pow(S_CHAT / INES_U, 1 - gk), f = { x: lerp(INES_F0.x, W / 2, gk), y: lerp(INES_F0.y, H / 2, gk) };
+  const u = clamp(Math.log(c.s / S_CHAT) / Math.log(INES_U / S_CHAT)), sig = Math.min(1, c.s / INES_U), w = u * u * u;
+  const q = { x: p.x + w * (INES_F0.x - W / 2), y: p.y + w * (INES_F0.y - H / 2) };   // where her point lands on screen
   g.save(); g.beginPath(); g.arc(p.x, p.y, r, 0, TAU); g.clip();
   g.fillStyle = '#090807'; g.fillRect(0, 0, W, H);
-  g.translate(p.x - f.x * sig, p.y - f.y * sig); g.scale(sig, sig);
+  g.translate(q.x - INES_F0.x * sig, q.y - INES_F0.y * sig); g.scale(sig, sig);
   drawStage(g, W, H, (T - OPENING) * 1.25, HERO_LOOK);
   g.restore();
 }
@@ -876,8 +877,8 @@ function renderOpening(T) {
     for (const d of ODRIFT) sprite(g, spriteOf(FLY), d.x + d.a * Math.sin(T * .6 + d.p), d.y + d.a * .6 * Math.cos(T * .5 + d.p), d.d, fa);
     g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
   }
-  // the chat rides the camera; it fades to the field as the push leaves it (5.8-6.4 s)
-  const ca = 1 - seg(T, 5.8, 6.4);
+  // the chat rides the camera; it fades to the field as the push leaves it (5.8-6.2 s)
+  const ca = 1 - seg(T, 5.8, 6.2);
   put(K, 'chat', ca > 0, v => { OP.chat.style.display = v ? '' : 'none'; });
   if (ca > 0) { OP.chat.style.opacity = ca.toFixed(3); OP.chat.style.transform = camCSS(c); renderChat(T); }
   // Ines's photo, above the chat
