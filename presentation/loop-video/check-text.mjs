@@ -5,22 +5,27 @@
 // The words come from content.mjs, the same module the scene shows them from.
 import { chromium } from 'playwright-core';
 import { startServer } from './serve.mjs';
-import { NAME, CAPTIONS, HEADLINE, TAG, PLAYER_TIME, BADGE, HOMES, EXCHANGES, FILES, BOOKS } from './content.mjs';
+import { NAME, CAPTIONS, HEADLINE, TAG, PLAYER_TIME, BADGE, HOMES, EXCHANGES, FILES, BOOKS, PEOPLE, talkLine, CREDIT } from './content.mjs';
 
 const port = Number(process.env.PORT) || 3505;
 const cap = n => CAPTIONS[n][0], [E1, E2, E3] = EXCHANGES, WHERE = 'Where from';
+const talk = PEOPLE.map(p => talkLine(p.name));
+// v4 midpoints (loop-video-script-v4.md, "Done means")
 const SHOTS = [
-  { t: 2.5, allow: [cap(0)] },                                                        // her talk (14:20 shows from the pause at 3.6)
-  { t: 4.0, allow: [cap(0), PLAYER_TIME] },                                           // paused: the player time
-  { t: 7.5, allow: [cap(1), NAME, ...FILES.map(f => f.name), ...BOOKS.map(b => b.title)] },   // her folder: title, file names, covers
-  { t: 12.5, allow: [cap(2), BADGE] },                                                // the drag: only the badge
-  { t: 17, allow: [cap(3), ...HOMES] },                                               // the homes and their dim labels
-  { t: 21.5, allow: [cap(4)] },                                                       // the mark forming
-  { t: 27.5, allow: [cap(5), E1.q, E1.a, WHERE] },
-  { t: 34, allow: [cap(6), E1.q, E1.a, E2.q, E2.a, WHERE] },
-  { t: 42, allow: [cap(7), E3.q, E3.a, WHERE, E3.passage, E3.cite] },
-  { t: 47.5, allow: [HEADLINE, TAG] },
-  { t: 49.9, allow: [] },                                                             // the seam: dark, nothing
+  { t: 0.9, allow: [talk[0]] },                                                       // O1: Obama, his Talk box line only
+  { t: 2.5, allow: [talk[1]] },                                                       // O2: Robbins
+  { t: 3.9, allow: [talk[2]] },                                                       // O3: Buffett
+  { t: 5.8, allow: [cap(0), ...talk] },                                               // O4: four cards, three dimmed lines, the caption
+  { t: 9.0, allow: [cap(1), PLAYER_TIME] },                                           // her talk (14:20 shows from the pause at 9.8)
+  { t: 13.0, allow: [cap(2), NAME, ...FILES.map(f => f.name), ...BOOKS.map(b => b.title)] },  // her folder: title, file names, covers
+  { t: 17.5, allow: [cap(3), BADGE] },                                                // the drag: only the badge
+  { t: 22.0, allow: [cap(4), ...HOMES] },                                             // the homes and their dim labels
+  { t: 26.5, allow: [cap(5)] },                                                       // the mark forming
+  { t: 32.5, allow: [cap(6), E1.q, E1.a, WHERE] },
+  { t: 39.0, allow: [cap(7), E1.q, E1.a, E2.q, E2.a, WHERE] },
+  { t: 47.0, allow: [cap(8), E3.q, E3.a, WHERE, E3.passage, E3.cite] },               // after the passage opens
+  { t: 52.5, allow: [HEADLINE, TAG, ...CREDIT] },                                     // the end card and the credit line
+  { t: 54.9, allow: [] },                                                             // the seam: dark, nothing
   { t: 0, allow: [] },
 ];
 const BANNED = /\b(born|alive|soul|private|offline)\b/i;

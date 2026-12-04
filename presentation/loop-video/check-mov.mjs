@@ -1,11 +1,11 @@
 // Checks the hand-off .mov and pulls stills out of it (decoded from the file itself, not re-rendered).
 //   node check-mov.mjs 2.5,12.5,42     -> prints container/stream/frame count, writes out/check-mov/mov_<t>.png
-//   MOV=agent-creator_loop_30s.mov node check-mov.mjs ...   (another file in out/; default the v3 hand-off, _50s.mov)
+//   MOV=agent-creator_loop_v3_50s.mov node check-mov.mjs ...   (another file in out/; default the v4 hand-off, _55s.mov)
 import ffmpegPath from 'ffmpeg-static';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 
-const mov = new URL('./out/' + (process.env.MOV || 'agent-creator_loop_50s.mov'), import.meta.url).pathname;
+const mov = new URL('./out/' + (process.env.MOV || 'agent-creator_loop_55s.mov'), import.meta.url).pathname;
 const dir = new URL('./out/check-mov/', import.meta.url).pathname;
 mkdirSync(dir, { recursive: true });
 
