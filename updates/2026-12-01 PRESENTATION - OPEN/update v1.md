@@ -183,7 +183,18 @@ with it. v4 is rendered to `out/agent-creator_loop_55s.mov` and copied to the cu
 v4 midpoint (now also reading the Talk-to placeholders). Next: W4, Steve's sign-off (the two-second test on the
 1.0 s still) and the two open questions for the user above.
 
-**W4 review (4 Dec):** Robbins' eye points fixed in `content.mjs` (now [537, 545] and [605, 532], checked against
+**W4 review (Steve, 4 Dec), from stills decoded from `out/agent-creator_loop_55s.mov`, not yet signed off:**
+the file itself is right (55.00 s, 3300 frames, 1920×1080, 60 fps, qt). The 1.0 s still passes the two-second
+test: one face and `Talk to Barack Obama`, and nothing else to read. The photos are the three Commons files
+in `SOURCES.md`, and the credit line on the end card matches the script word for word. The push into card 4
+flows into v3 with no cut (5.5 → 6.2 → 7.0 → 8.0), the v3 shots hold, and the seam is the same dark at 54.9 and
+fades up into Obama at 0.1. **One thing is wrong, so it goes back to Shutter:** Robbins' eye points in
+`content.mjs` are off. In the 2.5 s still his eyes sit about 12 px above Obama's and Buffett's (the script allows
+±4), his face is about 12 % smaller (eye distance about 120 px, the others about 137), and his head still leans.
+I measured his pupils in `people/robbins.jpg` at about **[537, 545] and [605, 532]**, not [523, 552] / [603, 548].
+Fix those two points, re-render, and send me the 0.9 / 2.5 / 3.9 stills. Nothing else changes.
+
+**W4 fix (Shutter, 4 Dec):** Robbins' eye points fixed in `content.mjs` (now [537, 545] and [605, 532], checked against
 `people/robbins.jpg`) and the 55 s loop re-rendered to the same paths. Pupils measured in frames decoded from the
 .mov (mean eye y / eye distance, of 1080): Obama 310.7 / 136.1 (0.9 s), Robbins 312.8 / 129.8 (2.5 s, was
 ~300 / 120), Buffett 312.3 / 134.5 (3.9 s). The eye lines sit within 2.1 px of each other (±4 allowed) and the
