@@ -20,7 +20,7 @@ import { createPersonaBuilder } from "./persona/personaBuilder.mjs";
 import { createCapabilityBuilder } from "./capability/capabilityBuilder.mjs";
 import { createQualityBuilder } from "./quality/qualityBuilder.mjs";
 import { createTranscriber } from "./sourceText/transcribe.mjs";
-import { createWorkflowRunner } from "./workflows/run.mjs";
+import { createWorkflowRunner, firstPhase } from "./workflows/run.mjs";
 import { createPhases } from "./workflows/phases.mjs";
 import { createBuild } from "./build/build.mjs";
 import { AI_FIXES, decide, isBuilt } from "./workflows/gate.mjs";
@@ -245,9 +245,10 @@ export function createAgents({
 
     // Untouched agents are left out of the switcher (R8); any agent the user
     // started (words, dropped files or just a chat) is in it, never out of reach.
-    // F1.3: each row carries its run's one word for Home (`run`, `need` at the gate).
+    // F1.3: each row carries its run's one word for Home (`run`, `need` at the gate),
+    // from a workflow's own run or the whole Build (P4).
     list: async () => (await store.listAgents()).filter((r) => !isUnused(r)).map((r) => {
-      const p = workflows.phase(r);
+      const p = firstPhase([workflows.phase(r), build.phase(r)]);
       return { ...summary(r), run: p?.run ?? null, ...(p?.need != null ? { need: p.need } : {}) };
     }),
 

@@ -29,7 +29,12 @@ function tracked(statuses, key, send) {
   return { tell, cutOff: cut.cutOff };
 }
 
-const STEP_PHASE = { transcribing: "transcribing", reading: "reading", "reading-with-claude": "reading", waiting: "waiting" };
+export const STEP_PHASE = { transcribing: "transcribing", reading: "reading", "reading-with-claude": "reading", waiting: "waiting" };
+
+// The one word Home shows when several runs have one: a running one first.
+const PHASE_RANK = ["transcribing", "reading", "waiting", "building", "gate", "paused"];
+export const firstPhase = (phases) =>
+  phases.filter(Boolean).sort((a, b) => PHASE_RANK.indexOf(a.run) - PHASE_RANK.indexOf(b.run))[0] ?? null;
 
 // F1.3 (contract note 12): the one word Home shows for a run, from what is in
 // memory and the saved record only (it is asked every 5 s, so no disk reads).
@@ -131,9 +136,7 @@ export function createWorkflowRunner({ store, phases, ...deps }) {
 
     // F1.3: the agent's one run word across its workflows (a running one first).
     phase(record) {
-      const all = WORKFLOWS.map((name) => phaseOf(statuses.get(`${record.id}:${name}`), statusOnDisk(record.id, record, name)));
-      const rank = ["transcribing", "reading", "waiting", "building", "gate", "paused"];
-      return all.filter(Boolean).sort((a, b) => rank.indexOf(a.run) - rank.indexOf(b.run))[0] ?? null;
+      return firstPhase(WORKFLOWS.map((name) => phaseOf(statuses.get(`${record.id}:${name}`), statusOnDisk(record.id, record, name))));
     },
   };
 }
