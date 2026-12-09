@@ -1,7 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createTranscriber, defaultParakeet, reasonFromOutput } from "./transcribe.mjs";
+import { createTranscriber, defaultParakeet, reasonForFile, reasonFromOutput } from "./transcribe.mjs";
+import { positionOf } from "./parakeetRun.mjs";
 import { createLane } from "./lane.mjs";
 import { keepEnds, progressFrom } from "./progress.mjs";
 
@@ -80,9 +84,55 @@ test("Parakeet's wrapped output is matched whole", () => {
   assert.equal(reasonFromOutput("FFmpeg is not\ninstalled"), "no-transcriber");
 });
 
-test("the env names the transcriber; else the venv's python runs the module", () => {
+test("one process reads a batch: each file its own outcome, in order, as it finishes", async () => {
+  const done = [];
+  const started = [];
+  const files = ["a.mp3", "b.mp3", "c.mp4", "d.mp3"].map((name) => ({ path: `/x/${name}` }));
+  const outcomes = await transcriberFor("ok,no-audio,empty,low-confidence").transcribeAll(files, {
+    onStart: (index) => started.push(index),
+    onDone: (index, outcome) => done.push([index, outcome.verdict ?? outcome.reason]),
+  });
+  assert.deepEqual(done, [[0, "ok"], [1, "no-audio"], [2, "empty"], [3, "low-confidence"]]);
+  assert.deepEqual(outcomes.map((one) => one.verdict ?? one.reason), ["ok", "no-audio", "empty", "low-confidence"]);
+  assert.match(outcomes[0].text, /^# a\.mp3 — transcript/);
+  assert.deepEqual(started, [0, 1, 2, 3]);
+});
+
+test("a hang in a batch: files before it keep their text, it times out, the rest are untried", async () => {
+  const outcomes = await transcriberFor("ok,hang,ok", { timeoutSecOf: () => 0.5 }).transcribeAll(["a", "b", "c"].map((name) => ({ path: `/x/${name}.mp3` })));
+  assert.deepEqual([outcomes[0].verdict, outcomes[1].reason, outcomes[2]], ["ok", "transcribe-timeout", undefined]);
+});
+
+test("no model is no-transcriber for every file of the batch", async () => {
+  const outcomes = await transcriberFor("no-model").transcribeAll([{ path: "/x/a.mp3" }, { path: "/x/b.mp3" }]);
+  assert.deepEqual(outcomes, [{ reason: "no-transcriber" }, { reason: "no-transcriber" }]);
+});
+
+test("positionOf splits the batch's bar into the file and how far it is", () => {
+  assert.deepEqual(positionOf(0.9, 1), { index: 0, progress: 0.9 });
+  assert.deepEqual(positionOf(0.5, 2), { index: 1, progress: 0 });
+  assert.equal(positionOf(0.33, 3).index, 0, "a rounded-down start shows the next file late, never early");
+  assert.deepEqual(positionOf(1, 3), { index: 2, progress: 1 });
+});
+
+test("a batch's failure is read from that file's own error line", () => {
+  const output = "Error transcribing file /x/a b.mp4: does not\n contain any stream\nError transcribing file /x/c.mp3: Invalid data";
+  assert.equal(reasonForFile(output, "/x/a b.mp4"), "no-audio");
+  assert.equal(reasonForFile(output, "/x/c.mp3"), "unreadable-media");
+});
+
+test("the env names the transcriber; else parakeet-mlx runs directly while its python is there, else through the venv's python", async () => {
   assert.deepEqual(defaultParakeet({ AGENT_CREATOR_PARAKEET: "/bin/p" }), { command: "/bin/p", prefixArgs: [] });
-  assert.deepEqual(defaultParakeet({}, "/h"), { command: "/h/dev/transcriber/.venv/bin/python", prefixArgs: ["-m", "parakeet_mlx.cli"] });
+  const home = await mkdtemp(join(tmpdir(), "parakeet-home-"));
+  const bin = join(home, "dev/transcriber/.venv/bin");
+  const viaPython = { command: join(bin, "python"), prefixArgs: ["-m", "parakeet_mlx.cli"] };
+  assert.deepEqual(defaultParakeet({}, home), viaPython, "no venv yet");
+  await mkdir(bin, { recursive: true });
+  await writeFile(join(bin, "parakeet-mlx"), `#!${process.execPath}\nimport sys\n`);
+  assert.deepEqual(defaultParakeet({}, home), { command: join(bin, "parakeet-mlx"), prefixArgs: [] });
+  await writeFile(join(bin, "parakeet-mlx"), "#!/moved/venv/bin/python3.11\nimport sys\n");
+  assert.deepEqual(defaultParakeet({}, home), viaPython, "a moved venv's stale #! line");
+  await rm(home, { recursive: true, force: true });
 });
 
 test("the lane never runs two tasks at once and says who holds it", async () => {

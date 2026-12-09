@@ -1,9 +1,11 @@
 // Audio or video on disk → a Markdown transcript, through the local Parakeet
-// CLI. Parakeet says exit 0 even when a file fails, so a file is judged by
-// whether its JSON output exists, never by the exit code. Failures throw
-// CantExtract with a reason from marks.mjs.
+// CLI. One process reads a whole batch, so the model loads once (G15).
+// Parakeet says exit 0 even when a file fails, so a file is judged by
+// whether its JSON output exists, never by the exit code. A failed file's
+// outcome carries a reason from marks.mjs.
 
 import { execFile, spawn as nodeSpawn } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { basename, join } from "node:path";
@@ -11,18 +13,32 @@ import { CantExtract, Stopped } from "../errors.mjs";
 import { createLogger } from "../../log/logger.mjs";
 import { resolveBinary } from "../../engine/resolveBinary.mjs";
 import { timeoutSecOf as defaultTimeoutSecOf } from "./marks.mjs";
-import { keepEnds, progressFrom } from "./progress.mjs";
+import { runParakeet } from "./parakeetRun.mjs";
 import { judgeTranscript, transcriptMarkdown } from "./transcript.mjs";
 
 const log = createLogger("transcribe");
 const MODEL = "parakeet-tdt-0.6b-v3";
-const OUTPUT_NAME = "transcript";
 
-// The venv's `parakeet-mlx` shim breaks when the venv moves, so the module
-// runs through the venv's python. AGENT_CREATOR_PARAKEET names a binary instead.
+// The interpreter a script's `#!` line names, or null.
+function shebangOf(path) {
+  try {
+    const first = readFileSync(path, "utf8").split("\n", 1)[0];
+    return first.startsWith("#!") ? first.slice(2).trim().split(/\s+/)[0] : null;
+  } catch {
+    return null;
+  }
+}
+
+// The venv's `parakeet-mlx` runs directly while its `#!` python is there (W4);
+// once the venv has moved that line is stale, so the venv's python runs the
+// module instead. AGENT_CREATOR_PARAKEET names a binary outright.
 export function defaultParakeet(env = process.env, home = homedir()) {
   if (env.AGENT_CREATOR_PARAKEET) return { command: env.AGENT_CREATOR_PARAKEET, prefixArgs: [] };
-  return { command: join(home, "dev/transcriber/.venv/bin/python"), prefixArgs: ["-m", "parakeet_mlx.cli"] };
+  const bin = join(home, "dev/transcriber/.venv/bin");
+  const shim = join(bin, "parakeet-mlx");
+  const interpreter = shebangOf(shim);
+  if (interpreter && existsSync(interpreter)) return { command: shim, prefixArgs: [] };
+  return { command: join(bin, "python"), prefixArgs: ["-m", "parakeet_mlx.cli"] };
 }
 
 // What Parakeet printed when it wrote no JSON → the reason. It wraps long
@@ -32,6 +48,17 @@ export function reasonFromOutput(output) {
   if (/Error loading model|FFmpeg is not installed|No module named/i.test(flat)) return "no-transcriber";
   if (/does not contain any stream/i.test(flat)) return "no-audio";
   return "unreadable-media";
+}
+
+// The reason for one file of a batch: Parakeet prints "Error transcribing
+// file <path>: …" for it; without that line the whole output decides.
+export function reasonForFile(output, path) {
+  const flat = output.replace(/\s+/g, " ");
+  const marker = "Error transcribing file ";
+  const start = flat.indexOf(`${marker}${path.replace(/\s+/g, " ")}`);
+  if (start < 0) return reasonFromOutput(output);
+  const end = flat.indexOf(marker, start + marker.length);
+  return reasonFromOutput(flat.slice(start, end < 0 ? undefined : end));
 }
 
 // ffprobe's length of the file in seconds, or null when it can't tell.
@@ -45,57 +72,18 @@ export function probeDurationSec(path, { ffprobe = resolveBinary("ffprobe") } = 
   });
 }
 
-// Parakeet's progress bar (rich) draws only on a terminal; these make it draw
-// into the pipe too, wide enough that the percent isn't cut.
-const childEnv = (env) => ({
-  ...env,
-  PATH: `/opt/homebrew/bin:${env.PATH ?? "/usr/bin:/bin"}`,
-  TTY_COMPATIBLE: "1",
-  TTY_INTERACTIVE: "1",
-  COLUMNS: "120",
-});
-
-// Calls onProgress(0..1) each time the bar's percent rises.
-function progressReporter(onProgress) {
-  let last = -1;
-  return (chunk) => {
-    const fraction = progressFrom(chunk);
-    if (fraction === null || fraction <= last) return;
-    last = fraction;
-    onProgress(fraction);
-  };
-}
-
-// → { code, output, timedOut, missing }. Never rejects: every way it ends is an answer.
-function runParakeet({ command, args, timeoutSec, signal, spawn, env, onProgress }) {
-  return new Promise((resolve) => {
-    const child = spawn(command, args, { stdio: ["ignore", "pipe", "pipe"], env: childEnv(env) });
-    let output = "";
-    let timedOut = false;
-    const report = onProgress ? progressReporter(onProgress) : () => {};
-    const collect = (chunk) => {
-      output = keepEnds(output + chunk);
-      report(String(chunk));
-    };
-    child.stdout.on("data", collect);
-    child.stderr.on("data", collect);
-    const timer = setTimeout(() => {
-      timedOut = true;
-      child.kill("SIGKILL");
-    }, timeoutSec * 1000);
-    const onAbort = () => child.kill("SIGKILL");
-    signal?.addEventListener("abort", onAbort, { once: true });
-    const finish = (answer) => {
-      clearTimeout(timer);
-      signal?.removeEventListener("abort", onAbort);
-      resolve({ output, timedOut, ...answer });
-    };
-    child.on("error", (error) => finish({ missing: true, output: error.message }));
-    child.on("close", (code) => finish({ code }));
-  });
-}
-
 const readJson = (path) => readFile(path, "utf8").then(JSON.parse, () => null);
+
+// A transcript's JSON → { text, verdict, durationSec }, or { reason } when it has no words.
+function outcomeOf(file, json) {
+  try {
+    const verdict = judgeTranscript(file.name, json, file.durationSec);
+    return { text: transcriptMarkdown(json, { name: file.name, durationSec: file.durationSec, model: MODEL }), verdict, durationSec: file.durationSec };
+  } catch (error) {
+    if (!(error instanceof CantExtract)) throw error;
+    return { reason: error.reason };
+  }
+}
 
 export function createTranscriber({
   parakeet = defaultParakeet(),
@@ -104,33 +92,88 @@ export function createTranscriber({
   spawn = nodeSpawn,
   env = process.env,
 } = {}) {
-  async function judgeRun(name, run, outputDir, durationSec) {
-    if (run.missing) throw new CantExtract(name, "no-transcriber");
-    if (run.timedOut) throw new CantExtract(name, "transcribe-timeout");
-    const json = await readJson(join(outputDir, `${OUTPUT_NAME}.json`));
-    if (!json) throw new CantExtract(name, reasonFromOutput(run.output));
-    const verdict = judgeTranscript(name, json, durationSec);
-    return { text: transcriptMarkdown(json, { name, durationSec, model: MODEL }), verdict, durationSec };
+  const withDurations = (items) =>
+    Promise.all(items.map(async (item) => ({ ...item, name: item.name ?? basename(item.path), durationSec: item.durationSec ?? (await probeDuration(item.path)) })));
+
+  // Hands out each file's outcome once, in order: as soon as its JSON is on
+  // disk while the batch runs, the rest when the process has ended.
+  function createJudge(files, outputDir, { traceId, onDone }) {
+    const outcomes = new Array(files.length);
+    let next = 0;
+    const settle = (index, outcome) => {
+      outcomes[index] = outcome;
+      next = index + 1;
+      if (outcome.reason) log.warn("transcribeAll", "no transcript", { name: files[index].name, reason: outcome.reason, traceId });
+      onDone(index, outcome);
+    };
+    const jsonOf = (index) => readJson(join(outputDir, `${index + 1}.json`));
+    return {
+      outcomes,
+      // Every file before `index` whose JSON is there.
+      async upTo(index) {
+        while (next < index) {
+          const json = await jsonOf(next);
+          if (!json) return;
+          settle(next, outcomeOf(files[next], json));
+        }
+      },
+      // After the process: the first file with no JSON on a timeout is the one
+      // that hung, and the files after it were never tried.
+      async rest(run) {
+        while (next < files.length) {
+          if (run.missing) settle(next, { reason: "no-transcriber" });
+          else {
+            const json = await jsonOf(next);
+            if (json) settle(next, outcomeOf(files[next], json));
+            else if (run.timedOut) return settle(next, { reason: "transcribe-timeout" });
+            else settle(next, { reason: reasonForFile(run.output, files[next].path) });
+          }
+        }
+      },
+    };
+  }
+
+  // `items`: [{ path, name?, durationSec? }]. → one outcome per item, in
+  // order: { text, verdict: "ok" | "little-speech" | "low-confidence",
+  // durationSec } or { reason }; undefined for a file never tried because
+  // one before it hung. `onStart(i)`, `onProgress(i, 0..1)` and
+  // `onDone(i, outcome)` follow the batch; throws Stopped when `signal` aborts.
+  async function transcribeAll(items, { signal, traceId, onStart = () => {}, onProgress = () => {}, onDone = () => {} } = {}) {
+    const files = await withDurations(items);
+    const outputDir = await mkdtemp(join(tmpdir(), "agent-creator-transcript-"));
+    const judge = createJudge(files, outputDir, { traceId, onDone });
+    const args = [...parakeet.prefixArgs, ...files.map((file) => file.path), "--output-format", "json", "--output-dir", outputDir,
+      "--output-template", "{index}", "--local-attention"];
+    let judging = Promise.resolve();
+    let current = 0;
+    const onMove = (index, progress) => {
+      if (index !== current) {
+        judging = judging.then(() => judge.upTo(index));
+        // Writes may merge in the pipe, so the bar can skip a short file.
+        while (current < index) onStart(++current);
+      }
+      onProgress(index, progress);
+    };
+    try {
+      onStart(0);
+      const run = await runParakeet({ command: parakeet.command, args, count: files.length, timeoutSecOf: (index) => timeoutSecOf(files[index].durationSec),
+        onMove, signal, spawn, env });
+      await judging;
+      if (signal?.aborted) throw new Stopped();
+      await judge.rest(run);
+      return judge.outcomes;
+    } finally {
+      await rm(outputDir, { recursive: true, force: true });
+    }
   }
 
   return {
-    // → { text, verdict: "ok" | "little-speech" | "low-confidence", durationSec }.
-    // `onProgress(0..1)`: called as Parakeet gets through the file.
+    transcribeAll,
+    // One file. → { text, verdict, durationSec }; throws CantExtract with the reason.
     async transcribe(path, { name = basename(path), durationSec, signal, traceId, onProgress } = {}) {
-      const seconds = durationSec ?? (await probeDuration(path));
-      const outputDir = await mkdtemp(join(tmpdir(), "agent-creator-transcript-"));
-      const args = [...parakeet.prefixArgs, path, "--output-format", "json", "--output-dir", outputDir,
-        "--output-template", OUTPUT_NAME, "--local-attention"];
-      try {
-        const run = await runParakeet({ command: parakeet.command, args, timeoutSec: timeoutSecOf(seconds), signal, spawn, env, onProgress });
-        if (signal?.aborted) throw new Stopped();
-        return await judgeRun(name, run, outputDir, seconds);
-      } catch (error) {
-        log.warn("transcribe", "no transcript", { name, reason: error.reason, traceId });
-        throw error;
-      } finally {
-        await rm(outputDir, { recursive: true, force: true });
-      }
+      const [outcome] = await transcribeAll([{ path, name, durationSec }], { signal, traceId, onProgress: (_index, fraction) => onProgress?.(fraction) });
+      if (outcome.reason) throw new CantExtract(name, outcome.reason);
+      return outcome;
     },
     probeDuration,
   };

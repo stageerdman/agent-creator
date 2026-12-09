@@ -1,7 +1,7 @@
 // Parakeet's progress bar → how far the file is. Its bar ends each frame with
 // ` NN%` then the elapsed time, and the file name comes before it, so the last
-// percent in a chunk is the bar's own. It runs one file per call, so the
-// bar's percent is that file's chunks done.
+// percent in a chunk is the bar's own: the share of the whole batch done
+// (parakeetRun.mjs turns it into a file and how far it is).
 
 const PERCENT = /(\d{1,3})%/g;
 
