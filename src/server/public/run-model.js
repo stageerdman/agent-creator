@@ -6,8 +6,8 @@ import { fliesOf, isActive } from './run-flies.js';
 
 // The one plain line for each reason. Same words as whyOf in src/creator/sourceText/marks.mjs (a test checks).
 export const WHY = {
-  'broken-doc': "Couldn't open it · left out",
-  'pages-no-preview': "Couldn't read this Pages file · left out · Export it as PDF and drop it here",
+  'broken-doc': "Couldn't open it",
+  'pages-no-preview': "Couldn't read this Pages file · Export it as PDF and drop it here",
   'not-readable-yet': "Can't read {ext} files yet · still on this Mac",
   'no-transcriber': "The transcriber isn't on this Mac",
   'needs-internet': 'Needs the internet once to get the speech reader',
