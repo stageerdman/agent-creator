@@ -9,7 +9,7 @@ import { createLane } from "../sourceText/lane.mjs";
 import { createSourceMemory } from "../sourceText/memory.mjs";
 import { perFile } from "../sourceText/testing/perFileTranscriber.mjs";
 import { decide } from "./gate.mjs";
-import { createWorkflowRunner } from "./run.mjs";
+import { createWorkflowRunner, phaseOf } from "./run.mjs";
 
 const home = await mkdtemp(join(tmpdir(), "agent-creator-workflow-"));
 after(() => rm(home, { recursive: true, force: true }));
@@ -241,4 +241,35 @@ test("a finished agent is idle after a restart; a new file makes it paused", asy
   await store.saveDraft(id, { files: [...files, file("b.md")] });
   assert.equal((await restarted.status(id, "knowledge")).state, "paused");
   assert.equal((await runner.status(id, "knowledge")).state, "paused", "a remembered done gives way to new files");
+});
+
+test("F1.3: phase gives Home's one word: transcribing mid-run, paused after Stop and after a restart, gate with need, null when built", async () => {
+  const { id } = await setup({ files: [file("a.md"), file("t.mp3", { text: "media" })] });
+  const record = () => store.loadAgent(id).then((r) => ({ ...r, id }));
+  assert.equal(hangingRunner(id).phase(await record()), null, "nothing read, nothing run: the description stays");
+  const live = hangingRunner(id);
+  const running = live.run(id, "knowledge", {});
+  await live.reached;
+  assert.deepEqual(live.phase(await record()), { run: "transcribing" });
+  live.stop(id, "knowledge");
+  await running.catch(() => {});
+  assert.deepEqual(live.phase(await record()), { run: "paused" });
+  assert.deepEqual(hangingRunner(id).phase(await record()), { run: "paused" }, "after a quit: 1 of 2 have text");
+
+  const gate = await setup({ files: [file("v.mp4", { text: "media" })], outcomes: { "/d/v.mp4": ["no-audio"] } });
+  await gate.run();
+  assert.deepEqual(gate.runner.phase({ ...(await store.loadAgent(gate.id)), id: gate.id }), { run: "gate", need: 1 });
+
+  const done = await setup({ files: [file("a.md")] });
+  await done.run();
+  assert.equal(done.runner.phase({ ...(await store.loadAgent(done.id)), id: done.id }), null, "done: the description comes back");
+});
+
+test("F1.3: phaseOf names the step: reading, waiting, building", () => {
+  assert.deepEqual(phaseOf({ state: "running", files: {}, doing: "reading" }), { run: "reading" });
+  assert.deepEqual(phaseOf({ state: "running", files: {}, doing: "waiting" }), { run: "waiting" });
+  assert.deepEqual(phaseOf({ state: "running", files: {}, building: true, doing: "transcribing" }), { run: "building" });
+  assert.deepEqual(phaseOf({ state: "running", files: {} }), { run: "reading" });
+  assert.equal(phaseOf(undefined, { state: "idle" }), null);
+  assert.equal(phaseOf(undefined, { state: "paused", done: 0, total: 3 }), null, "never read: not a paused run");
 });

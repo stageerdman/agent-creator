@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { tinyDoc } from './tiny-dom.test-helper.mjs';
 import { fileRow } from './file-row.js';
 import { mountRun } from './run-view.js';
+import { runWord } from './agent-list.js';
+import { readFile } from 'node:fs/promises';
 
 const flush = async (n = 8) => { for (let i = 0; i < n; i++) await new Promise(r => setImmediate(r)); };
 const enc = new TextEncoder();
@@ -19,7 +21,7 @@ const plan = { files: [
 ], toDo: 2, alreadyText: 0 };
 
 /* A page with a hand-driven clock: timers wait until `tick(ms)` moves the clock past them. */
-function page({ get = () => ({ state: 'idle' }) } = {}) {
+function page({ get = () => ({ state: 'idle' }), reveal } = {}) {
   const doc = tinyDoc(), line = doc.createElement('p'), list = doc.createElement('ul');
   doc.body.append(line, list);
   doc.visibilityState = 'visible';
@@ -40,7 +42,7 @@ function page({ get = () => ({ state: 'idle' }) } = {}) {
     addEventListener: (t, f) => { (winListeners[t] ||= []).push(f); },
     removeEventListener: (t, f) => { winListeners[t] = (winListeners[t] || []).filter(x => x !== f); },
   };
-  const run = mountRun({ doc, fetch, url: '/api/agents/x', line, list, rowFor: p => rows.get(p) || null, addRow: () => null, win, now: () => clock });
+  const run = mountRun({ doc, fetch, url: '/api/agents/x', line, list, rowFor: p => rows.get(p) || null, addRow: () => null, win, now: () => clock, ...(reveal && { reveal }) });
   /* Move the clock by ms, firing every timeout due on the way (in order), letting each settle. */
   const tick = async ms => {
     const end = clock + ms;
@@ -59,6 +61,77 @@ const act = p => p.line.querySelector('.run-act');
 const gets = p => p.calls.filter(c => c.method === 'GET' && c.url.endsWith('/workflows/knowledge')).length;
 const posts = p => p.calls.filter(c => c.method === 'POST' && c.url.endsWith('/workflows/knowledge')).length;
 const running = { state: 'running', plan, files: { 'd.md': { path: 'd.md', step: 'done', level: 'ok' } } };
+
+/* F1.2: at the gate, Continue (aria-disabled) or the words `n need you` select DNA first, then focus the first fix. */
+const stopped = { state: 'stopped', plan, files: {}, problems: [
+  { path: 'a.mp3', name: 'a.mp3', kind: 'audio', level: 'failed', reason: 'no-audio', why: 'No sound in it', start: null, fixes: ['leave-out'] },
+] };
+async function atGate() {
+  const seen = [];
+  const p = page({ get: () => stopped, reveal: () => seen.push(p.doc.activeElement) });
+  assert.equal(await p.run.resume(), 'gate');
+  await flush();
+  return { p, seen };
+}
+const isFix = el => !!el && el.classList.contains('fix');
+
+test('F1.2. Gate on another tab: clicking Continue selects DNA, then focus goes to the first fix', async () => {
+  const { p, seen } = await atGate();
+  assert.match(words(p), /^1 need you/);
+  assert.equal(act(p).getAttribute('aria-disabled'), 'true');
+  p.doc.activeElement = null;
+  act(p).click(); await flush();
+  assert.equal(seen.length, 1);
+  assert.equal(isFix(seen[0]), false, 'DNA is selected before focus moves');
+  assert.ok(isFix(p.doc.activeElement));
+});
+
+test('F1.2. Gate: clicking the words `1 need you` does the same as Continue', async () => {
+  const { p, seen } = await atGate();
+  p.doc.activeElement = null;
+  p.line.querySelector('.run-words').click(); await flush();
+  assert.equal(seen.length, 1);
+  assert.ok(isFix(p.doc.activeElement));
+});
+
+test('F1.2. While running, clicking the words does nothing (no reveal, no focus jump)', async () => {
+  const seen = [];
+  const p = page({ reveal: () => seen.push(1) });
+  await midRun(p);
+  p.line.querySelector('.run-words').click(); await flush();
+  assert.equal(seen.length, 0);
+});
+
+test('F1.2. The agent page has one section.run, in the header after the description and before the tabs, sticky', async () => {
+  const html = await readFile(new URL('./agent-page.html', import.meta.url), 'utf8');
+  assert.equal(html.match(/<section class="run"/g).length, 1);
+  const header = html.slice(html.indexOf('<header'), html.indexOf('</header>'));
+  assert.ok(header.includes('<section class="run"'), 'inside the header');
+  assert.ok(header.indexOf('id="desc"') < header.indexOf('<section class="run"'), 'after the description');
+  assert.ok(html.indexOf('<section class="run"') < html.indexOf('id="views"'), 'above the tabs');
+  assert.match(html, /position:\s*sticky/);
+});
+
+test('F1.3. Home word: one word per state, the only number is the need-you count, nothing when idle or done', () => {
+  assert.equal(runWord({ run: 'transcribing' }), 'Transcribing…');
+  assert.equal(runWord({ run: 'reading' }), 'Reading…');
+  assert.equal(runWord({ run: 'waiting' }), 'Waiting…');
+  assert.equal(runWord({ run: 'paused' }), 'Paused');
+  assert.equal(runWord({ run: 'building' }), 'Learning…');
+  assert.equal(runWord({ run: 'gate', need: 2 }), '2 need you');
+  assert.equal(runWord({ run: null }), '');
+  assert.equal(runWord({}), '');
+  assert.equal(runWord({ run: 'gate', need: 0 }), '', 'all decided: the description comes back');
+});
+
+test('F1.3/F4.1. Home puts the word in the description slot in --text and asks every 5 s only while visible', async () => {
+  const html = await readFile(new URL('./agent-home.html', import.meta.url), 'utf8');
+  assert.match(html, /\.row \.desc\.run \{ color: var\(--text\); \}/);
+  assert.match(html, /const word = runWord\(r\.a\), line = word \|\| descOf\(r\.a\)/);
+  assert.match(html, /setInterval\(words, 5e3\)/);
+  assert.match(html, /document\.visibilityState !== 'visible'\) return/);
+  assert.match(html, /addEventListener\('visibilitychange', words\)/);
+});
 
 async function midRun(p) {
   p.run.start(); await flush();

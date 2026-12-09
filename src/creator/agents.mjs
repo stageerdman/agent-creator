@@ -245,7 +245,11 @@ export function createAgents({
 
     // Untouched agents are left out of the switcher (R8); any agent the user
     // started (words, dropped files or just a chat) is in it, never out of reach.
-    list: async () => (await store.listAgents()).filter((r) => !isUnused(r)).map(summary),
+    // F1.3: each row carries its run's one word for Home (`run`, `need` at the gate).
+    list: async () => (await store.listAgents()).filter((r) => !isUnused(r)).map((r) => {
+      const p = workflows.phase(r);
+      return { ...summary(r), run: p?.run ?? null, ...(p?.need != null ? { need: p.need } : {}) };
+    }),
 
     // `folderCard` is the open or last folder card; `grants` the Folders rows.
     get: async (id) => {

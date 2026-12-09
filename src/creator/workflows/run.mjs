@@ -8,7 +8,7 @@ import { Stopped } from "../errors.mjs";
 import { createSingleFlight } from "../singleFlight.mjs";
 import { levelOf } from "../sourceText/marks.mjs";
 import { createCutTracker, isAbort } from "./cut.mjs";
-import { gateKind, isWorkflowBuilt, needsReading, requireWorkflow, workflowFiles } from "./gate.mjs";
+import { gateKind, isWorkflowBuilt, needsReading, requireWorkflow, workflowFiles, WORKFLOWS } from "./gate.mjs";
 import { createPhases } from "./phases.mjs";
 import { changedOriginals, seenOnDisk } from "./read.mjs";
 
@@ -20,12 +20,28 @@ function tracked(statuses, key, send) {
   statuses.set(key, now);
   const tell = (type, data) => {
     if (type === "plan") now.plan = data;
-    if (type === "file") (now.files[data.path] = data), cut.follow(data);
+    if (type === "file") (now.files[data.path] = data), cut.follow(data), STEP_PHASE[data.step] && (now.doing = STEP_PHASE[data.step]);
+    if (type === "step") now.building = true;
     if (type === "problems") statuses.set(key, { ...now, state: "stopped", problems: data.problems });
     if (type === "done") statuses.set(key, { state: "done" });
     send(type, data);
   };
   return { tell, cutOff: cut.cutOff };
+}
+
+const STEP_PHASE = { transcribing: "transcribing", reading: "reading", "reading-with-claude": "reading", waiting: "waiting" };
+
+// F1.3 (contract note 12): the one word Home shows for a run, from what is in
+// memory and the saved record only (it is asked every 5 s, so no disk reads).
+// → { run: "transcribing" | "reading" | "waiting" | "building" | "gate" | "paused", need? } | null.
+// A run that started but hasn't named a file yet says reading. From the saved
+// files alone, paused means some but not all of them have text (after a quit).
+export function phaseOf(now, onDisk = null) {
+  if (now?.state === "running") return { run: now.building ? "building" : now.doing ?? "reading" };
+  if (now?.state === "stopped") return { run: "gate", need: now.problems?.length ?? 0 };
+  if (onDisk?.state !== "paused") return null;   // built: nothing to say, as status() does
+  if (now?.state === "paused") return { run: "paused" };
+  return onDisk.done > 0 && onDisk.done < onDisk.total ? { run: "paused" } : null;
 }
 
 const PAUSED_MESSAGE = "The run stopped: something went wrong. Continue to try again.";
@@ -110,5 +126,12 @@ export function createWorkflowRunner({ store, phases, ...deps }) {
     },
 
     status,
+
+    // F1.3: the agent's one run word across its workflows (a running one first).
+    phase(record) {
+      const all = WORKFLOWS.map((name) => phaseOf(statuses.get(`${record.id}:${name}`), statusOnDisk(record.id, record, name)));
+      const rank = ["transcribing", "reading", "waiting", "building", "gate", "paused"];
+      return all.filter(Boolean).sort((a, b) => rank.indexOf(a.run) - rank.indexOf(b.run))[0] ?? null;
+    },
   };
 }

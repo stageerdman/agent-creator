@@ -302,7 +302,8 @@ test("GET /api/agents items carry createdAt for the home's age and order", async
   await json("PUT", `/api/agents/${id}/draft`, { name: "Dated" });
   const row = (await json("GET", "/api/agents")).find((a) => a.id === id);
   assert.ok(row.createdAt && !Number.isNaN(Date.parse(row.createdAt)));
-  assert.deepEqual(Object.keys(row).sort(), ["createdAt", "dna", "draft", "id", "isDraft", "updatedAt"]);
+  assert.deepEqual(Object.keys(row).sort(), ["createdAt", "dna", "draft", "id", "isDraft", "run", "updatedAt"]);
+  assert.equal(row.run, null, "F1.3: no run, no state word");
   assert.deepEqual(row.dna, []);
   await json("POST", `/api/agents/${id}/files`, { files: [{ path: "notes/a.md", size: 7 }] });
   const [file] = (await json("GET", "/api/agents")).find((a) => a.id === id).dna;
@@ -315,7 +316,7 @@ test("POST /leave saves the pending words; Home lists the agent as a draft to re
   const id = await newAgent();
   const row = await json("POST", `/api/agents/${id}/leave`, { name: "Left Behind" });
   assert.deepEqual([row.id, row.isDraft, row.draft.name, row.draft.status], [id, true, "Left Behind", "draft"]);
-  assert.deepEqual((await json("GET", "/api/agents")).find((a) => a.id === id), row);
+  assert.deepEqual((await json("GET", "/api/agents")).find((a) => a.id === id), { ...row, run: null });
   const opened = await json("GET", `/api/agents/${id}`);
   assert.deepEqual([opened.isDraft, opened.draft.name], [true, "Left Behind"]);
   await json("POST", `/api/agents/${id}/save`);

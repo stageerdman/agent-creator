@@ -218,7 +218,7 @@ test("agents: leaving saves the words not autosaved yet and returns the Home row
   assert.equal(row.id, id);
   assert.equal(row.isDraft, true);
   assert.deepEqual(row.draft, { name: "Rosa", status: "draft", description: "" });
-  assert.deepEqual(await agents.list(), [row]);
+  assert.deepEqual(await agents.list(), [{ ...row, run: null }]);
   assert.equal((await agents.get(id)).isDraft, true);
   assert.notEqual((await agents.create()).id, id, "a draft left behind is never reused as empty");
 });

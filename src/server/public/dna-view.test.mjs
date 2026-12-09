@@ -181,3 +181,18 @@ test('empty parts say so in plain words', async () => {
   const nones = host.querySelectorAll('none').filter(n => !n.hidden).map(n => n.textContent);
   assert.deepEqual(nones, ['No files yet', 'None in Knowledge']);
 });
+
+test('F1.2. With a run host the line lives there (not under RAG files), and the host shows only with the line', async () => {
+  const doc = fakeDoc(), runHost = doc.createElement('section'); runHost.hidden = true;
+  const running = { state: 'running', plan: { files: [{ path: 'a.mp3', name: 'a.mp3', kind: 'audio', durationSec: 60 }], toDo: 1, alreadyText: 0 }, files: {} };
+  const routes = { 'GET /workflows/knowledge': running, 'POST /workflows/knowledge': {} };
+  const { api, host } = await mount(doc, fakeFetch(routes), { runHost });
+  await api.resumed;
+  assert.equal(runHost.querySelectorAll('run-line').length, 1);
+  assert.equal(host.querySelectorAll('run-line').length, 0);
+  assert.equal(runHost.hidden, false);
+  const idle = fakeDoc(), quiet = idle.createElement('section'); quiet.hidden = true;
+  const still = await mount(idle, fakeFetch({ 'GET /workflows/knowledge': { state: 'idle' } }), { runHost: quiet });
+  await still.api.resumed;
+  assert.equal(quiet.hidden, true, 'idle: no line, no empty header strip');
+});
