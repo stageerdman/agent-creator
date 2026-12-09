@@ -18,7 +18,8 @@ const ACT_WORDS = { stop: 'Stop', continue: 'Continue', resume: 'Resume' };
 /* line: the <p> under the part's title. list: the <ul> of rows. rowFor(path) → a fileRow (file-row.js) or null;
  * addRow(file) → a new row for a file the list doesn't have yet. onDone({ read, out }): the run finished. */
 export function mountRun({ doc = document, fetch, url, name = 'knowledge', line, list, rowFor, addRow = () => null,
-  now = Date.now, win = doc.defaultView, onDone = () => {}, showDone = false, onChange = () => {}, path = '/workflows/' + name, build = false }) {   // onChange(model): after every draw
+  now = Date.now, win = doc.defaultView, onDone = () => {}, showDone = false, onChange = () => {}, path = '/workflows/' + name, build = false, reveal = () => {} }) {   // onChange(model): after every draw
+  // reveal(): F1.2, show the rows (select DNA) before focus jumps to the first fix.
   const el = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const button = (cls, text, aria, on) => { const b = el('button', cls, text); b.type = 'button'; if (aria) b.setAttribute('aria-label', aria); b.addEventListener('click', on); return b; };
   const call = async (method, path, body) => {
@@ -33,6 +34,8 @@ export function mountRun({ doc = document, fetch, url, name = 'knowledge', line,
   const words = el('span', 'run-words');
   const act = button('act run-act', '', null, () => onAct());
   line.replaceChildren(words, act);
+  // F1.2: the words `2 need you` are a pointer target for the same action as Continue (no role, no tab stop).
+  words.addEventListener('click', () => { const l = m.line(); if (l && l.ready === false) onAct(); });
 
   let ctl = null, active = null, again = false, tick = 0, ordered = false;
   let busy = new Map(), err = new Map(), noClaude = new Set(), editing = new Map(), drawn = new Map(), firstFix = new Map();
@@ -230,7 +233,7 @@ export function mountRun({ doc = document, fetch, url, name = 'knowledge', line,
     const l = m.line(); if (!l || !l.action) return;   // blank while Stopping…: a click or Enter sends nothing
     if (l.action === 'stop') return stop();
     if (l.action === 'resume') { m.askResume(); render(); return start(); }   // the button turns Stop at once
-    if (l.ready === false) { const p = undecided()[0], b = p && firstFix.get(problemKey(p)); if (b) b.focus(); return; }
+    if (l.ready === false) { reveal(); const p = undecided()[0], b = p && firstFix.get(problemKey(p)); if (b) b.focus(); return; }
     start();
   }
 
@@ -341,9 +344,10 @@ export function mountRun({ doc = document, fetch, url, name = 'knowledge', line,
     if (win && win.removeEventListener) win.removeEventListener('focus', look);
   }
   function watch() {
-    if (watching) return unwatch;
+    if (watching || typeof timers.setInterval !== 'function') return unwatch;   // a window without timers: nothing to watch with
     watching = timers.setInterval(look, 3000);
-    doc.addEventListener('visibilitychange', onVisible);
+    if (watching && typeof watching === 'object' && watching.unref) watching.unref();   // under Node it never holds the process
+    if (doc.addEventListener) doc.addEventListener('visibilitychange', onVisible);
     if (win && win.addEventListener) win.addEventListener('focus', look);
     return unwatch;
   }

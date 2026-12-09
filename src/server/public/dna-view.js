@@ -30,7 +30,7 @@ export function madeFromFiles(dna, knowledgePaths) {
 }
 
 /* Draws the parts into host. → { rowFor(path), rowByName(nameOrPath), quality } (quality: the host for quality-view.js). */
-export async function mountDna({ doc = document, host, fetch, base: url, name, instructions = '', parts = [], dna = [], reduced = false }) {
+export async function mountDna({ doc = document, host, fetch, base: url, name, instructions = '', parts = [], dna = [], reduced = false, runHost = null, reveal = () => {} }) {
   const el = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const win = doc.defaultView;
   const call = async (method, path, body, raw) => {
@@ -133,9 +133,12 @@ export async function mountDna({ doc = document, host, fetch, base: url, name, i
   // G2: in the app, Add opens the Mac file picker; in a plain browser, the browser's own.
   addBtn.addEventListener('click', () => (inApp ? pickInApp() : input.click()));
   // The Knowledge workflow (design-jony.md §3–4): its status line under the title, its state on these rows.
+  // F1.2: with a runHost (the page header's section.run) the line lives there, above the tabs; the host shows with it.
   const runLine = el('p');
+  if (runHost) runHost.replaceChildren(runLine);
   const drop = path => { const r = rowFor(path); if (!r) return; rows.delete(r.path); r.li.remove(); rag.sync(); folders(); };
-  const run = mountRun({ doc, fetch, url, line: runLine, list: rag.ul, rowFor, win,
+  const run = mountRun({ doc, fetch, url, line: runLine, list: rag.ul, rowFor, win, reveal,
+    onChange: () => { if (runHost) runHost.hidden = runLine.hidden; },
     addRow: f => { const r = ragRow(f.path, f.name); rag.add(r); return r; } });   // G24: left-out rows stay
   const verb = (text, aria, on) => { const b = el('button', 'row-verb', text); b.type = 'button'; b.setAttribute('aria-label', aria); b.addEventListener('click', on); return b; };
   const say = (text, bad) => { const s = el('span', 'row-note' + (bad ? ' err' : ''), text); if (bad) s.setAttribute('role', 'alert'); return s; };
@@ -180,8 +183,9 @@ export async function mountDna({ doc = document, host, fetch, base: url, name, i
   });
 
   const quality = el('div', 'quality');
-  host.replaceChildren(...[insPart, skillsPart, part('Made from', ...made.nodes), part('RAG files', runLine, ...rag.nodes), part('Quality', quality)].filter(Boolean));
+  host.replaceChildren(...[insPart, skillsPart, part('Made from', ...made.nodes), part('RAG files', ...(runHost ? [] : [runLine]), ...rag.nodes), part('Quality', quality)].filter(Boolean));
   made.sync(); rag.sync();
-  run.resume().catch(() => null);
-  return { rowFor, rowByName, quality };
+  // F4.1: after joining what is there, keep an eye out for a run started somewhere else.
+  const resumed = run.resume().catch(() => null).then(s => { run.watch(); return s; });
+  return { rowFor, rowByName, quality, run, resumed };
 }

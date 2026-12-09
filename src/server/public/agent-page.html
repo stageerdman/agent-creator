@@ -131,6 +131,10 @@
   /* Three to Thrive: the Knowledge run on the RAG files part. No new motion. */
   .run-line { display: flex; gap: 8px; align-items: baseline; margin: 0 0 6px; font-size: 13px; color: var(--quiet); }
   .run-line .act { min-height: 28px; padding: 2px 0; }
+  /* F1.2: the run line under the name, above the tabs; it never scrolls away (solid page colour, not glass). */
+  section.run { position: sticky; top: 0; z-index: 1; margin: 12px 0 0; padding: 4px 0; background: var(--field); text-align: left; }
+  section.run .run-line { justify-content: center; margin: 0; }
+  section.run .run-words { cursor: default; }
   .run-line .act.blank, .run-line .act.blank:hover { color: transparent; }   /* Stopping…: the button keeps its place and focus */
   .act.go { color: var(--fly); font-weight: 600; }
   .act[aria-disabled="true"], .act[aria-disabled="true"]:hover { color: var(--quiet); cursor: default; }
@@ -212,7 +216,7 @@
 <a class="top" id="share" href="#" hidden>Share</a>
 <a class="top" id="edit" href="/new" hidden>Sketcher</a>
 <main>
-  <header aria-live="polite"><canvas class="logo" id="logo" aria-hidden="true" hidden></canvas><h1 id="name"></h1><p id="desc"></p></header>
+  <header aria-live="polite"><canvas class="logo" id="logo" aria-hidden="true" hidden></canvas><h1 id="name"></h1><p id="desc"></p><section class="run" aria-label="Run" hidden></section></header>
   <div id="views" hidden>
     <div class="switch" role="tablist" aria-label="View">
       <button id="tab-profile" role="tab" aria-controls="profile" aria-selected="true">Profile</button>

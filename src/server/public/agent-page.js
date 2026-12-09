@@ -139,7 +139,8 @@ export async function mountAgentPage({ doc = document, fetch = window.fetch.bind
     const prompt = await getJson(fetch, base + '/system-prompt', null);
     const instructions = (prompt && prompt.text) || (a.draft && a.draft.instructions) || '';
     dnaApi = await mountDna({ doc, host: $('#dna'), fetch, base, name: () => nameOf(a), instructions,
-      parts: (prompt && Array.isArray(prompt.parts) && prompt.parts) || [], dna: a.dna || [], reduced });
+      parts: (prompt && Array.isArray(prompt.parts) && prompt.parts) || [], dna: a.dna || [], reduced,
+      runHost: $('section.run'), reveal: () => { if (picks) pick(1); } });   // F1.2: the run line above the tabs
     quality = dnaApi.quality;
     // L3 (UJ12): the one way to delete it, last in DNA. Only a created agent; never in demo.
     if (canTalk(a)) del = mountDelete({ doc, host: $('#dna'), header: $('header'), views: $('#views'), id, name: () => nameOf(a), fetch, go });
@@ -168,6 +169,8 @@ export async function mountAgentPage({ doc = document, fetch = window.fetch.bind
   });
   const first = startTab(tab);
   pick(first);
+  // F1.2: a page that opens with its run at the gate selects DNA at once: the only thing to do is there.
+  if (dnaApi) dnaApi.resumed.then(s => { if (s === 'gate') pick(1); });
 
   // Chat: only a finished agent talks. A draft (built or not) gets one plain line; Sketcher (top right) finishes it.
   // Demo: the sample talk in the same look, and no box.
