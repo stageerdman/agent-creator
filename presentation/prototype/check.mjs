@@ -168,9 +168,30 @@ await scene('home-agent', { hash: '#/agents/helen-okafor?tab=chat' }, async page
   must(!/No instructions yet/.test(await seen(page, '#dna')), 'a Home agent has no instructions');
 });
 
+// A Home agent's DNA: Made from and Quality filled in; Remove → the Undo line; Add… → read, no Paused.
+await scene('home-dna', { hash: '#/agents/tomas-varga' }, async page => {
+  await page.locator('#views:not([hidden])').waitFor({ timeout: 15000 });
+  await page.click('#tab-dna');
+  await page.locator('#dna:not([hidden])').waitFor();
+  await page.getByText('References · ', { exact: false }).first().waitFor({ timeout: 10000 });
+  must(!/No files yet/.test(await seen(page, '#dna')), 'Made from or Quality says No files yet');
+  for (const label of ['Remove set-lists-1998-2012.txt', 'Remove to-my-teacher.txt']) {
+    await page.getByRole('button', { name: label, exact: true }).click();
+    await page.getByText('still on this Mac', { exact: false }).first().waitFor({ timeout: 5000 });
+  }
+  must(!/Couldn’t change it/.test(await seen(page, 'body')), 'Remove ended in an error');
+  await page.locator('#dna input[type=file]').first().setInputFiles({ name: 'new-standards.txt', mimeType: 'text/plain', buffer: Buffer.from('Autumn Leaves, in G minor.') });
+  await page.getByRole('button', { name: 'Remove new-standards.txt', exact: true }).waitFor({ timeout: 10000 });
+  await page.waitForTimeout(300);
+  must(!/Paused/.test(await seen(page, 'body')), 'Add… ended in Paused');
+});
+
 await scene('settings', { hash: '#/settings' }, async page => {
   await page.locator('#instructions').waitFor();
   await page.waitForFunction(() => /You are the Sketcher/.test(document.querySelector('#instructions').value || document.querySelector('#instructions').textContent));
+  await page.locator('#can-do-part:not([hidden])').waitFor({ timeout: 5000 });
+  const tools = await page.locator('#can-do-part ul.tools li').count();
+  must(tools === 10, `${tools} Sketcher tools under What it can do, want 10`);
   await pause(page, 800); await shot(page, '12_settings');
 });
 
