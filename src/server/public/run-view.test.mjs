@@ -3,8 +3,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tinyDoc } from './tiny-dom.test-helper.mjs';
 import { fileRow, FAILED } from './file-row.js';
-import { mountRun, CLAUDE_FAILED } from './run-view.js';
+import { mountRun, CLAUDE_FAILED, outLine } from './run-view.js';
 import { GETTING } from './run-model.js';
+
+test('D3: the left-out line names the place it came from; no place (the /new Build) names none', () => {
+  assert.equal(outLine('Knowledge'), 'taken out of Knowledge · still on this Mac · ');
+  assert.equal(outLine('Instructions'), 'taken out of Instructions · still on this Mac · ');
+  assert.equal(outLine(''), 'taken out · still on this Mac · ');
+});
 
 const flush = async (n = 6) => { for (let i = 0; i < n; i++) await new Promise(r => setImmediate(r)); };
 const enc = new TextEncoder();

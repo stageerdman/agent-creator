@@ -12,13 +12,15 @@ const FIXES = ['try-again', 'keep', 'read-with-claude', 'leave-out', 'fix-text']
 const WORD = { 'try-again': 'Try again', keep: 'Use it', 'read-with-claude': 'Read with Claude', 'leave-out': 'Leave out', 'fix-text': 'Fix text' };
 const ARIA = { 'try-again': n => `Try ${n} again`, keep: n => `Use it: ${n}`, 'read-with-claude': n => `Read ${n} with Claude`, 'leave-out': n => `Leave out ${n}`, 'fix-text': n => `Fix text of ${n}` };
 const TOKENS = 'Sends the pages to Claude. Uses your Claude plan.';
-const OUT = 'taken out of Knowledge · still on this Mac · ';
+/* D3: the left-out line names the rows' place; a run with no single place (the /new Build) names none. */
+export const outLine = where => `taken out${where ? ' of ' + where : ''} · still on this Mac · `;
 const ACT_WORDS = { stop: 'Stop', continue: 'Continue', resume: 'Resume' };
 
 /* line: the <p> under the part's title. list: the <ul> of rows. rowFor(path) → a fileRow (file-row.js) or null;
  * addRow(file) → a new row for a file the list doesn't have yet. onDone({ read, out }): the run finished. */
 export function mountRun({ doc = document, fetch, url, name = 'knowledge', line, list, rowFor, addRow = () => null,
-  now = Date.now, win = doc.defaultView, onDone = () => {}, showDone = false, onChange = () => {}, path = '/workflows/' + name, build = false, reveal = () => {} }) {   // onChange(model): after every draw
+  now = Date.now, win = doc.defaultView, onDone = () => {}, showDone = false, onChange = () => {}, path = '/workflows/' + name, build = false, reveal = () => {}, where = build ? '' : 'Knowledge' }) {   // onChange(model): after every draw
+  const OUT = outLine(where);   // where: the rows' place, for `taken out of [where]`
   // reveal(): F1.2, show the rows (select DNA) before focus jumps to the first fix.
   const el = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const button = (cls, text, aria, on) => { const b = el('button', cls, text); b.type = 'button'; if (aria) b.setAttribute('aria-label', aria); b.addEventListener('click', on); return b; };
