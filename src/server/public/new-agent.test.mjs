@@ -35,6 +35,23 @@ test('M2. Reduce Motion: no flash, the panel still steps aside, the hand-over at
   assert.equal(agentHref('x/y'), '/agents/x%2Fy');
 });
 
+test('P1. after a drop the Sketcher opens by itself with one line; never on a reload or over a talk', async () => {
+  const { SORT_LINE, HANDLE_AT } = await import('./left-side.js');
+  assert.equal(SORT_LINE, "I'll sort these for you");
+  const src = await readFile(new URL('./left-side.js', import.meta.url), 'utf8');
+  const w = src.slice(src.indexOf('function welcome('), src.indexOf('function built('));
+  assert.match(w, /if \(!id \|\| mode === 'agent' \|\| log\.children\.length\) return;/, 'only on an empty, fresh chat');
+  assert.match(w, /line\('sketcher', SORT_LINE\)/);
+  assert.match(w, /openPanel\(\)/);
+  assert.match(w, /HANDLE_AT \+ T\(\)\.handle/, 'once the handle is in');
+  assert.ok(HANDLE_AT > 0);
+  const html = await readFile(new URL('./new-agent.html', import.meta.url), 'utf8');
+  const done = html.slice(html.indexOf("type === 'done'"), html.indexOf("type === 'stored'"));
+  assert.match(done, /screen\.open\(d\.agent\);\s*left\.welcome\(\);/, 'only after a new drop, not on reload (already)');
+  const reload = html.slice(html.indexOf('if (already) {'), html.indexOf('let epoch'));
+  assert.doesNotMatch(reload, /welcome\(/);
+});
+
 test('M2. the page changes only from an ok Finish, never on load, never after a failed save', async () => {
   const src = await readFile(new URL('./left-side.js', import.meta.url), 'utf8');
   const fin = src.slice(src.indexOf('function offerFinish('));

@@ -517,6 +517,7 @@ const intake = createIntake({
       history.replaceState(null, '', `/new?agent=${encodeURIComponent(d.agentId)}`);
       $('#status').textContent = 'New agent';
       screen.open(d.agent);
+      left.welcome();   // P1: the Sketcher opens by itself with one line, no hidden tab to find
       mountCard(d.agentId);   // empty until files are placed
     } else if (type === 'stored') {
       if (d.sent === d.total) placed();   // placing reads nothing: the files wait for Build (build-moment §2)

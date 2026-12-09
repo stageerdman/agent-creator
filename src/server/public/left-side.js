@@ -13,7 +13,8 @@ import { agentHref, nameArrives, nameTyped, oneMoment, lightOnce, keepUnsent, ta
 
 export const SIT_MS = FLY_MS - 180;   // 600: the mark answers this long after the first flyer leaves
 export const WHOLE_WAIT = 1200;       // ms after the last setFiles before the shared flash
-export const HANDLE_AT = 900;         // ms after the agent exists before the handle slides in
+export const SORT_LINE = "I'll sort these for you";   // P1: the Sketcher's first line after a drop
+export const HANDLE_AT = 900;        // ms after the agent exists before the handle slides in
 export const HANDLE_MS = 400;         // its slide
 export const HINT_AFTER = 25000;      // ms with nothing processed before the second blink
 export const HINTS_MAX = 2;           // blinks per agent, ever
@@ -569,6 +570,12 @@ export function mountLeftSide({ doc = document, reduced = false, store = localSt
     if (open) box.focus();
     log.scrollTop = log.scrollHeight;
   }
+  /* P1: right after the first drop the Sketcher opens by itself, with one line, once the handle is in. */
+  function welcome() {
+    if (!id || mode === 'agent' || log.children.length) return;
+    line('sketcher', SORT_LINE);
+    later(() => { if (mode !== 'agent') openPanel(); }, reduced ? 0 : HANDLE_AT + T().handle);
+  }
   function built(at) { toAgent({ at, animate: true }); }
   function reopenBuilt(a, at) { toAgent({ at, talk: (a && a.talk) || [], animate: false }); }
 
@@ -692,7 +699,7 @@ export function mountLeftSide({ doc = document, reduced = false, store = localSt
   const api = {
     onDna, renamed, hide: null,
     /* The run spot's phase (run-card onPhase): locks or frees the chat and Create (§9). */
-    lock, built, reopenBuilt,
+    lock, built, reopenBuilt, welcome,
     setReduced(v) { reduced = !!v; panel.classList.toggle('still', reduced); if (reduced) land(false); kick(); },
     isOpen: () => open,
     info: () => ({
