@@ -238,7 +238,12 @@ export function runModel({ now = Date.now, build = false } = {}) {
   /* One file row's note while a run is on (not its problem: the view draws those). null: the row at rest. */
   function rowNote(path) {
     const f = files.get(path);
-    if (!f || phase === 'idle' || phase === 'done') return null;
+    if (!f || phase === 'idle') return null;
+    // G20: its sound tracks couldn't be mixed; quiet, never a problem, and it stays after the run.
+    if (f.step === 'done' && f.level === 'ok' && f.firstTrackOf) {
+      return { text: `Has ${f.firstTrackOf} sound tracks · only the first was read`, leaveOut: true };
+    }
+    if (phase === 'done') return null;
     if (f.step === 'waiting' || f.step === 'todo') return phase === 'paused' ? null : { text: 'Waiting' };
     if (isActive(f.step) && phase === 'paused') return null;   // cut off by the Stop: nothing is moving
     if (f.step === 'reading') return { text: 'Reading…' };

@@ -99,6 +99,16 @@ test('row notes: each step and mark', () => {
   assert.equal(m.rowNote('b.mp4').text, 'Text ready');
 });
 
+test('G20: a file read from its first sound track only gets a quiet note with Leave out, still there once done', () => {
+  const m = runModel({ now: clock() });
+  m.apply('plan', plan);
+  m.apply('file', { path: 'b.mp4', step: 'done', level: 'ok', firstTrackOf: 2 });
+  const note = { text: 'Has 2 sound tracks · only the first was read', leaveOut: true };
+  assert.deepEqual(m.rowNote('b.mp4'), note);
+  m.apply('done', {});
+  assert.deepEqual(m.rowNote('b.mp4'), note);
+});
+
 test('paused, with and without an error', () => {
   const m = runModel({ now: clock() });
   m.apply('plan', plan);

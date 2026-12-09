@@ -83,6 +83,17 @@ test("leave-out clears a failed file's problem; keep is refused on a failed file
   assert.throws(() => decide(files, ["s.pdf"], "burn"), /must be one of/);
 });
 
+test("a read file with only its first sound track read may be left out, losing its ok mark until undo (G20)", () => {
+  const files = [file("talk.mp4", { text: "ok", firstTrackOf: 2 }), file("plain.md", { text: "ok" })];
+  assert.throws(() => decide(files, ["plain.md"], "leave-out"), /can't take "leave-out"/);
+  const left = decide(files, ["talk.mp4"], "leave-out").files;
+  assert.equal(left[0].text, "first-track-only", "builders only take ok copies, so it feeds nothing");
+  assert.equal(isClear(left), true, "never a problem at the gate");
+  assert.equal(needsReading(left[0], null), false);
+  const back = decide(left, ["talk.mp4"], "undo").files[0];
+  assert.deepEqual([back.text, "decision" in back, "kept" in back], ["ok", false, false]);
+});
+
 test("the AI may keep or leave out, but never changes the user's decision", () => {
   const files = [
     file("a.mp3", { text: "little-speech" }),

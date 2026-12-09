@@ -48,9 +48,11 @@ export function mountRun({ doc = document, fetch, url, name = 'knowledge', line,
   const note = (text, cls = '') => el('span', 'row-note' + (cls ? ' ' + cls : ''), text);
   const alert = text => { const s = note(text, 'err'); s.setAttribute('role', 'alert'); return s; };
 
-  function noteNodes(n) {
+  function noteNodes(n, path, nm) {
     const nodes = [note(n.text, n.strong ? 'strong' : '')];
     if (n.bar != null) { const track = el('span', 'run-time'), fill = el('span', 'run-fill'); fill.style.width = Math.round(n.bar * 1000) / 10 + '%'; track.append(fill); nodes.push(track); }
+    if (n.leaveOut) nodes.push(note(' · '), button('row-verb', 'Leave out', `Leave out ${nm}`, () => leaveOut(path)));
+    if (n.leaveOut && err.has(path)) nodes.push(alert(' ' + err.get(path)));
     return nodes;
   }
 
@@ -131,7 +133,7 @@ export function mountRun({ doc = document, fetch, url, name = 'knowledge', line,
       if (p) { paint(f.path, sigOf(problemKey(p), p), () => { const v = problemView(p, r.name || f.name || f.path); r.show(v.nodes, v.o); }); continue; }
       if (outAll.has(f.path)) { drawOut(f.path, r); continue; }
       const n = m.rowNote(f.path);
-      paint(f.path, JSON.stringify(n), () => r.show(n ? noteNodes(n) : null, n ? { mark: n.mark } : {}));
+      paint(f.path, JSON.stringify([n, err.get(f.path) || '']), () => r.show(n ? noteNodes(n, f.path, r.name || f.name || f.path) : null, n ? { mark: n.mark } : {}));
     }
     for (const path of outAll) if (!seen.has(path)) { const r = rowFor(path); if (r) drawOut(path, r); }
     for (const p of probs) if (!p.path) drawGroup(p);
@@ -151,10 +153,21 @@ export function mountRun({ doc = document, fetch, url, name = 'knowledge', line,
   function drawOut(path, r) {
     const b = busy.get(path), e = err.get(path), nm = r.name || path;
     paint(path, JSON.stringify(['out', b || '', e || '']), () => {
-      if (b) return r.show([note(BUSY.undo)], { out: true });
+      if (b) return r.show([note(BUSY[b])], { out: true });
       const undo = button('row-verb', 'Undo', `Undo: put back ${nm}`, () => putBack(path));
       r.show([note(OUT), undo, ...(e ? [alert(' ' + e)] : [])], { out: true });
     });
+  }
+  // G20: a read file of which only the first sound track was read. After the run its leaving builds again
+  // without it; before, the coming build already skips it.
+  async function leaveOut(path) {
+    if (busy.has(path)) return;
+    outAll.add(path); busy.set(path, 'leave-out'); err.delete(path); render();
+    try {
+      await call('POST', '/sources/decide', { path, fix: 'leave-out' });
+      busy.delete(path); drawn.delete(path); render();
+      if (m.phase === 'done') start();
+    } catch { busy.delete(path); outAll.delete(path); err.set(path, FAILED); drawn.delete(path); render(); }
   }
   async function putBack(path) {
     if (busy.has(path)) return;
