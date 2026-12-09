@@ -7,7 +7,7 @@ export async function postStream({ fetch, url, label, onEvent, body, signal }) {
   const o = body === undefined ? { method: 'POST' } : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) };
   if (signal) o.signal = signal;
   const r = await fetch(url, o);
-  if (!r.ok || !r.body) throw new Error(`${label}: status ${r.status}`);
+  if (!r.ok || !r.body) { const e = new Error(`${label}: status ${r.status}`); e.status = r.status; throw e; }   // the server answered: not a drop
   const rd = r.body.getReader(), dec = new TextDecoder();
   let buf = '';
   for (;;) {

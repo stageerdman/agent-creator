@@ -72,6 +72,7 @@ export function runModel({ now = Date.now, build = false } = {}) {
   let had = 0, stopping = false, stopFailed = false;   // had: files with text when a paused run came back with no plan
   let cut = null;   // { path, name, elapsedSec }: the file the Stop cut off (F8 note 13)
   let writing = new Set();   // the Build's categories being written now (after all reading)
+  let lost = false;   // F4.3: the stream dropped and the server hasn't answered for 30 s
 
   const reset = plan => {
     files = new Map(); problems = []; decided = new Map(); error = ''; step = null; count = null; shown = null; shownAt = 0;
@@ -137,6 +138,7 @@ export function runModel({ now = Date.now, build = false } = {}) {
   const outCount = () => problems.filter(p => decided.get(problemKey(p)) === 'leave-out').reduce((n, p) => n + problemPaths(p).length, 0);
 
   function apply(event, d = {}) {
+    lost = false;
     if (event === 'plan') {
       if (d.category && files.size && phase !== 'idle' && phase !== 'done') join(d);
       else { reset(d); phase = 'plan'; }
@@ -160,6 +162,7 @@ export function runModel({ now = Date.now, build = false } = {}) {
   /* The GET status. running → drawn as running; stopped → the gate (both with their plan);
    * paused { done, total, message?, cut? } → Paused with Resume (G10: it may have no plan, after a restart). */
   function load(s) {
+    lost = false;
     if (s && s.state === 'paused') {
       reset(s.plan); total = files.size || s.total || 0; had = s.done || 0;
       for (const d of Object.values(s.files || {})) merge(d);
@@ -179,6 +182,7 @@ export function runModel({ now = Date.now, build = false } = {}) {
 
   function line() {
     if (stopping) return { text: 'Stopping…', action: null, stopping: true };   // the button stays, blank (firefly-progress §2.2)
+    if (lost) return { text: 'Lost touch with the run · trying again', action: null, lost: true };
     if (stopFailed && (phase === 'plan' || phase === 'running')) return { text: "Couldn't stop", action: 'stop', again: true };
     if (phase === 'waiting') return total ? { text: `${plural(total, 'file')} · waiting for Build`, action: null, waiting: true } : null;
     if (build && writing.size && (phase === 'building' || phase === 'running')) {
@@ -265,6 +269,8 @@ export function runModel({ now = Date.now, build = false } = {}) {
 
   return {
     apply, load, line, rowNote, flies,
+    /* F4.3: the line while a dropped run can't be reached (on) and back (off). */
+    lose(on) { lost = !!on; },
     /* Files placed, no Build yet (build-moment §2): one quiet line, no button. Never over a run. */
     wait(n) { if (phase === 'idle' || phase === 'waiting') { phase = 'waiting'; total = n; } },
     /* cut: the server's { path, name, elapsedSec } when it came with the Stop; else the file last said transcribing. */
