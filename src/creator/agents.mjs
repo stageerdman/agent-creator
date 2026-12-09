@@ -153,12 +153,14 @@ export function createAgents({
   };
 
   const access = createFolderAccess({ store, material, forget, home, now });
+  const texts = createTexts({ store, material, now });
 
   // The turn itself. The patch is applied to the draft as it is *after* the
   // reply, so nothing saved meanwhile is lost. Autosaved before resolving;
   // a stopped turn saves nothing. The creator sees file paths only, and only
   // of files still in reach (not in a folder taken back). It routes files
-  // by path (patch.files) and by plain-word rules (patch.rules); `intake`
+  // by path (patch.files, where "skill:<name>" makes or fills a skill: `skillsMade`)
+  // and by plain-word rules (patch.rules); `intake`
   // reports the rules, null when none. A typed folder path or the
   // Sketcher's askFolder opens a folder card: `card`, else null. Its "build"
   // only proposes a Build card (`buildCard`); the build starts when the user presses it.
@@ -189,12 +191,14 @@ export function createAgents({
     const chat = withTurn(latest.chat, message, turn.say);
     await store.saveDraft(id, { draft, handEdited, handLines, files: sorted.files, sessionId: turn.sessionId, promptId: prompt.id, chat });
     await decideByCreator(id, turn.patch?.decide);
+    const placed = await texts.placeInSkills(id, turn.patch?.files);
     // Routing only records where files go; nothing is read until the user presses Build.
-    const files = sorted.files;
+    const files = placed.changed.length ? (await store.loadAgent(id)).files : sorted.files;
+    const filesChanged = [...new Set([...sorted.changed, ...placed.changed])];
     // A kept agent is never "ready to create" again, nor is an empty draft.
     const ready = turn.ready === true && draft.status !== "saved" && !isEmpty(draft);
     const intake = sorted.rules.length ? { added: 0, skipped: [], rules: sorted.rules } : null;
-    return { say: turn.say, draft, changed, files, filesChanged: sorted.changed, intake, card, buildCard: buildCardOf(turn.patch), sessionId: turn.sessionId, ready };
+    return { say: turn.say, draft, changed, files, filesChanged, skillsMade: placed.made, intake, card, buildCard: buildCardOf(turn.patch), sessionId: turn.sessionId, ready };
   };
 
   // A hand edit: autosaved, and its fields are "yours" until the creator changes them.
@@ -210,7 +214,7 @@ export function createAgents({
 
   return {
     ...material,
-    ...createTexts({ store, material, now }),
+    ...texts,
     ...createTalk({ store, engine, memory, knowledge, book, now }),
     // The talks with a kept agent (FULL-UX 4.1-4.3); `get` carries the open one's lines.
     listTalks: book.list,

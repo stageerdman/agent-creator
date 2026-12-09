@@ -16,6 +16,12 @@ test("tools: the system prompt names every registry key, has each tool's line, a
   assert.ok(estimateTokens(prompt) < 4000, `${estimateTokens(prompt)} tokens`);
 });
 
+test("P3: the file tool (and so GET /api/sketcher/tools) offers a skill route, in the prompt and on Settings", () => {
+  const files = SKETCHER_TOOLS.find((tool) => tool.key === "files");
+  assert.match(files.prompt, /"skill:<name>"/);
+  assert.match(files.description, /a skill/);
+});
+
 test("tools: every registry key comes through the draft block parser", () => {
   const block = Object.fromEntries(SKETCHER_TOOLS.map((tool) => [tool.key, 1]));
   assert.deepEqual(Object.keys(splitReply(`hi <draft>${JSON.stringify(block)}</draft>`).patch), SKETCHER_TOOLS.map((tool) => tool.key));

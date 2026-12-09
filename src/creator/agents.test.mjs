@@ -150,6 +150,27 @@ test("agents: a chat turn applies the patch, autosaves it and keeps the session"
   assert.deepEqual(await agents.get(id), { id, isDraft: true, draft: turn.draft, sessionId: "sess-1", files: [], chat, talk: [], look: null, description: "You are loud.", descriptionAuto: "You are loud.", dna: [], folderCard: null, grants: [] });
 });
 
+test("P3: asked for a skill, the Sketcher's skill:<name> route makes it once and puts the files in it", async () => {
+  const reply = (route) => `Done. <draft>{"files": ${JSON.stringify(route)}}</draft>`;
+  const engine = scriptedEngine([]);
+  const agents = createAgents({ store: await freshStore(), engine });
+  const { id } = await agents.create();
+  await agents.addFiles(id, [{ path: "care/feed.md" }, { path: "care/rest.md" }, { path: "bio.pdf" }]);
+  const answer = (text) => Object.assign(engine, { askAgent: async () => ({ text, sessionId: "sess-1" }) });
+
+  answer(reply({ "care/": "skill:Starter care", "bio.pdf": "rag" }));
+  const turn = await agents.chat(id, "make a skill called Starter care from the care folder");
+  assert.deepEqual(turn.skillsMade, ["Starter care"]);
+  assert.deepEqual(turn.filesChanged.sort(), ["bio.pdf", "care/feed.md", "care/rest.md"]);
+  const [skill] = await agents.listSkills(id);
+  assert.deepEqual([skill.name, skill.fileCount], ["Starter care", 2]);
+
+  answer(reply({ "bio.pdf": "skill:starter CARE" }));
+  assert.deepEqual((await agents.chat(id, "add the bio too")).skillsMade, []);
+  assert.deepEqual((await agents.listSkills(id)).map((one) => [one.name, one.fileCount]), [["Starter care", 3]]);
+  assert.deepEqual((await agents.get(id)).files.find((file) => file.path === "bio.pdf").feeds, ["rag", `skill:${skill.id}`]);
+});
+
 test("agents: the next chat turn resumes the saved Sketcher session", async () => {
   const engine = scriptedEngine(["ok"]);
   const agents = createAgents({ store: await freshStore(), engine });
