@@ -14,6 +14,7 @@ import { Stopped } from "../errors.mjs";
 import { createSingleFlight } from "../singleFlight.mjs";
 import { createCutTracker, isAbort } from "../workflows/cut.mjs";
 import { gateKind, isBuilt, isWorkflowBuilt, needsReading, problemsOf, workflowFiles } from "../workflows/gate.mjs";
+import { changedOriginals, seenOnDisk } from "../workflows/read.mjs";
 import { levelOf } from "../sourceText/marks.mjs";
 import { createLogger } from "../../log/logger.mjs";
 
@@ -59,7 +60,7 @@ const finishedTimes = (saved) =>
 const tagged = (tell, category) => (type, data) => tell(type, { category, ...data });
 
 // `phases`: { read, finish } (workflows/phases.mjs), shared with the per-workflow runs.
-export function createBuild({ store, phases, clock = () => new Date() }) {
+export function createBuild({ store, phases, clock = () => new Date(), seenOf = seenOnDisk }) {
   const flights = createSingleFlight();
   const live = new Map();
   const controllers = new Map();
@@ -119,22 +120,26 @@ export function createBuild({ store, phases, clock = () => new Date() }) {
   // running (live, with startedAt) | built (with startedAt and endedAt when
   // a Build finished it) | paused (stopped, broke off or the app quit
   // mid-Build) | stopped (problems, recomputed from the files) | ready.
+  // Originals changed on disk since their last read (G18) mean not built:
+  // the state then carries `changed` (how many); only Build reads them again.
   async function status(id) {
     const now = live.get(id);
     if (now) return now;
     const record = await store.loadAgent(id);
-    if (isBuilt(id, record)) return { state: "built", ...finishedTimes(record.build) };
+    const changed = await changedOriginals((record.files ?? []).filter((file) => !file.removed), seenOf);
+    if (!changed.length && isBuilt(id, record)) return { state: "built", ...finishedTimes(record.build) };
+    const noted = changed.length ? { changed: changed.length } : {};
     const saved = record.build;
     const plan = outlineOf(record);
     if (saved?.state === "running" || saved?.state === "paused") {
-      const done = plan.files.filter((file) => file.level).length;
-      return { state: "paused", category: saved.category, plan, done, total: plan.files.length };
+      const done = plan.files.filter((file) => file.level && !changed.includes(file.path)).length;
+      return { state: "paused", category: saved.category, plan, done, total: plan.files.length, ...noted };
     }
     if (saved?.state === "stopped") {
       const problems = problemsOf(workflowFiles(record.files ?? [], saved.category));
-      if (problems.length) return { state: "stopped", category: saved.category, plan, problems };
+      if (problems.length) return { state: "stopped", category: saved.category, plan, problems, ...noted };
     }
-    return { state: "ready" };
+    return { state: "ready", ...noted };
   }
 
   return {

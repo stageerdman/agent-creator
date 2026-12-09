@@ -18,6 +18,17 @@ export async function seenOnDisk(file) {
   }
 }
 
+// Paths of files whose original changed on disk since it was last read
+// (the same rule as gate.needsReading), so a reopened page doesn't say built.
+export async function changedOriginals(files, seenOf = seenOnDisk) {
+  const changed = [];
+  for (const file of files) {
+    const now = file.seen ? await seenOf(file) : null;
+    if (now && file.seen !== now) changed.push(file.path);
+  }
+  return changed;
+}
+
 // Every file event names its file, so the screen needs no lookup (F8 note 14).
 const fileEvent = (file, fields) => ({ path: file.path, name: file.name, ...fields });
 const doneEvent = (file, mark) => fileEvent(file, { step: "done", level: levelOf(mark), ...(mark && mark !== "ok" ? { reason: mark } : {}) });

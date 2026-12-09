@@ -21,7 +21,7 @@ const file = (path, feeds, fields = {}) => ({ path, name: path, size: 5, source:
 const media = (path, feeds) => file(path, feeds, { text: "media" });
 
 // `transcribe` may hang until aborted (`hang: true`) or fail for `fail` paths.
-function makeBuild({ hang = false, fail = [], clock } = {}) {
+function makeBuild({ hang = false, fail = [], clock, seenOf = async () => null } = {}) {
   const calls = [];
   // `reached` resolves once a hanging file is being read, so Stop lands mid-read
   // (a fixed wait lost that race when the whole suite ran in parallel).
@@ -37,8 +37,8 @@ function makeBuild({ hang = false, fail = [], clock } = {}) {
   const builder = (name) => async () => (built.push(name), {});
   const builders = { instructions: builder("instructions"), knowledge: builder("knowledge"), skills: builder("skills") };
   const memory = createSourceMemory({ store, readOriginal });
-  const phases = createPhases({ store, memory, transcriber: perFile({ transcribe, probeDuration: async () => 30 }), builders, lane: createLane(), seenOf: async () => null });
-  return { build: createBuild({ store, phases, clock }), calls, built, reached };
+  const phases = createPhases({ store, memory, transcriber: perFile({ transcribe, probeDuration: async () => 30 }), builders, lane: createLane(), seenOf });
+  return { build: createBuild({ store, phases, clock, seenOf }), calls, built, reached };
 }
 
 async function agentWith(files) {
@@ -87,6 +87,21 @@ test("a finished Build keeps when it started and ended; built some other way has
 
   const empty = await agentWith([]);
   assert.deepEqual(await build.status(empty), { state: "built" }, "nothing to build: no times");
+});
+
+test("G18: an original changed on disk since its read makes a built agent not built; only Build reads it again", async () => {
+  let onDisk = "5:1";
+  const id = await agentWith([file("k.md", ["rag"])]);
+  const { build, built } = makeBuild({ seenOf: async () => onDisk });
+  await build.run(id, {});
+  assert.equal((await build.status(id)).state, "built");
+
+  onDisk = "5:2";
+  assert.deepEqual(await build.status(id), { state: "ready", changed: 1 }, "the page sees the change on open");
+  assert.deepEqual(built, ["knowledge"], "looking does not build");
+  await build.run(id, {});
+  assert.deepEqual(built, ["knowledge", "knowledge"], "the new text is built");
+  assert.equal((await build.status(id)).state, "built");
 });
 
 test("a problem stops the Build at its category; fixing it and building again finishes", async () => {

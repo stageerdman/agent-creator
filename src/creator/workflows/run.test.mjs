@@ -143,6 +143,20 @@ test("a changed original is read again", async () => {
   assert.equal((await run())[0].toDo, 1);
 });
 
+test("G18: a workflow whose original changed on disk shows paused with `changed`, not idle", async () => {
+  let seen = "5:1";
+  const { id, run, runner, built } = await setup({ files: [file("a.md")], seenOf: async () => seen });
+  await run();
+  const restarted = createWorkflowRunner({ store, builders: {}, seenOf: async () => seen });
+  assert.deepEqual(await restarted.status(id, "knowledge"), { state: "idle" });
+  seen = "6:2";
+  const status = await restarted.status(id, "knowledge");
+  assert.deepEqual([status.state, status.changed, status.done, status.total], ["paused", 1, 0, 1]);
+  assert.equal(built.length, 1, "looking does not build");
+  await run();
+  assert.equal((await runner.status(id, "knowledge")).state, "done");
+});
+
 test("the status mid-run shows each file's step", async () => {
   let release;
   const gate = new Promise((resolve) => (release = resolve));
