@@ -128,7 +128,8 @@ export function createBuild({ store, phases, clock = () => new Date(), seenOf = 
     const record = await store.loadAgent(id);
     const changed = await changedOriginals((record.files ?? []).filter((file) => !file.removed), seenOf);
     if (!changed.length && isBuilt(id, record)) return { state: "built", ...finishedTimes(record.build) };
-    const noted = changed.length ? { changed: changed.length } : {};
+    // P9: which files changed too, so the page can mark their rows.
+    const noted = changed.length ? { changed: changed.length, changedPaths: changed } : {};
     const saved = record.build;
     const plan = outlineOf(record);
     if (saved?.state === "running" || saved?.state === "paused") {

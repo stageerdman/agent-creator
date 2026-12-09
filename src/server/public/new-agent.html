@@ -466,7 +466,8 @@ async function placed() {
   const id = new URLSearchParams(location.search).get('agent'); if (!id || !card || card.running) return;
   try {
     const a = await fetch(`/api/agents/${encodeURIComponent(id)}`).then(r => r.ok ? r.json() : null);
-    if (a && card) card.waiting((a.files || []).filter(f => !f.removed && f.state !== 'removed').length);
+    const kept = a ? (a.files || []).filter(f => !f.removed && f.state !== 'removed') : [];
+    if (a && card) card.waiting(kept.length, kept);   // P9: changed files are named and marked
   } catch {}
 }
 function mountCard(id) {

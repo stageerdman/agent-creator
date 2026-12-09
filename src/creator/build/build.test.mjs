@@ -97,7 +97,7 @@ test("G18: an original changed on disk since its read makes a built agent not bu
   assert.equal((await build.status(id)).state, "built");
 
   onDisk = "5:2";
-  assert.deepEqual(await build.status(id), { state: "ready", changed: 1 }, "the page sees the change on open");
+  assert.deepEqual(await build.status(id), { state: "ready", changed: 1, changedPaths: ["k.md"] }, "the page sees the change on open");
   assert.deepEqual(built, ["knowledge"], "looking does not build");
   await build.run(id, {});
   assert.deepEqual(built, ["knowledge", "knowledge"], "the new text is built");

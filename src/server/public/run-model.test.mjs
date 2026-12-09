@@ -167,6 +167,16 @@ test('D1/D2: the running line names verb and file; a long name is cut at 28 with
   assert.equal(m.line().title, undefined);
 });
 
+test('P9: waiting with changed files names them, one or many', () => {
+  const m = runModel({ now: clock() });
+  m.wait(12, 1);
+  assert.deepEqual(m.line(), { text: '1 file changed · Build to read it again', action: null, waiting: true });
+  m.wait(12, 2);
+  assert.equal(m.line().text, '2 files changed · Build to read them again');
+  m.wait(12);
+  assert.equal(m.line().text, '12 files · waiting for Build');
+});
+
 test('a grouped problem counts once', () => {
   const m = runModel({ now: clock() });
   m.apply('plan', plan);

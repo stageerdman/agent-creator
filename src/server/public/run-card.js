@@ -61,7 +61,7 @@ export function mountRunCard({ doc = document, host, fetch, agentId, win = doc.d
   }
 
   function onChange(m) {
-    if (m.phase !== 'gate') {   // past the gate: decided rows go; a left-out one keeps its Undo (G24)
+    if (m.phase !== 'gate' && m.phase !== 'waiting') {   // past the gate (P9: changed rows stay while waiting): decided rows go; a left-out one keeps its Undo (G24)
       for (const [path, r] of rows) if (!r.li.querySelector('.row-name.out')) { r.li.remove(); rows.delete(path); }
     }
     const l = m.line();
@@ -86,8 +86,22 @@ export function mountRunCard({ doc = document, host, fetch, agentId, win = doc.d
     start: () => run.start(),
     /* The page opened again: a GET redraws the spot, or leaves it hidden when there is nothing to show. */
     resume: () => run.resume(),
-    /* Files placed, nothing read (build-moment §2): `n files · waiting for Build`, no button. */
-    waiting: n => { run.model.wait(n); run.render(); },
+    /* Files placed, nothing read (build-moment §2): `n files · waiting for Build`, no button.
+     * P9: files changed on disk since their read (the last GET's changedPaths) say so, and their rows show.
+     * placed: the agent's files ({ path, name, category }), for the changed rows' names. */
+    waiting: (n, placed = []) => {
+      const s = run.status || {}, paths = Array.isArray(s.changedPaths) ? s.changedPaths : [];
+      run.model.wait(n, paths.length || s.changed || 0);
+      run.render();
+      for (const path of paths) {
+        if (rows.has(path)) continue;
+        const f = placed.find(x => x.path === path) || {};
+        const r = fileRow({ doc, path, name: f.name || path.split('/').pop(), where: WHERE[f.category] || 'Knowledge', remove: async () => {} });
+        const note = el('span', 'row-note'); note.textContent = 'Changed on this Mac';
+        r.show([note]);
+        rows.set(path, r); list.append(r.li);
+      }
+    },
     /* Coming back to the gate (G3): focus on the first problem row's fix. */
     toFirst,
     get model() { return run.model; },

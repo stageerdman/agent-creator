@@ -78,6 +78,7 @@ const ORDER = ['instructions', 'knowledge', 'skills'];
 
 /* build: the one Build of the whole agent (its words say Building / Transcribing / Built); else one workflow's run. */
 export function runModel({ now = Date.now, build = false } = {}) {
+  let changedN = 0;   // P9: files changed on disk since their read, while waiting for Build
   let phase = 'idle', error = '', step = null, count = null, total = 0, files = new Map(), problems = [], decided = new Map(), shown = null, shownAt = 0;
   let had = 0, stopping = false, stopFailed = false;   // had: files with text when a paused run came back with no plan
   let cut = null;   // { path, name, elapsedSec }: the file the Stop cut off (F8 note 13)
@@ -193,7 +194,8 @@ export function runModel({ now = Date.now, build = false } = {}) {
     if (stopping) return { text: 'Stopping…', action: null, stopping: true };   // the button stays, blank (firefly-progress §2.2)
     if (lost) return { text: 'Lost touch with the run · trying again', action: null, lost: true };
     if (stopFailed && (phase === 'plan' || phase === 'running')) return { text: "Couldn't stop", action: 'stop', again: true };
-    if (phase === 'waiting') return total ? { text: `${plural(total, 'file')} · waiting for Build`, action: null, waiting: true } : null;
+    if (phase === 'waiting' && changedN) return { text: `${plural(changedN, 'file')} changed · Build to read ${changedN === 1 ? 'it' : 'them'} again`, action: null, waiting: true };
+    if (phase === 'waiting') return total ?{ text: `${plural(total, 'file')} · waiting for Build`, action: null, waiting: true } : null;
     if (build && writing.size && (phase === 'building' || phase === 'running')) {
       const cs = ORDER.filter(c => writing.has(c));
       const n = all().filter(f => cs.includes(f.category)).length;
@@ -291,7 +293,7 @@ export function runModel({ now = Date.now, build = false } = {}) {
     /* F4.3: the line while a dropped run can't be reached (on) and back (off). */
     lose(on) { lost = !!on; },
     /* Files placed, no Build yet (build-moment §2): one quiet line, no button. Never over a run. */
-    wait(n) { if (phase === 'idle' || phase === 'waiting') { phase = 'waiting'; total = n; } },
+    wait(n, changed = 0) { if (phase === 'idle' || phase === 'waiting') { phase = 'waiting'; total = n; changedN = changed; } },
     /* cut: the server's { path, name, elapsedSec } when it came with the Stop; else the file last said transcribing. */
     stop(c) {
       if (phase === 'idle' || phase === 'done') return;

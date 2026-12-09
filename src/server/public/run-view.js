@@ -289,8 +289,9 @@ export function mountRun({ doc = document, fetch, url, name = 'knowledge', line,
   }
 
   /* On mount: a run going on joins in; a stopped one comes back as the gate; a paused one waits for Resume. */
+  let last = null;   // the last GET status (P9: its changed files)
   async function resume() {
-    const s = await call('GET', path).catch(() => null);
+    const s = last = await call('GET', path).catch(() => null);
     // ready | built: nothing to draw. P2: `built` with no endedAt means no Build ever ran, so it is still ready.
     if (!m.load(s)) return s && s.state === 'built' && build && !s.endedAt ? 'ready' : (s && s.state) || null;
     render();
@@ -356,7 +357,7 @@ export function mountRun({ doc = document, fetch, url, name = 'knowledge', line,
     return unwatch;
   }
 
-  return { start, stop, resume, render, watch, unwatch, look, get model() { return m; }, get running() { return !!active; }, get rejoining() { return !!rejoining; } };
+  return { start, stop, resume, render, watch, unwatch, look, get model() { return m; }, get status() { return last; }, get running() { return !!active; }, get rejoining() { return !!rejoining; } };
 
 
 }

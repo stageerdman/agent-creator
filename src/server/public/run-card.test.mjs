@@ -67,6 +67,23 @@ test('P2: `built` with no endedAt (no Build ever ran) comes back as ready, so no
   assert.equal(await page({ status: { state: 'built', startedAt: '2026-12-01T10:00:00Z', endedAt: '2026-12-01T10:02:00Z' } }).card.resume(), 'built');
 });
 
+test('P9: a file changed on disk: `1 file changed · Build to read it again` and its row is marked; Build clears it', async () => {
+  const p = page({ status: { state: 'ready', changed: 1, changedPaths: ['notes/k.md'] } });
+  assert.equal(await p.card.resume(), 'ready');
+  p.card.waiting(3, [{ path: 'notes/k.md', name: 'k.md' }]);
+  assert.equal(p.host.hidden, false);
+  assert.equal(words(p), '1 file changed · Build to read it again');
+  assert.equal(act(p).hidden, true);
+  const row = p.host.querySelector('.file-row');
+  assert.ok(row.textContent.includes('k.md') && row.textContent.includes('Changed on this Mac'), row.textContent);
+  p.card.waiting(3, [{ path: 'notes/k.md', name: 'k.md' }]);
+  assert.equal(p.host.querySelectorAll('.file-row').length, 1, 'never twice');
+  const going = p.card.start(); await flush();
+  p.stream.send('plan', plan); await flush();
+  assert.equal(p.host.querySelectorAll('.file-row').length, 0, 'the Build takes over');
+  p.stream.close(); await going.catch(() => {});
+});
+
 test('P6: at the gate a file left out before the read gets its row, with its why', async () => {
   const p = page();
   const going = p.card.start(); await flush();
