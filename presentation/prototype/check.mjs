@@ -130,8 +130,9 @@ await scene('home-dna', { hash: '#/agents/tomas-varga' }, async page => {
   await page.click('#tab-dna');
   await page.locator('#dna:not([hidden])').waitFor();
   await page.getByText('References · ', { exact: false }).first().waitFor({ timeout: 10000 });
-  if (await page.getByText('No instructions yet').count()) throw new Error('a Home agent has no instructions');
-  if (await page.getByText('No files yet').count()) throw new Error('Made from or Quality says No files yet');
+  // Only text on screen counts: each list keeps its empty line in the page, hidden.
+  if (await page.locator('#dna').getByText('No instructions yet').filter({ visible: true }).count()) throw new Error('a Home agent has no instructions');
+  if (await page.locator('#dna').getByText('No files yet').filter({ visible: true }).count()) throw new Error('Made from or Quality says No files yet');
   await pause(page, 800); await shot(page, '10_home_dna');
   for (const label of ['Remove set-lists-1998-2012.txt', 'Remove to-my-teacher.txt']) {
     await page.getByRole('button', { name: label, exact: true }).click();
