@@ -56,8 +56,9 @@ one problem for the whole run, not one per file.
 
 ### Transformers
 
-- `src/creator/sourceText/transcribe.mjs`: one `parakeet-mlx transcribe` call
-  per file, JSON output, `--local-attention`. Binary from env
+- `src/creator/sourceText/transcribe.mjs`: one `parakeet-mlx` process per
+  run (all of its media files, model loaded once, G15), JSON output,
+  `--local-attention`, run directly, not through `python -m` (W4). Binary from env
   `AGENT_CREATOR_PARAKEET`, else `/Users/stage/dev/transcriber/.venv/bin/parakeet-mlx`;
   `PATH` gets `/opt/homebrew/bin`. Duration from `ffprobe` first (for the
   timeout and the time estimate). **A file is judged by whether its JSON file
@@ -287,7 +288,7 @@ F5. **Check with people.** Five first-time users (one on battery, one in a
 Order: F1 → F2 → F3 → F4 → F5. F1 comes first because nothing else can be
 found until the run is on screen. F4 can be built alongside F2-F3.
 
-Status: - [ ] F1  - [ ] F2  - [ ] F3  - [ ] F4  - [ ] F5
+Status: - [x] F1  - [x] F2  - [x] F3  - [x] F4  - [ ] F5
 
 ## Not doing (from the research)
 
@@ -323,7 +324,27 @@ Still open:
 ## Status
 
 - [x] Phase 1  - [x] Phase 2  - [x] Phase 3  - [x] Phase 4  - [x] Phase 5
-- [ ] Phase 6  - [ ] Phase 7  - [ ] Phase 8  - [ ] Phase 9
+- [x] Phase 6  - [x] Phase 7  - [x] Phase 8  - [ ] Phase 9
+- Phases 6-8 shipped as the one-card Build (UI commits 31795b9, 8aa5ba5,
+  7420a5c, a99a916, 6f3ef8d, 3192b6a). Phase 9 (Mac app rebuilt, feature
+  shipped) is open.
+- Findability: F1-F4 built; F5 (the check with five people) is open.
+
+### Server ids from the decided fixes (2026-12-09 logic check)
+
+`Reports/three-to-thrive-gaps-and-decided-fixes.md`. Each is green in
+`npm test`, with no `todo` left in `src/creator/workflows/logic-check.test.mjs`.
+
+- [x] **I**: text breaks for files outside Knowledge fixed.
+- [x] **G17**: Undo of a removed file goes through the run and skips files that already have text.
+- [x] **G10 / G16 / G25**: Paused is worked out from the files on disk. Closing the page only stops watching; Stop really stops the run.
+- [x] **G15**: one Parakeet process per run, so the model loads once (378df4e, 5681656).
+- [x] **W4**: Parakeet is called directly, with a live smoke test on two 2-second clips (378df4e, 32aebc6).
+- [x] **G18**: a new version with no text keeps the old text and gets a quiet note. On page open, the status sees originals changed
+  on disk (`GET …/build` → not `built`, with `changed: n`; a workflow
+  is `paused`, not `idle`). **Change from the decided fix:** they are re-read when
+  the user presses Build, not by themselves. Build Moment (X8) says only a
+  click starts a build.
 
 ### Phase 1 numbers (live, this Mac, 2026-11-30)
 
