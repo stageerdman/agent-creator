@@ -4,7 +4,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -26,6 +26,21 @@ test("clear speech is ok with a header and stamps", { skip, timeout: 120_000 }, 
   assert.ok(progress.length > 0, "Parakeet's bar reached onProgress");
   assert.match(text, /^# speech\.aiff — transcript/);
   assert.match(text, /\[00:00\] .*dough/i);
+});
+
+// W4 smoke test: two 2-second clips, Parakeet called directly, one process.
+test("two short clips are read by one Parakeet process", { skip, timeout: 120_000 }, async () => {
+  const clips = ["hello there", "good morning"].map((words, i) => {
+    const file = join(dir, `short-${i}.aiff`);
+    execFileSync("say", ["-o", file, words]);
+    return { path: file };
+  });
+  const spawned = [];
+  const countingSpawn = (command, args, options) => (spawned.push(command), spawn(command, args, options));
+  const outcomes = await createTranscriber({ spawn: countingSpawn }).transcribeAll(clips);
+  assert.deepEqual(spawned, [parakeet.command], "one direct Parakeet call");
+  assert.match(outcomes[0].text ?? outcomes[0].reason, /hello/i);
+  assert.match(outcomes[1].text ?? outcomes[1].reason, /morning/i);
 });
 
 test("silence is empty", { skip, timeout: 120_000 }, async () => {
