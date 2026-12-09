@@ -136,13 +136,33 @@ test('G2. in a plain browser a file over 50 MB is not sent: Too big · Add it in
   assert.equal(api.rowFor('talk.mp4'), null);
 });
 
-test('G2. inside the Mac app there is no 50 MB limit', async () => {
-  const calls = [], doc = fakeDoc();
-  doc.defaultView.__TAURI_INTERNALS__ = {};
-  const fetch = fakeFetch({ 'POST /sections/knowledge/files': { ok: true }, 'PUT /sources': { ok: true } }, calls);
-  const { host } = await mount(doc, fetch);
-  await pick(host, [{ name: 'talk.mp4', size: 60 * 1024 * 1024 }]);
-  assert.ok(calls.includes('PUT /sources?path=talk.mp4'));
+test('G2. inside the Mac app Add opens the Mac file picker: real paths, joined like a drop, no 50 MB limit, no bytes sent', async () => {
+  const calls = [], bodies = [];
+  const big = { path: '/Users/me/Talks/talk.mp4', name: 'talk.mp4', size: 2e9 };
+  const base = fakeFetch({ 'GET /api/app': { app: true }, 'POST /api/pick-files': { files: [big] }, 'POST /sections/knowledge/files': { ok: true }, 'POST /workflows/knowledge': {} }, calls);
+  const fetch = (u, o = {}) => { if (o.body) bodies.push(o.body); return base(u, o); };
+  const { api, host } = await mount(fakeDoc(), fetch);
+  let browserPicker = false;
+  host.children[2].querySelectorAll('add-line')[0].children[1].click = () => { browserPicker = true; };
+  await host.children[2].querySelectorAll('add')[0].click();
+  assert.equal(browserPicker, false);
+  assert.ok(calls.includes('POST /api/pick-files'));
+  assert.equal(api.rowFor(big.path).name, 'talk.mp4');
+  assert.ok(bodies.includes(JSON.stringify({ files: [{ path: big.path, size: big.size }] })));
+  assert.ok(!calls.some(c => c.startsWith('PUT /sources')), 'no save-then-run path');
+});
+
+test('G2. in a plain browser Add opens the browser’s own picker; a cancelled Mac picker adds nothing', async () => {
+  const { host } = await mount(fakeDoc(), fakeFetch({ 'GET /api/app': { app: false } }));
+  let browserPicker = false;
+  host.children[2].querySelectorAll('add-line')[0].children[1].click = () => { browserPicker = true; };
+  await host.children[2].querySelectorAll('add')[0].click();
+  assert.equal(browserPicker, true);
+  const calls = [];
+  const inApp = await mount(fakeDoc(), fakeFetch({ 'GET /api/app': { app: true }, 'POST /api/pick-files': { cancelled: true } }, calls));
+  await inApp.host.children[2].querySelectorAll('add')[0].click();
+  assert.equal(inApp.host.children[2].querySelectorAll('file-row').length, 0);
+  assert.ok(!calls.some(c => c.startsWith('POST /sections')));
 });
 
 test('2.4. RAG Remove calls DELETE and the row is taken out', async () => {
