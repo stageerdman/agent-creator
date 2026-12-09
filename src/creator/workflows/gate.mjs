@@ -79,7 +79,9 @@ export const AI_FIXES = ["keep", "leave-out"];
 function decided(file, fix, by) {
   const level = levelOf(file.text);
   if (fix === "keep" && level === "doubtful") return { ...file, text: "ok", kept: file.text, decision: { fix, by } };
-  if (fix === "leave-out" && (level === "doubtful" || level === "failed")) return { ...file, decision: { fix, by } };
+  // A read file whose sound tracks couldn't be mixed may be left out too (G20).
+  const mayLeaveOut = level === "doubtful" || level === "failed" || Boolean(file.firstTrackOf);
+  if (fix === "leave-out" && mayLeaveOut) return { ...file, decision: { fix, by } };
   if (fix === "undo" && file.decision) return undone(file);
   return null;
 }

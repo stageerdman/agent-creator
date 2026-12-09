@@ -31,8 +31,10 @@ export async function changedOriginals(files, seenOf = seenOnDisk) {
 
 // Every file event names its file, so the screen needs no lookup (F8 note 14).
 const fileEvent = (file, fields) => ({ path: file.path, name: file.name, ...fields });
-const doneEvent = (file, mark) =>
-  fileEvent(file, { step: "done", level: levelOf(mark), ...(mark && mark !== "ok" ? { reason: mark, why: whyOf(mark, file.path) } : {}) });
+// `firstTrackOf`: a file with several sound tracks that couldn't be mixed (G20).
+const doneEvent = (file, mark, firstTrackOf) =>
+  fileEvent(file, { step: "done", level: levelOf(mark), ...(mark && mark !== "ok" ? { reason: mark, why: whyOf(mark, file.path) } : {}),
+    ...(firstTrackOf && { firstTrackOf }) });
 
 // `lane`: sourceText/lane.mjs; `transcriber`: sourceText/transcribe.mjs.
 export function createReader({ memory, transcriber, lane }) {
@@ -63,7 +65,8 @@ export function createReader({ memory, transcriber, lane }) {
     });
   }
 
-  const markOf = (outcome) => ({ text: outcome.text, mark: outcome.verdict ?? outcome.reason });
+  const markOf = (outcome) =>
+    ({ text: outcome.text, mark: outcome.verdict ?? outcome.reason, ...(outcome.firstTrackOf && { firstTrackOf: outcome.firstTrackOf }) });
 
   // A first timeout sends the file to the back of the queue, behind the files
   // the hang kept from being tried; once the transcriber is found missing,
@@ -75,7 +78,7 @@ export function createReader({ memory, transcriber, lane }) {
     const finish = async (file, outcome) => {
       missing ||= outcome.mark === "no-transcriber";
       await memory.saveOutcome(id, file.path, { ...outcome, seen: seens.get(file.path) });
-      send("file", doneEvent(file, outcome.mark));
+      send("file", doneEvent(file, outcome.mark, outcome.firstTrackOf));
     };
     while (queue.length) {
       const batch = queue;

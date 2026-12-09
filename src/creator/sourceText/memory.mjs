@@ -41,8 +41,10 @@ export async function outcomeOf(name, bytes) {
 }
 
 // A new copy makes the old embedding stale and the old gate decision moot
-// (workflows/gate.mjs), so `embed`, `decision` and `kept` go with it.
-const freshMark = (text, seen) => ({ text, embed: undefined, decision: undefined, kept: undefined, ...(seen ? { seen } : {}) });
+// (workflows/gate.mjs), so `embed`, `decision` and `kept` go with it, and
+// so does the old copy's note that only its first sound track was read.
+const freshMark = (text, seen) =>
+  ({ text, embed: undefined, decision: undefined, kept: undefined, firstTrackOf: undefined, ...(seen ? { seen } : {}) });
 
 // `readOriginal(absolutePath)` → bytes; passed in so tests need no real files.
 export function createSourceMemory({ store, readOriginal = readFile }) {
@@ -94,14 +96,14 @@ export function createSourceMemory({ store, readOriginal = readFile }) {
   // A run's read of a new version (G18): one that gives no text must not
   // cost the text the agent already has. The old copy, its mark and its
   // embedding stay; `stale` says why the new version wasn't taken. → the mark.
-  async function settle(id, path, { text, mark }, seen) {
+  async function settle(id, path, { text, mark, firstTrackOf }, seen) {
     const old = await store.readText(id, sourceCopyOf(path));
     if (text === undefined && old) {
       const files = await markFiles(store, id, new Map([[path, { stale: mark, seen }]]));
       return files.find((file) => file.path === path)?.text;
     }
     await keepOutcome(id, path, { text, mark });
-    await markFiles(store, id, new Map([[path, { ...freshMark(mark, seen), stale: undefined }]]));
+    await markFiles(store, id, new Map([[path, { ...freshMark(mark, seen), stale: undefined, ...(firstTrackOf && { firstTrackOf }) }]]));
     return mark;
   }
 
@@ -144,8 +146,9 @@ export function createSourceMemory({ store, readOriginal = readFile }) {
       return bytes && settle(id, file.path, await outcomeOf(file.path, bytes), seen);
     },
 
-    // A transform made elsewhere (the transcriber): { text?, mark, seen? }. → the mark.
-    saveOutcome: (id, path, { text, mark, seen }) => settle(id, path, { text, mark }, seen),
+    // A transform made elsewhere (the transcriber): { text?, mark, seen?,
+    // firstTrackOf? }. → the mark.
+    saveOutcome: (id, path, { seen, ...outcome }) => settle(id, path, outcome, seen),
 
     readCopy: (id, path) => store.readText(id, sourceCopyOf(path)),
 

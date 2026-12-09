@@ -15,13 +15,14 @@ const transcriberFor = (scenario, options = {}) =>
   createTranscriber({
     parakeet: { command: process.execPath, prefixArgs: [FAKE, scenario] },
     probeDuration: async () => 15,
+    prepareSound: async (path) => ({ path }),
     ...options,
   });
 
 const reasonOf = (promise) => promise.then(() => "none", (error) => error.reason);
 
 test("a missing transcriber is no-transcriber", async () => {
-  const transcriber = createTranscriber({ parakeet: { command: "/no/such/parakeet", prefixArgs: [] }, probeDuration: async () => 15 });
+  const transcriber = createTranscriber({ parakeet: { command: "/no/such/parakeet", prefixArgs: [] }, probeDuration: async () => 15, prepareSound: async (path) => ({ path }) });
   assert.equal(await reasonOf(transcriber.transcribe("/x/a.mp3")), "no-transcriber");
   assert.equal(await reasonOf(transcriberFor("no-model").transcribe("/x/a.mp3")), "no-transcriber");
 });
@@ -114,6 +115,24 @@ test("one process reads a batch: each file its own outcome, in order, as it fini
 test("a hang in a batch: files before it keep their text, it times out, the rest are untried", async () => {
   const outcomes = await transcriberFor("ok,hang,ok", { timeoutSecOf: () => 0.5 }).transcribeAll(["a", "b", "c"].map((name) => ({ path: `/x/${name}.mp3` })));
   assert.deepEqual([outcomes[0].verdict, outcomes[1].reason, outcomes[2]], ["ok", "transcribe-timeout", undefined]);
+});
+
+test("several sound tracks: Parakeet reads the mixed file; a failed mix says only the first track was read", async () => {
+  const mixedPaths = [];
+  const prepareSound = async (path, outPath) => {
+    if (path.endsWith("mixed.mp4")) {
+      mixedPaths.push(outPath);
+      return { path: outPath };
+    }
+    return path.endsWith("first.mp4") ? { path, firstTrackOf: 3 } : { path };
+  };
+  const files = ["mixed.mp4", "first.mp4", "one.mp3"].map((name) => ({ path: `/x/${name}` }));
+  const outcomes = await transcriberFor("no-audio,ok,ok", { prepareSound }).transcribeAll(files);
+  assert.equal(outcomes[0].reason, "no-audio", "the error line names the mixed file, so it is matched");
+  assert.match(mixedPaths[0], /mix-1\.wav$/);
+  assert.deepEqual([outcomes[1].verdict, outcomes[1].firstTrackOf], ["ok", 3]);
+  assert.match(outcomes[1].text, /^# first\.mp4 — transcript/);
+  assert.equal("firstTrackOf" in outcomes[2], false);
 });
 
 test("no model is no-transcriber for every file of the batch", async () => {

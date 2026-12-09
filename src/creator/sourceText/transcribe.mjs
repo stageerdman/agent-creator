@@ -14,6 +14,7 @@ import { createLogger } from "../../log/logger.mjs";
 import { resolveBinary } from "../../engine/resolveBinary.mjs";
 import { timeoutSecOf as defaultTimeoutSecOf } from "./marks.mjs";
 import { runParakeet } from "./parakeetRun.mjs";
+import { createSoundPreparer } from "./soundTracks.mjs";
 import { judgeTranscript, transcriptMarkdown } from "./transcript.mjs";
 
 const log = createLogger("transcribe");
@@ -83,11 +84,13 @@ export function probeDurationSec(path, { ffprobe = resolveBinary("ffprobe") } = 
 
 const readJson = (path) => readFile(path, "utf8").then(JSON.parse, () => null);
 
-// A transcript's JSON → { text, verdict, durationSec }, or { reason } when it has no words.
+// A transcript's JSON → { text, verdict, durationSec, firstTrackOf? }, or
+// { reason } when it has no words.
 function outcomeOf(file, json) {
   try {
     const verdict = judgeTranscript(file.name, json, file.durationSec);
-    return { text: transcriptMarkdown(json, { name: file.name, durationSec: file.durationSec, model: MODEL }), verdict, durationSec: file.durationSec };
+    const text = transcriptMarkdown(json, { name: file.name, durationSec: file.durationSec, model: MODEL });
+    return { text, verdict, durationSec: file.durationSec, ...(file.firstTrackOf && { firstTrackOf: file.firstTrackOf }) };
   } catch (error) {
     if (!(error instanceof CantExtract)) throw error;
     return { reason: error.reason };
@@ -101,9 +104,15 @@ export function createTranscriber({
   spawn = nodeSpawn,
   env = process.env,
   exists = existsSync,
+  prepareSound = createSoundPreparer(),
 } = {}) {
   const withDurations = (items) =>
     Promise.all(items.map(async (item) => ({ ...item, name: item.name ?? basename(item.path), durationSec: item.durationSec ?? (await probeDuration(item.path)) })));
+
+  // Each file as Parakeet should read it: several sound tracks mixed into
+  // one file in `outputDir` (G20). Parakeet's errors then name that path.
+  const prepared = (files, outputDir, traceId) =>
+    Promise.all(files.map(async (file, index) => ({ ...file, ...(await prepareSound(file.path, join(outputDir, `mix-${index + 1}.wav`), { traceId })) })));
 
   // Hands out each file's outcome once, in order: as soon as its JSON is on
   // disk while the batch runs, the rest when the process has ended.
@@ -149,22 +158,22 @@ export function createTranscriber({
   // one before it hung. `onStart(i)`, `onProgress(i, 0..1)` and
   // `onDone(i, outcome)` follow the batch; throws Stopped when `signal` aborts.
   async function transcribeAll(items, { signal, traceId, onStart = () => {}, onProgress = () => {}, onDone = () => {} } = {}) {
-    const files = await withDurations(items);
     const outputDir = await mkdtemp(join(tmpdir(), "agent-creator-transcript-"));
-    const judge = createJudge(files, outputDir, { traceId, onDone });
-    const args = [...parakeet.prefixArgs, ...files.map((file) => file.path), "--output-format", "json", "--output-dir", outputDir,
-      "--output-template", "{index}", "--local-attention"];
-    let judging = Promise.resolve();
-    let current = 0;
-    const onMove = (index, progress) => {
-      if (index !== current) {
-        judging = judging.then(() => judge.upTo(index));
-        // Writes may merge in the pipe, so the bar can skip a short file.
-        while (current < index) onStart(++current);
-      }
-      onProgress(index, progress);
-    };
     try {
+      const files = await prepared(await withDurations(items), outputDir, traceId);
+      const judge = createJudge(files, outputDir, { traceId, onDone });
+      const args = [...parakeet.prefixArgs, ...files.map((file) => file.path), "--output-format", "json", "--output-dir", outputDir,
+        "--output-template", "{index}", "--local-attention"];
+      let judging = Promise.resolve();
+      let current = 0;
+      const onMove = (index, progress) => {
+        if (index !== current) {
+          judging = judging.then(() => judge.upTo(index));
+          // Writes may merge in the pipe, so the bar can skip a short file.
+          while (current < index) onStart(++current);
+        }
+        onProgress(index, progress);
+      };
       onStart(0);
       const run = await runParakeet({ command: parakeet.command, args, count: files.length, timeoutSecOf: (index) => timeoutSecOf(files[index].durationSec),
         onMove, signal, spawn, env });
