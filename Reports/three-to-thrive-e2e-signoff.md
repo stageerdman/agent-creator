@@ -67,3 +67,11 @@ Three things came back:
 - **Columbo:** retest G20 with a full-length two-track video. Then Phase 9.
 
 When the fixes land, I check each one in the code and tick its box.
+
+## Sent (Columbo, 2026-12-10)
+
+- **Rauno**: whiteboard task 9b8ebd5b (P1, P2, P4, P5, P6, P9, D1–D5, the screen side of D6).
+- **Uncle Bob**: whiteboard task 385a0e1a (P3, P7, P8, P10, D6 in `marks.mjs`/`run-model.js`, and
+  `run` state in `GET /api/agents` for P4).
+- Neither had landed any commits when this check closed. Phases 4 and 6–9, F2, F4 and F5 stay open
+  until they do (F5 needs people).

@@ -10,6 +10,7 @@ import { createSourceMemory } from "../sourceText/memory.mjs";
 import { perFile } from "../sourceText/testing/perFileTranscriber.mjs";
 import { decide, isBuilt } from "../workflows/gate.mjs";
 import { createPhases } from "../workflows/phases.mjs";
+import { createWorkflowRunner } from "../workflows/run.mjs";
 import { createBuild } from "./build.mjs";
 
 const home = await mkdtemp(join(tmpdir(), "agent-creator-build-"));
@@ -38,7 +39,7 @@ function makeBuild({ hang = false, fail = [], clock, seenOf = async () => null }
   const builders = { instructions: builder("instructions"), knowledge: builder("knowledge"), skills: builder("skills") };
   const memory = createSourceMemory({ store, readOriginal });
   const phases = createPhases({ store, memory, transcriber: perFile({ transcribe, probeDuration: async () => 30 }), builders, lane: createLane(), seenOf });
-  return { build: createBuild({ store, phases, clock, seenOf }), calls, built, reached };
+  return { build: createBuild({ store, phases, clock, seenOf }), phases, calls, built, reached };
 }
 
 async function agentWith(files) {
@@ -71,6 +72,38 @@ test("Build reads every category first, then builds them in order", async () => 
   assert.equal(events.at(-1).type, "done");
   assert.ok(isBuilt(id, await store.loadAgent(id)));
   assert.equal((await build.status(id)).state, "built");
+});
+
+test("P8: after a whole Build each workflow it covered reports done, not idle", async () => {
+  const id = await agentWith([file("i.md", ["instructions"]), file("k.md", ["rag"]), file("s.md", ["skill:x"])]);
+  const { build, phases } = makeBuild();
+  await build.run(id, {});
+  const runner = createWorkflowRunner({ store, phases, seenOf: async () => null });
+  for (const name of ["instructions", "knowledge", "skills"]) {
+    assert.deepEqual(await runner.status(id, name), { state: "done" }, name);
+  }
+});
+
+test("P4: the whole Build gives Home its one word: running step, n need you, paused, none when built", async () => {
+  const record = async (id) => ({ ...(await store.loadAgent(id)), id });
+  const id = await agentWith([file("a.md", ["instructions"]), media("t.mp3", ["rag"])]);
+  const first = makeBuild({ hang: true });
+  assert.equal(first.build.phase(await record(id)), null, "never started: no word");
+  const running = first.build.run(id, {});
+  await first.reached;
+  assert.deepEqual(first.build.phase(await record(id)), { run: "transcribing" });
+  first.build.stop(id);
+  await assert.rejects(running);
+  assert.deepEqual(makeBuild().build.phase(await record(id)), { run: "paused" }, "paused, also after a restart");
+
+  const gated = await agentWith([media("a.mp4", ["instructions"])]);
+  const { build } = makeBuild({ fail: ["/d/a.mp4"] });
+  await build.run(gated, {});
+  assert.deepEqual(build.phase(await record(gated)), { run: "gate", need: 1 });
+  const { files } = await store.loadAgent(gated);
+  await store.saveDraft(gated, { files: decide(files, ["a.mp4"], "leave-out").files });
+  await build.run(gated, {});
+  assert.equal(build.phase(await record(gated)), null, "built: the description comes back");
 });
 
 test("a finished Build keeps when it started and ended; built some other way has no times", async () => {

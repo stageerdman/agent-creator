@@ -22,7 +22,8 @@ export const FEEDS = ["rag", "instructions"];
 export const isSkillFeed = (feed) => feed.startsWith("skill:");
 
 // What the creator may say about a file or folder, and the feeds that means.
-export const ROUTES ={ rag: ["rag"], instructions: ["instructions"], both: FEEDS, none: [] };
+export const ROUTES = { rag: ["rag"], instructions: ["instructions"], both: FEEDS, none: [] };
+const SKILL_ROUTE = "skill:";
 
 // How a file looks: dim until a build used it, green once it did, red when
 // removed but still baked in. With `feed`, how it looks in that one section.
@@ -73,6 +74,22 @@ export function routeFiles(files, routes) {
     return { ...file, feeds };
   });
   return { files: changed.length ? next : files, changed };
+}
+
+// The skill routes of the same `routes` (P3): "skill:<name>" puts a file in
+// the skill of that name, made if missing, on top of its other feeds. Same
+// path rules as routeFiles; a blank name means nothing.
+// → Map<name, [paths]> in first-seen order.
+export function skillRoutes(files, routes) {
+  const valid = Object.entries(routes ?? {})
+    .map(([key, route]) => [key, typeof route === "string" && route.startsWith(SKILL_ROUTE) ? route.slice(SKILL_ROUTE.length).trim() : ""])
+    .filter(([, name]) => name);
+  const wanted = new Map();
+  for (const file of valid.length ? files : []) {
+    const name = !file.removed && routeFor(file.path, valid);
+    if (name) wanted.set(name, [...(wanted.get(name) ?? []), file.path]);
+  }
+  return wanted;
 }
 
 // The files one machine should take in (a removed file no longer is one).

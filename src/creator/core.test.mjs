@@ -150,3 +150,9 @@ test("after Keep the prompt says so and drops the Keep pointer", () => {
   assert.match(prompt, /already pressed Create/);
   assert.match(prompt, /hand since you last changed them: none\./);
 });
+
+test("P10: before Build the pointer names the button's word, Build, not Create", () => {
+  const prompt = buildTurnMessage({ message: "hi", draft: draft() });
+  assert.match(prompt, /press Build\./);
+  assert.doesNotMatch(prompt, /press Create/);
+});

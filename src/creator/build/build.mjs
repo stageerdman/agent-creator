@@ -15,6 +15,7 @@ import { createSingleFlight } from "../singleFlight.mjs";
 import { createCutTracker, isAbort } from "../workflows/cut.mjs";
 import { gateKind, isBuilt, isWorkflowBuilt, needsReading, problemsOf, workflowFiles } from "../workflows/gate.mjs";
 import { changedOriginals, seenOnDisk } from "../workflows/read.mjs";
+import { phaseOf, STEP_PHASE } from "../workflows/run.mjs";
 import { levelOf } from "../sourceText/marks.mjs";
 import { createLogger } from "../../log/logger.mjs";
 
@@ -44,9 +45,10 @@ function tracked(send) {
   const cut = createCutTracker();
   const tell = (type, data) => {
     if (type === "category") (now.category = data.category), (now.categories[data.category] = data.state);
+    if (type === "category" && data.state === "building") now.building = true;
     if (type === "plan" && !data.category) now.plan = data;
     else if (type === "plan") now.plans[data.category] = data;
-    if (type === "file") (now.files[data.path] = data), cut.follow(data);
+    if (type === "file") (now.files[data.path] = data), cut.follow(data), STEP_PHASE[data.step] && (now.doing = STEP_PHASE[data.step]);
     send(type, data);
   };
   return { now, tell, cutOff: cut.cutOff };
@@ -143,6 +145,19 @@ export function createBuild({ store, phases, clock = () => new Date(), seenOf = 
     return { state: "ready", ...noted };
   }
 
+  // P4: the Build's one word for Home, like the workflows' (workflows/run.mjs
+  // phaseOf), from memory and the saved record only: asked every 5 s, no disk reads.
+  function phase(record) {
+    const now = live.get(record.id);
+    if (now) return phaseOf(now);
+    const saved = record.build;
+    if (isBuilt(record.id, record)) return null;
+    if (saved?.state === "running" || saved?.state === "paused") return { run: "paused" };
+    if (saved?.state !== "stopped") return null;
+    const need = problemsOf(workflowFiles(record.files ?? [], saved.category)).length;
+    return need ? { run: "gate", need } : null;
+  }
+
   return {
     // A second call while one runs joins it. `send` gets every event from now on.
     run(id, { send, traceId } = {}) {
@@ -157,5 +172,6 @@ export function createBuild({ store, phases, clock = () => new Date(), seenOf = 
     },
 
     status,
+    phase,
   };
 }

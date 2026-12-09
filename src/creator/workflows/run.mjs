@@ -29,7 +29,12 @@ function tracked(statuses, key, send) {
   return { tell, cutOff: cut.cutOff };
 }
 
-const STEP_PHASE = { transcribing: "transcribing", reading: "reading", "reading-with-claude": "reading", waiting: "waiting" };
+export const STEP_PHASE = { transcribing: "transcribing", reading: "reading", "reading-with-claude": "reading", waiting: "waiting" };
+
+// The one word Home shows when several runs have one: a running one first.
+const PHASE_RANK = ["transcribing", "reading", "waiting", "building", "gate", "paused"];
+export const firstPhase = (phases) =>
+  phases.filter(Boolean).sort((a, b) => PHASE_RANK.indexOf(a.run) - PHASE_RANK.indexOf(b.run))[0] ?? null;
 
 // F1.3 (contract note 12): the one word Home shows for a run, from what is in
 // memory and the saved record only (it is asked every 5 s, so no disk reads).
@@ -47,11 +52,13 @@ export function phaseOf(now, onDisk = null) {
 const PAUSED_MESSAGE = "The run stopped: something went wrong. Continue to try again.";
 
 // No run in memory (or it broke off, or the app restarted): paused while a
-// file has no text, has a problem, or changed since the last finished build.
+// file has no text, has a problem, or changed since the last finished build;
+// done once built from its files (by its own run or the whole Build, P8);
+// idle when it has no files to build from.
 // `changed`: paths whose original changed on disk since its read (G18).
 export function statusOnDisk(id, record, name, changed = []) {
-  if (!changed.length && isWorkflowBuilt(id, record, name)) return { state: "idle" };
   const files = workflowFiles(record.files ?? [], name);
+  if (!changed.length && isWorkflowBuilt(id, record, name)) return { state: files.length ? "done" : "idle" };
   const isRead = (file) => !needsReading(file, null) && !changed.includes(file.path);
   // The plan lets a reopened screen draw each file's state at once (note 17).
   const shown = files.map((file) => ({
@@ -105,7 +112,7 @@ export function createWorkflowRunner({ store, phases, ...deps }) {
     const record = await store.loadAgent(id);
     const changed = await changedOriginals(workflowFiles(record.files ?? [], name), seenOf);
     const disk = statusOnDisk(id, record, name, changed);
-    if (disk.state === "idle") return now?.state === "done" ? now : disk;
+    if (disk.state !== "paused") return now?.state === "done" ? now : disk;
     return { ...disk, ...(now?.error ? { error: now.error } : {}), ...(now?.cut ? { cut: now.cut } : {}) };
   }
 
@@ -129,9 +136,7 @@ export function createWorkflowRunner({ store, phases, ...deps }) {
 
     // F1.3: the agent's one run word across its workflows (a running one first).
     phase(record) {
-      const all = WORKFLOWS.map((name) => phaseOf(statuses.get(`${record.id}:${name}`), statusOnDisk(record.id, record, name)));
-      const rank = ["transcribing", "reading", "waiting", "building", "gate", "paused"];
-      return all.filter(Boolean).sort((a, b) => rank.indexOf(a.run) - rank.indexOf(b.run))[0] ?? null;
+      return firstPhase(WORKFLOWS.map((name) => phaseOf(statuses.get(`${record.id}:${name}`), statusOnDisk(record.id, record, name))));
     },
   };
 }

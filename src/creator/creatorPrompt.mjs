@@ -75,13 +75,13 @@ function earlierChat(chat) {
   return `Your chat with the user so far (go on from it as one conversation):\n<earlier_chat>\n${lines.join("\n")}\n</earlier_chat>`;
 }
 
-// "If that's them, press Create." at most once per agent, never after Create (R10).
+// "If that's them, press Build." (the button's word, P10) at most once per agent, never after Create (R10).
 // The button itself comes from the server's ready flag, not from these words (F10).
 function keepPointerRule(status) {
   if (status === "saved") {
     return "The user has already pressed Create. Don't point them to Create again unless they ask how to finish.";
   }
-  return `Right after your first sample answer, you may end with one line: "If that's [the agent's name or pronoun], press Create." Do this at most once in this whole chat: if you already said it earlier, never say it again.`;
+  return `Right after your first sample answer, you may end with one line: "If that's [the agent's name or pronoun], press Build." Do this at most once in this whole chat: if you already said it earlier, never say it again.`;
 }
 
 // The lines the user typed in by hand: a rewrite keeps what each one says.

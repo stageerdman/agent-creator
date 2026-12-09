@@ -6,7 +6,7 @@
 // Pure functions over the file list; the use cases save the result.
 
 import { BadInput, NotFound } from "./errors.mjs";
-import { normalPath, stateOf } from "./files.mjs";
+import { isSkillFeed, normalPath, stateOf } from "./files.mjs";
 
 const FIXED = { "system-prompt": "instructions", knowledge: "rag" };
 
@@ -103,6 +103,20 @@ export function rebuiltFeed(files, feed, builtPaths) {
     return [rebaked];
   });
   return { files: next, dropped };
+}
+
+// The skills step (P7): a skill reads its files' text copies when it is
+// written, so every skill is rebuilt from its files that have text.
+// → { files, dropped: [paths] }, as rebuiltFeed.
+export function rebuiltSkills(files) {
+  const feeds = new Set(files.flatMap((file) => [...file.feeds, ...(file.baked ?? [])]).filter(isSkillFeed));
+  const withText = files.filter((file) => file.text === "ok").map((file) => file.path);
+  let result = { files, dropped: [] };
+  for (const feed of feeds) {
+    const next = rebuiltFeed(result.files, feed, withText);
+    result = { files: next.files, dropped: [...result.dropped, ...next.dropped] };
+  }
+  return result;
 }
 
 function withBaked(file, feed, isBaked) {

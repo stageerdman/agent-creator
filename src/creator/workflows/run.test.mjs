@@ -148,7 +148,7 @@ test("G18: a workflow whose original changed on disk shows paused with `changed`
   const { id, run, runner, built } = await setup({ files: [file("a.md")], seenOf: async () => seen });
   await run();
   const restarted = createWorkflowRunner({ store, builders: {}, seenOf: async () => seen });
-  assert.deepEqual(await restarted.status(id, "knowledge"), { state: "idle" });
+  assert.deepEqual(await restarted.status(id, "knowledge"), { state: "done" });
   seen = "6:2";
   const status = await restarted.status(id, "knowledge");
   assert.deepEqual([status.state, status.changed, status.done, status.total], ["paused", 1, 0, 1]);
@@ -232,11 +232,12 @@ test("W2: while the speech model downloads, transcribing events say model gettin
   assert.deepEqual(events.map((e) => [e.progress, e.model]), [[0, "getting"], [0.4, undefined]]);
 });
 
-test("a finished agent is idle after a restart; a new file makes it paused", async () => {
+test("P8: a finished agent is done after a restart (idle where nothing feeds it); a new file makes it paused", async () => {
   const { id, run, runner } = await setup({ files: [file("a.md")] });
   await run();
   const restarted = hangingRunner(id);
-  assert.deepEqual(await restarted.status(id, "knowledge"), { state: "idle" });
+  assert.deepEqual(await restarted.status(id, "knowledge"), { state: "done" });
+  assert.deepEqual(await restarted.status(id, "skills"), { state: "idle" });
   const { files } = await store.loadAgent(id);
   await store.saveDraft(id, { files: [...files, file("b.md")] });
   assert.equal((await restarted.status(id, "knowledge")).state, "paused");

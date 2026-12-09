@@ -4,6 +4,8 @@
 import { applyPatch, isDraft, isEmpty, trackHandEdits, trackHandLines } from "./draft.mjs";
 import { dnaOf, normalPath } from "./files.mjs";
 import { sortFiles } from "./intake/rules.mjs";
+import { changeFiles } from "./fileList.mjs";
+import { rebuiltSkills } from "./sections.mjs";
 import { createMaterial } from "./agentMaterial.mjs";
 import { createTexts } from "./agentTexts.mjs";
 import { creatorTurn } from "./creatorTurn.mjs";
@@ -20,7 +22,7 @@ import { createPersonaBuilder } from "./persona/personaBuilder.mjs";
 import { createCapabilityBuilder } from "./capability/capabilityBuilder.mjs";
 import { createQualityBuilder } from "./quality/qualityBuilder.mjs";
 import { createTranscriber } from "./sourceText/transcribe.mjs";
-import { createWorkflowRunner } from "./workflows/run.mjs";
+import { createWorkflowRunner, firstPhase } from "./workflows/run.mjs";
 import { createPhases } from "./workflows/phases.mjs";
 import { createBuild } from "./build/build.mjs";
 import { AI_FIXES, decide, isBuilt } from "./workflows/gate.mjs";
@@ -103,14 +105,20 @@ export function createAgents({
   const book = createTalkBook({ store, now });
   const knowledgeBuilder = createKnowledgeBuilder({ store, memory, knowledge, forget, now });
   const personaBuilder = createPersonaBuilder({ store, engine, memory, forget });
-  // Skills read their copies when the skill is written; the workflow only makes them text.
+  // Skills read their copies when the skill is written; the workflow only makes
+  // them text, then their files with text turn processed (P7).
+  const buildSkills = async (id) => {
+    const { dropped } = await changeFiles(store, id, rebuiltSkills);
+    await forget(id, dropped);
+    return { textReady: true };
+  };
   // The Build and the per-workflow runs share the same two phases.
   const phases = createPhases({
     store, memory, transcriber,
     builders: {
       knowledge: (id, options) => knowledgeBuilder.build(id, options),
       instructions: (id, options) => personaBuilder.buildPersona(id, options),
-      skills: async () => ({ textReady: true }),
+      skills: buildSkills,
     },
   });
   const workflows = createWorkflowRunner({ store, phases });
@@ -145,12 +153,14 @@ export function createAgents({
   };
 
   const access = createFolderAccess({ store, material, forget, home, now });
+  const texts = createTexts({ store, material, now });
 
   // The turn itself. The patch is applied to the draft as it is *after* the
   // reply, so nothing saved meanwhile is lost. Autosaved before resolving;
   // a stopped turn saves nothing. The creator sees file paths only, and only
   // of files still in reach (not in a folder taken back). It routes files
-  // by path (patch.files) and by plain-word rules (patch.rules); `intake`
+  // by path (patch.files, where "skill:<name>" makes or fills a skill: `skillsMade`)
+  // and by plain-word rules (patch.rules); `intake`
   // reports the rules, null when none. A typed folder path or the
   // Sketcher's askFolder opens a folder card: `card`, else null. Its "build"
   // only proposes a Build card (`buildCard`); the build starts when the user presses it.
@@ -181,12 +191,14 @@ export function createAgents({
     const chat = withTurn(latest.chat, message, turn.say);
     await store.saveDraft(id, { draft, handEdited, handLines, files: sorted.files, sessionId: turn.sessionId, promptId: prompt.id, chat });
     await decideByCreator(id, turn.patch?.decide);
+    const placed = await texts.placeInSkills(id, turn.patch?.files);
     // Routing only records where files go; nothing is read until the user presses Build.
-    const files = sorted.files;
+    const files = placed.changed.length ? (await store.loadAgent(id)).files : sorted.files;
+    const filesChanged = [...new Set([...sorted.changed, ...placed.changed])];
     // A kept agent is never "ready to create" again, nor is an empty draft.
     const ready = turn.ready === true && draft.status !== "saved" && !isEmpty(draft);
     const intake = sorted.rules.length ? { added: 0, skipped: [], rules: sorted.rules } : null;
-    return { say: turn.say, draft, changed, files, filesChanged: sorted.changed, intake, card, buildCard: buildCardOf(turn.patch), sessionId: turn.sessionId, ready };
+    return { say: turn.say, draft, changed, files, filesChanged, skillsMade: placed.made, intake, card, buildCard: buildCardOf(turn.patch), sessionId: turn.sessionId, ready };
   };
 
   // A hand edit: autosaved, and its fields are "yours" until the creator changes them.
@@ -202,7 +214,7 @@ export function createAgents({
 
   return {
     ...material,
-    ...createTexts({ store, material, now }),
+    ...texts,
     ...createTalk({ store, engine, memory, knowledge, book, now }),
     // The talks with a kept agent (FULL-UX 4.1-4.3); `get` carries the open one's lines.
     listTalks: book.list,
@@ -245,9 +257,10 @@ export function createAgents({
 
     // Untouched agents are left out of the switcher (R8); any agent the user
     // started (words, dropped files or just a chat) is in it, never out of reach.
-    // F1.3: each row carries its run's one word for Home (`run`, `need` at the gate).
+    // F1.3: each row carries its run's one word for Home (`run`, `need` at the gate),
+    // from a workflow's own run or the whole Build (P4).
     list: async () => (await store.listAgents()).filter((r) => !isUnused(r)).map((r) => {
-      const p = workflows.phase(r);
+      const p = firstPhase([workflows.phase(r), build.phase(r)]);
       return { ...summary(r), run: p?.run ?? null, ...(p?.need != null ? { need: p.need } : {}) };
     }),
 

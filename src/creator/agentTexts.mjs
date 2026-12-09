@@ -4,7 +4,7 @@
 // Skills are listed in the record: [{ id, name, createdAt, updatedAt }].
 
 import { randomBytes } from "node:crypto";
-import { feedOf, normalPath } from "./files.mjs";
+import { feedOf, normalPath, skillRoutes } from "./files.mjs";
 import { BadInput, NotFound } from "./errors.mjs";
 import { sectionFiles, skillFeed } from "./sections.mjs";
 import { KNOWLEDGE_FILE } from "./knowledge/merge.mjs";
@@ -65,6 +65,25 @@ export function createTexts({ store, material, now = () => new Date() }) {
       await store.writeText(id, skillBody(skill.id), `# ${clean}\n`);
       if (files.length) await material.assign(id, skillFeed(skill.id), files);
       return texts.getSkill(id, skill.id);
+    },
+
+    // The Sketcher's "skill:<name>" file routes (P3): each named skill is
+    // found (any case) or made, and the files go into it.
+    // → { changed: [paths newly in a skill], made: [skill names created] }.
+    async placeInSkills(id, routes) {
+      const record = await store.loadAgent(id);
+      const changed = new Set();
+      const made = [];
+      for (const [name, paths] of skillRoutes(record.files ?? [], routes)) {
+        let skill = (await store.loadAgent(id)).skills?.find((one) => one.name.toLowerCase() === name.toLowerCase());
+        if (!skill) {
+          skill = await texts.createSkill(id, { name });
+          made.push(skill.name);
+        }
+        const placed = await material.assign(id, skillFeed(skill.id), paths.map((path) => ({ path })));
+        placed.changed.forEach((path) => changed.add(path));
+      }
+      return { changed: [...changed], made };
     },
 
     // { name?, body? }: only what is given changes.

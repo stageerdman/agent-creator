@@ -312,6 +312,13 @@ test("GET /api/agents items carry createdAt for the home's age and order", async
   assert.deepEqual(Object.keys(row.draft).sort(), ["description", "name", "status"]);
 });
 
+test("P4: a whole-agent Build left paused gives its Home row run: paused, not null", async () => {
+  const id = await newAgent();
+  const files = [{ path: "notes/a.md", name: "a.md", size: 7, source: "/d/notes/a.md", feeds: ["rag"] }];
+  await createAgentStore({ home }).saveDraft(id, { files, build: { state: "paused", category: "knowledge" } });
+  assert.equal((await json("GET", "/api/agents")).find((a) => a.id === id).run, "paused");
+});
+
 test("POST /leave saves the pending words; Home lists the agent as a draft to reopen", async () => {
   const id = await newAgent();
   const row = await json("POST", `/api/agents/${id}/leave`, { name: "Left Behind" });

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addFiles, dnaOf, feedOf, routeFiles } from "./files.mjs";
+import { addFiles, dnaOf, feedOf, routeFiles, skillRoutes } from "./files.mjs";
 
 const dropped = () =>
   addFiles([], [
@@ -72,6 +72,23 @@ test("routeFiles: own entry beats the deepest folder, which beats '/'", () => {
   assert.deepEqual(files.map((f) => f.feeds), [[], ["rag", "instructions"], ["rag"]]);
   assert.deepEqual(changed, ["notes/deep/talk.txt", "bio.pdf"]);
   assert.deepEqual(feedOf(files, "instructions").map((f) => f.path), ["notes/deep/talk.txt"]);
+});
+
+test("P3: skillRoutes groups files by skill name, own entry before folder; other routes and unknown paths are not skills", () => {
+  const wanted = skillRoutes(dropped(), {
+    "notes/": "skill: Starter care ",
+    "notes/deep/talk.txt": "skill:Shaping",
+    "bio.pdf": "rag",
+    "ghost.md": "skill:Ghosts",
+    "/": "skill:",
+  });
+  assert.deepEqual([...wanted], [["Starter care", ["notes/week 1.md"]], ["Shaping", ["notes/deep/talk.txt"]]]);
+  assert.equal(skillRoutes(dropped(), null).size, 0);
+});
+
+test("routeFiles: a skill route leaves the rag and instructions feeds alone", () => {
+  const files = dropped();
+  assert.equal(routeFiles(files, { "bio.pdf": "skill:Bios" }).files, files);
 });
 
 test("routeFiles: unknown routes and paths change nothing", () => {
