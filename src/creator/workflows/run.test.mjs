@@ -7,6 +7,7 @@ import { createAgentStore } from "../agentStore.mjs";
 import { CantExtract } from "../errors.mjs";
 import { createLane } from "../sourceText/lane.mjs";
 import { createSourceMemory } from "../sourceText/memory.mjs";
+import { perFile } from "../sourceText/testing/perFileTranscriber.mjs";
 import { decide } from "./gate.mjs";
 import { createWorkflowRunner } from "./run.mjs";
 
@@ -27,7 +28,7 @@ function fakeTranscriber(outcomes = {}) {
     if (["ok", "little-speech", "low-confidence"].includes(answer)) return { text: `words of ${path}`, verdict: answer };
     throw new CantExtract(path, answer);
   };
-  return { calls, transcribe, probeDuration: async () => 60 };
+  return perFile({ calls, transcribe, probeDuration: async () => 60 });
 }
 
 async function setup({ files, outcomes, seenOf = async () => "5:1" }) {
@@ -113,6 +114,16 @@ test("one timeout retries at the back of the queue; two make a problem", async (
   assert.deepEqual(last(events).problems.map((p) => [p.path, p.reason]), [["c.mp3", "transcribe-timeout"]]);
 });
 
+test("G15: all media files of a run go to the transcriber in one batch, so the model loads once", async () => {
+  const files = ["a.mp3", "b.mp4", "c.m4a"].map((name) => file(name, { text: "media" }));
+  const { run, transcriber } = await setup({ files });
+  const batches = [];
+  const transcribeAll = transcriber.transcribeAll;
+  transcriber.transcribeAll = (items, options) => (batches.push(items.map((item) => item.path)), transcribeAll(items, options));
+  assert.equal(last(await run()).type, "done");
+  assert.deepEqual(batches, [["/d/a.mp3", "/d/b.mp4", "/d/c.m4a"]]);
+});
+
 test("12 media files with no transcriber: one try, one grouped problem", async () => {
   const files = Array.from({ length: 12 }, (_, i) => file(`v${i}.mp4`, { text: "media" }));
   const outcomes = { "/d/v0.mp4": ["no-transcriber"] };
@@ -138,7 +149,7 @@ test("the status mid-run shows each file's step", async () => {
   const { id, runner } = await setup({ files: [file("t.mp3", { text: "media" })] });
   const slow = { transcribe: async () => (await gate, { text: "x", verdict: "ok" }), probeDuration: async () => 40 };
   const memory = createSourceMemory({ store, readOriginal });
-  const live = createWorkflowRunner({ store, memory, transcriber: slow, builders: { knowledge: async () => ({}) }, lane: createLane(), seenOf: async () => null });
+  const live = createWorkflowRunner({ store, memory, transcriber: perFile(slow), builders: { knowledge: async () => ({}) }, lane: createLane(), seenOf: async () => null });
   const running = live.run(id, "knowledge", {});
   await new Promise((resolve) => setTimeout(resolve, 20));
   const now = await live.status(id, "knowledge");
@@ -162,7 +173,7 @@ function hangingRunner(id) {
     signal.addEventListener("abort", () => reject(signal.reason), { once: true });
     reach();
   });
-  const runner = createWorkflowRunner({ store, memory, transcriber: { transcribe, probeDuration: async () => 40 }, builders: { knowledge: async () => ({}) }, lane: createLane(), seenOf: async () => null });
+  const runner = createWorkflowRunner({ store, memory, transcriber: perFile({ transcribe, probeDuration: async () => 40 }), builders: { knowledge: async () => ({}) }, lane: createLane(), seenOf: async () => null });
   return Object.assign(runner, { reached });
 }
 const tick = () => new Promise((resolve) => setTimeout(resolve, 20));
@@ -190,7 +201,7 @@ test("transcribing events name the file and carry progress, from 0 as the lane p
   const { id } = await setup({ files: [file("t.mp3", { text: "media" })] });
   const transcribe = async (_path, { onProgress }) => (onProgress(0.4), onProgress(0.9), { text: "x", verdict: "ok" });
   const memory = createSourceMemory({ store, readOriginal });
-  const live = createWorkflowRunner({ store, memory, transcriber: { transcribe, probeDuration: async () => 40 }, builders: { knowledge: async () => ({}) }, lane: createLane(), seenOf: async () => null });
+  const live = createWorkflowRunner({ store, memory, transcriber: perFile({ transcribe, probeDuration: async () => 40 }), builders: { knowledge: async () => ({}) }, lane: createLane(), seenOf: async () => null });
   const events = [];
   await live.run(id, "knowledge", { send: (type, data) => type === "file" && events.push(data) });
   assert.deepEqual(events.map((e) => [e.name, e.step, e.progress]),

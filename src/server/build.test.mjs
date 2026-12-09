@@ -7,6 +7,7 @@ import { askAgent } from "../engine/index.mjs";
 import { fakeSpawn } from "../engine/testing/fakeSpawn.mjs";
 import { createAgentStore } from "../creator/index.mjs";
 import { createFakeEmbedder } from "../creator/knowledge/fakeEmbedder.mjs";
+import { perFile } from "../creator/sourceText/testing/perFileTranscriber.mjs";
 import { createApp } from "./app.mjs";
 import { parseSse } from "./testing/sse.mjs";
 
@@ -28,7 +29,7 @@ const engine = {
 // `hang`: file names whose transcription waits until the Build is stopped.
 function fakeTranscriber(hang = []) {
   const calls = [];
-  return {
+  return perFile({
     calls,
     probeDuration: async () => 60,
     async transcribe(path, { signal } = {}) {
@@ -38,7 +39,7 @@ function fakeTranscriber(hang = []) {
       }
       return { text: `Spoken words of ${basename(path)}.`, verdict: "ok" };
     },
-  };
+  });
 }
 
 const servers = [];

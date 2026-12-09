@@ -7,6 +7,7 @@ import { createAgentStore } from "../agentStore.mjs";
 import { CantExtract } from "../errors.mjs";
 import { createLane } from "../sourceText/lane.mjs";
 import { createSourceMemory } from "../sourceText/memory.mjs";
+import { perFile } from "../sourceText/testing/perFileTranscriber.mjs";
 import { decide, isBuilt } from "../workflows/gate.mjs";
 import { createPhases } from "../workflows/phases.mjs";
 import { createBuild } from "./build.mjs";
@@ -36,7 +37,7 @@ function makeBuild({ hang = false, fail = [], clock } = {}) {
   const builder = (name) => async () => (built.push(name), {});
   const builders = { instructions: builder("instructions"), knowledge: builder("knowledge"), skills: builder("skills") };
   const memory = createSourceMemory({ store, readOriginal });
-  const phases = createPhases({ store, memory, transcriber: { transcribe, probeDuration: async () => 30 }, builders, lane: createLane(), seenOf: async () => null });
+  const phases = createPhases({ store, memory, transcriber: perFile({ transcribe, probeDuration: async () => 30 }), builders, lane: createLane(), seenOf: async () => null });
   return { build: createBuild({ store, phases, clock }), calls, built, reached };
 }
 

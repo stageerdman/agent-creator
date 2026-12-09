@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { createAgentStore } from "../creator/index.mjs";
 import { CantExtract } from "../creator/errors.mjs";
 import { createFakeEmbedder } from "../creator/knowledge/fakeEmbedder.mjs";
+import { perFile } from "../creator/sourceText/testing/perFileTranscriber.mjs";
 import { createApp } from "./app.mjs";
 import { parseSse } from "./testing/sse.mjs";
 import { ClaudeCliError } from "../engine/index.mjs";
@@ -16,7 +17,7 @@ import { tinyPdf } from "../creator/sourceText/testing/tinyPdf.mjs";
 const home = await mkdtemp(join(tmpdir(), "agent-creator-workflows-"));
 const answers = {};
 const calls = [];
-const transcriber = {
+const transcriber = perFile({
   probeDuration: async () => 90,
   async transcribe(path) {
     calls.push(path);
@@ -25,7 +26,7 @@ const transcriber = {
     if (answer !== "ok" && answer !== "low-confidence") throw new CantExtract(path, answer);
     return { text: `Spoken words of ${path}.`, verdict: answer };
   },
-};
+});
 // The fake Claude for Read with Claude: `claude.says` is its reply, "fail" a CLI failure.
 const claude = { says: "", calls: [] };
 const engine = {
