@@ -329,6 +329,17 @@ Still open:
   7420a5c, a99a916, 6f3ef8d, 3192b6a). Phase 9 (Mac app rebuilt, feature
   shipped) is open.
 - Findability: F1-F4 built; F5 (the check with five people) is open.
+  2026-12-09: the run line sits in the agent page's header above the tabs
+  (sticky), and at the gate Continue or `n need you` opens DNA first (F1.2).
+  Home rows show the run's one word (`Transcribing…` · `Reading…` ·
+  `Waiting…` · `Paused` · `[n] need you` · `Learning…`) and ask every 5 s
+  while visible (F1.3, F4.1). A dropped stream rejoins and never shows Paused
+  while the app is still working (F4.3). Design F5/B13: in the Mac app the
+  `/new` circle opens one Mac dialog for files and folders (files only if
+  that dialog can't open). B14 was closed by G2. The checks are scripted
+  DOM and server tests (`findability.test.mjs` and others); no real people
+  have tried it yet, and the files-and-folders dialog has not been opened
+  on a Mac by hand.
 
 ### Server ids from the decided fixes (2026-12-09 logic check)
 

@@ -27,6 +27,35 @@ test("G2. Cancel is a cancel; a broken dialog throws", async () => {
   await assert.rejects(pickFiles({ run: async () => ({ code: 1, stdout: "", stderr: "Not allowed. (-1743)" }) }), /file dialog failed/);
 });
 
+test("F5. folders: one dialog takes files and folders both (JavaScript for Automation); Cancel prints nothing", async () => {
+  const calls = [];
+  const run = async (args) => (calls.push(args), { code: 0, stdout: "/Users/me/Talks\n/Users/me/a.pdf\n", stderr: "" });
+  const picked = await pickFiles({ run, size: async () => 1, folders: true });
+  assert.deepEqual(picked.files.map((f) => [f.path, f.name]), [["/Users/me/Talks", "Talks"], ["/Users/me/a.pdf", "a.pdf"]]);
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0].slice(0, 2), ["-l", "JavaScript"]);
+  const script = calls[0].join("\n");
+  assert.match(script, /canChooseFiles = true; panel\.canChooseDirectories = true; panel\.allowsMultipleSelection = true/);
+  assert.deepEqual(await pickFiles({ run: async () => ({ code: 0, stdout: "", stderr: "" }), folders: true }), { cancelled: true });
+});
+
+test("F5. if the files-and-folders dialog can't open, the files-only one does", async () => {
+  const calls = [];
+  const run = async (args) => (calls.push(args), args[0] === "-l" ? { code: 1, stdout: "", stderr: "boom" } : { code: 0, stdout: "/x/a.pdf\n", stderr: "" });
+  assert.deepEqual(await pickFiles({ run, size: async () => 5, folders: true }), { files: [{ path: "/x/a.pdf", name: "a.pdf", size: 5 }] });
+  assert.equal(calls.length, 2);
+  assert.ok(calls[1].join("\n").includes("choose file with multiple selections allowed"));
+});
+
+test("F5. the route asks for both only when the page says folders: true", async () => {
+  const seen = [];
+  const run = async (args) => (seen.push(args[0]), { code: 0, stdout: "/x/a.pdf\n", stderr: "" });
+  const route = macShellRoutes({ inApp: true, run, size: async () => 5 })["POST /api/pick-files"];
+  await call(route, { folders: true });
+  await call(route);
+  assert.deepEqual(seen, ["-l", "-e"]);
+});
+
 test("G2. outside the app the route opens nothing and says so", async () => {
   let ran = false;
   const r = await call(macShellRoutes({ inApp: false, run: async () => { ran = true; } })["POST /api/pick-files"]);

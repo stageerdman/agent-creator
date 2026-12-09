@@ -528,12 +528,24 @@ const intake = createIntake({
 const free = () => !already && !screen.isOpen() && !orbit.busy() && !intake.isBusy();
 
 /* ---------- click: the Finder folder picker ---------- */
-let picking = false;
+/* F5 (B13): in the Mac app the circle opens the Mac dialog with files and folders both; a browser keeps its folder picker. */
+let picking = false, app = false;
+fetch('/api/app').then(r => (r.ok ? r.json() : null)).then(a => { app = !!(a && a.app); }).catch(() => {});
 function settlePick() { if (!picking) return; picking = false; orbit.hold(false); }
 pick.addEventListener('click', () => {
   if (picking || !free()) return;          // a second click while Finder is open does nothing
-  picking = true; orbit.hold(true); input.value = ''; input.click();
+  picking = true; orbit.hold(true);
+  if (app) return pickInApp();
+  input.value = ''; input.click();
 });
+async function pickInApp() {
+  const r = await fetch('/api/pick-files', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ folders: true }) })
+    .then(x => (x.ok ? x.json() : null)).catch(() => null);
+  picking = false;
+  const paths = ((r && r.files) || []).map(f => f.path);
+  if (!paths.length || !free()) { orbit.hold(false); return; }   // cancelled: as before
+  intake.takePaths(paths);
+}
 input.addEventListener('change', () => {
   const entries = entriesOfFiles(input.files);
   picking = false;
@@ -542,7 +554,7 @@ input.addEventListener('change', () => {
 });
 input.addEventListener('cancel', settlePick);
 // Fallback for webviews without the cancel event: the window gets focus back and no change came.
-addEventListener('focus', () => setTimeout(() => { if (picking && !input.files.length) settlePick(); }, 400));
+addEventListener('focus', () => setTimeout(() => { if (!app && picking && !input.files.length) settlePick(); }, 400));
 
 /* ---------- hover and keyboard focus: the lean ---------- */
 addEventListener('pointermove', e => orbit.pointer(e.clientX, e.clientY));

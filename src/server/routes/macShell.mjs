@@ -27,6 +27,17 @@ const PICK = [
   "out",
   "end run",
 ];
+// F5 (B13): the /new circle's dialog takes files and folders both (NSOpenPanel
+// through JavaScript for Automation). Prints one path a line; Cancel prints nothing.
+const PICK_BOTH = [
+  "ObjC.import('AppKit');",
+  "Application.currentApplication().activate();",
+  "const panel = $.NSOpenPanel.openPanel;",
+  "panel.canChooseFiles = true; panel.canChooseDirectories = true; panel.allowsMultipleSelection = true;",
+  "const out = [];",
+  "if (panel.runModal == $.NSModalResponseOK) { const urls = panel.URLs; for (let i = 0; i < urls.count; i++) out.push(urls.objectAtIndex(i).path.js); }",
+  "out.join('\\n');",
+];
 // No `sound name`: the notification is silent.
 const NOTIFY = ["on run argv", "display notification (item 1 of argv) with title \"Agent Creator\"", "end run"];
 
@@ -40,7 +51,18 @@ const script = (lines) => lines.flatMap((line) => ["-e", line]);
 const sizeOf = async (path) => { try { return (await stat(path)).size; } catch { return null; } };
 
 // → { files } | { cancelled: true }; throws when the dialog itself fails.
-export async function pickFiles({ run = osascript, size = sizeOf } = {}) {
+// folders: files and folders both (the page scans what was picked); if that dialog
+// can't open, the files-only one opens instead (a folder can still be dropped).
+export async function pickFiles({ run = osascript, size = sizeOf, folders = false } = {}) {
+  if (folders) {
+    const both = await run(["-l", "JavaScript", ...script(PICK_BOTH)]);
+    if (both.code === 0) {
+      const paths = both.stdout.split("\n").map((p) => p.trim()).filter(Boolean);
+      if (!paths.length) return { cancelled: true };
+      return { files: await Promise.all(paths.map(async (path) => ({ path, name: basename(path), size: await size(path) }))) };
+    }
+    log.warn("pick", "files-and-folders dialog failed; files only", { error: both.stderr.trim() });
+  }
   const { code, stdout, stderr } = await run(script(PICK));
   if (code === 0) {
     const paths = stdout.split("\n").map((p) => p.trim()).filter(Boolean);
@@ -60,9 +82,10 @@ export function macShellRoutes({ inApp = false, run, size } = {}) {
   return {
     // The page asks once, on open, so Add's click can still open a browser's own picker.
     "GET /api/app": async (_req, res) => sendJson(res, 200, { app: inApp }),
-    "POST /api/pick-files": async (_req, res, { traceId }) => {
+    "POST /api/pick-files": async (req, res, { traceId }) => {
       if (!inApp) return sendJson(res, 200, { app: false });
-      const picked = await pickFiles({ run, size });
+      const { folders } = await readJson(req);
+      const picked = await pickFiles({ run, size, folders: folders === true });
       log.info("pick", picked.cancelled ? "file dialog cancelled" : "files picked", { traceId, count: picked.files?.length ?? 0 });
       sendJson(res, 200, picked);
     },
