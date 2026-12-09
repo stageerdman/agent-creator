@@ -291,7 +291,8 @@ export function mountRun({ doc = document, fetch, url, name = 'knowledge', line,
   /* On mount: a run going on joins in; a stopped one comes back as the gate; a paused one waits for Resume. */
   async function resume() {
     const s = await call('GET', path).catch(() => null);
-    if (!m.load(s)) return (s && s.state) || null;   // ready | built: nothing to draw
+    // ready | built: nothing to draw. P2: `built` with no endedAt means no Build ever ran, so it is still ready.
+    if (!m.load(s)) return s && s.state === 'built' && build && !s.endedAt ? 'ready' : (s && s.state) || null;
     render();
     return s.state === 'running' ? start() : s.state === 'paused' ? 'paused' : 'gate';
   }

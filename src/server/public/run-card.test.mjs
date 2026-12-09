@@ -62,6 +62,25 @@ test('empty: the spot stays hidden until the run has a line; no card in the log'
   assert.equal(p.log.querySelectorAll('.card').length, 0);
 });
 
+test('P2: `built` with no endedAt (no Build ever ran) comes back as ready, so no Agent built shows; a real Build is built', async () => {
+  assert.equal(await page({ status: { state: 'built' } }).card.resume(), 'ready');
+  assert.equal(await page({ status: { state: 'built', startedAt: '2026-12-01T10:00:00Z', endedAt: '2026-12-01T10:02:00Z' } }).card.resume(), 'built');
+});
+
+test('P6: at the gate a file left out before the read gets its row, with its why', async () => {
+  const p = page();
+  const going = p.card.start(); await flush();
+  p.stream.send('plan', { files: [...plan.files, { path: 'deck.key', name: 'deck.key', kind: 'other', level: 'left-out', reason: 'not-readable-yet' }] });
+  p.stream.send('file', { path: 'd.md', step: 'done', level: 'ok' });
+  p.stream.send('file', { path: 'a/b.pdf', step: 'done', level: 'doubtful', reason: 'partly-scanned' });
+  p.stream.send('file', { path: 'c.pdf', step: 'done', level: 'failed', reason: 'scanned-pdf' });
+  p.stream.send('problems', { problems });
+  assert.equal(await going, 'gate');
+  assert.match(words(p), / · 1 left out$/);
+  const rows = [...p.host.querySelectorAll('.file-row')].map(li => li.textContent);
+  assert.ok(rows.some(t => t.includes('deck.key') && t.includes("Can't read .key files yet")), rows.join(' | '));
+});
+
 test('running: the section shows `0 of 3` and Stop, holds the line, the time line and the rows; never a card', async () => {
   const p = page();
   p.card.start(); await flush();
