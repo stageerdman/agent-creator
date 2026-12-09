@@ -132,7 +132,8 @@
   .run-line { display: flex; gap: 8px; align-items: baseline; margin: 0 0 6px; font-size: 13px; color: var(--quiet); }
   .run-line .act { min-height: 28px; padding: 2px 0; }
   /* F1.2: the run line under the name, above the tabs; it never scrolls away (solid page colour, not glass). */
-  section.run { position: sticky; top: 0; z-index: 1; margin: 12px 0 0; padding: 4px 0; background: var(--field); text-align: left; }
+  section.run { position: sticky; top: 0; z-index: 1; margin: 12px 0 0; padding: 4px 0; background: var(--field); text-align: left; border-bottom: 1px solid transparent; }
+  section.run.scrolled { border-bottom-color: var(--line); }   /* D5: the rule once the page is scrolled (stuck-rule.js) */
   section.run .run-line { justify-content: center; margin: 0; }
   section.run .run-words { cursor: default; }
   .run-line .act.blank, .run-line .act.blank:hover { color: transparent; }   /* Stopping…: the button keeps its place and focus */

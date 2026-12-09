@@ -12,6 +12,7 @@ import { demoFetch, previewMark } from './mock-data.js';
 import { mountShare } from './share-view.js';
 import { mountAgentChat } from './agent-chat.js';
 import { mountDelete } from './delete-agent.js';
+import { watchStuck } from './stuck-rule.js';
 
 const uniq = list => [...new Set(list.filter(Boolean))];
 const live = files => (files || []).filter(f => f && f.state !== 'removed');
@@ -141,6 +142,8 @@ export async function mountAgentPage({ doc = document, fetch = window.fetch.bind
     dnaApi = await mountDna({ doc, host: $('#dna'), fetch, base, name: () => nameOf(a), instructions,
       parts: (prompt && Array.isArray(prompt.parts) && prompt.parts) || [], dna: a.dna || [], reduced,
       runHost: $('section.run'), reveal: () => { if (picks) pick(1); } });   // F1.2: the run line above the tabs
+    const view = doc.defaultView, runEl = $('section.run');
+    if (view && view.addEventListener && runEl && runEl.getBoundingClientRect) watchStuck(view, runEl);   // D5
     quality = dnaApi.quality;
     // L3 (UJ12): the one way to delete it, last in DNA. Only a created agent; never in demo.
     if (canTalk(a)) del = mountDelete({ doc, host: $('#dna'), header: $('header'), views: $('#views'), id, name: () => nameOf(a), fetch, go });
