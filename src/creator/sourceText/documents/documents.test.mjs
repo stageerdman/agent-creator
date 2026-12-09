@@ -69,6 +69,7 @@ test("files it can't read are left out on their own, each with a row saying why"
   assert.equal(await reasonOf(extractText("deck.key", Buffer.from([1, 0, 2]))), "not-readable-yet");
   assert.equal(await reasonOf(extractText("x.bin", Buffer.from([1, 0, 2]))), "binary");
   assert.equal(whyOf("not-readable-yet", "deck.key"), "Can't read .key files yet · still on this Mac");
-  assert.match(whyOf("pages-no-preview"), /Export it as PDF/);
-  assert.match(whyOf("broken-doc"), /left out/);
+  // D6: the why-line says what to do; the row's place already says it is left out.
+  assert.match(whyOf("pages-no-preview"), /export it as PDF/);
+  assert.doesNotMatch(whyOf("broken-doc"), /left out/);
 });

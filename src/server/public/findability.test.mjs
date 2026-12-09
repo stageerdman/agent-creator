@@ -144,10 +144,10 @@ test('F4.3. A dropped stream keeps its running line, shows no Resume, and rejoin
   const p = page({ get: () => answer });
   await midRun(p);
   const before = words(p);
-  assert.match(before, /^1 of 2 · /);
+  assert.match(before, /^Reading · 1 of 2 · /);
   p.stream.drop(); await flush();
   assert.equal(p.run.rejoining, true);
-  assert.match(words(p), /^1 of 2 · /);                // the line keeps its state
+  assert.match(words(p), /^Reading · 1 of 2 · /);                // the line keeps its state
   assert.notEqual(act(p).textContent, 'Resume');
   assert.equal(gets(p), 0); await p.tick(0);          // GET at once
   assert.equal(gets(p), 1);
@@ -156,7 +156,7 @@ test('F4.3. A dropped stream keeps its running line, shows no Resume, and rejoin
   await p.tick(2000);                                 // then after 2 s: it answers running
   assert.equal(p.run.rejoining, false);
   assert.equal(posts(p), 2);                          // joins the run's stream again
-  assert.match(words(p), /^1 of 2 · /);
+  assert.match(words(p), /^Reading · 1 of 2 · /);
   assert.equal(act(p).textContent, 'Stop');
 });
 
@@ -165,7 +165,7 @@ test('F4.3. No answer for 30 s: Lost touch, no button; for 2 min: Paused with Re
   await midRun(p);
   p.stream.drop(); await flush();
   await p.tick(25000);
-  assert.match(words(p), /^1 of 2 · /);
+  assert.match(words(p), /^Reading · 1 of 2 · /);
   await p.tick(15000);                                // 30 s gone at the 10 s step after 8 s backoff
   assert.equal(words(p), 'Lost touch with the run · trying again');
   assert.ok(act(p).hidden || act(p).classList.contains('blank') || act(p).textContent === '');
@@ -217,7 +217,7 @@ test('F4.1. An idle page picks up a run started elsewhere: the line is drawn and
   answer = running;
   await iv.f(); await flush();
   assert.equal(p.line.hidden, false);
-  assert.match(words(p), /^1 of 2 · /);
+  assert.match(words(p), /^Reading · 1 of 2 · /);
   assert.equal(posts(p), 1);
   const n = gets(p); await iv.f(); await flush();
   assert.equal(gets(p), n);                           // not while its own run is on

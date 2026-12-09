@@ -120,6 +120,7 @@ export function mountRun({ doc = document, fetch, url, name = 'knowledge', line,
     line.hidden = !l || !l.text || (!!l.done && !showDone);   // §3.1: Knowledge's line goes away when done; the /new card keeps `Done · n files`
     if (l) {
       words.textContent = l.text;
+      if (l.title) words.title = l.title; else words.removeAttribute('title');   // D2: the cut file name in full
       // Stopping…: the same button keeps its place and focus, blank and aria-disabled, until Resume shows in it.
       act.hidden = !l.action && !l.stopping;
       act.classList.toggle('blank', !!l.stopping);

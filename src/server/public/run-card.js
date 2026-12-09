@@ -30,8 +30,9 @@ export function mountRunCard({ doc = document, host, fetch, agentId, win = doc.d
     li.setAttribute('tabindex', '-1'); li.focus();
   };
   const isProblem = (m, path) => m.phase === 'gate' && m.problems.some(p => p.path === path);
+  // P6: at the gate, the files left out before the read get a row too, so the count's `n left out` can be seen.
   const addRow = f => {
-    if (!isProblem(run.model, f.path)) return null;
+    if (run.model.phase !== 'gate' || (!isProblem(run.model, f.path) && f.level !== 'left-out')) return null;
     const r = fileRow({ doc, path: f.path, name: f.name || f.path, where: WHERE[f.category] || 'Knowledge', remove: async () => {} });
     rows.set(f.path, r); list.append(r.li);
     return r;

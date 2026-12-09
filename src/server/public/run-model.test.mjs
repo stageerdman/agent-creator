@@ -51,22 +51,22 @@ test('running (G8): time left moves at most once a minute, and up only by 20 % o
   const now = clock(), m = runModel({ now });
   m.apply('plan', plan);
   m.apply('file', { path: 'a.mp3', step: 'transcribing', level: 'pending', etaSec: 600 });
-  assert.equal(m.line().text, '2 of 5 · about 11 min left');   // 600 + 63 (b) + 2 (c) s
+  assert.equal(m.line().text, 'Transcribing a.mp3 on this Mac · 0 of 3 · about 11 min left');   // 600 + 63 (b) + 2 (c) s
   now.add(30000);
-  assert.equal(m.line().text, '2 of 5 · about 11 min left');   // 30 s: not yet
+  assert.equal(m.line().text, 'Transcribing a.mp3 on this Mac · 0 of 3 · about 11 min left');   // 30 s: not yet
   now.add(30000);
-  assert.equal(m.line().text, '2 of 5 · about 10 min left');   // a minute: down (605 s)
+  assert.equal(m.line().text, 'Transcribing a.mp3 on this Mac · 0 of 3 · about 10 min left');   // a minute: down (605 s)
   m.apply('file', { path: 'a.mp3', etaSec: 700 });              // a bit slower (645 s, < 20 % up): stays
   now.add(60000);
-  assert.equal(m.line().text, '2 of 5 · about 10 min left');
+  assert.equal(m.line().text, 'Transcribing a.mp3 on this Mac · 0 of 3 · about 10 min left');
   m.apply('file', { path: 'a.mp3', etaSec: 1500 });             // much slower (1445 s): goes up
-  assert.equal(m.line().text, '2 of 5 · about 24 min left');
+  assert.equal(m.line().text, 'Transcribing a.mp3 on this Mac · 0 of 3 · about 24 min left');
   m.apply('file', { path: 'a.mp3', etaSec: 300 });              // then faster: not within the minute
   now.add(30000);
-  assert.equal(m.line().text, '2 of 5 · about 24 min left');
+  assert.equal(m.line().text, 'Transcribing a.mp3 on this Mac · 0 of 3 · about 24 min left');
   m.apply('file', { path: 'a.mp3', step: 'done', level: 'ok' });
   m.apply('file', { path: 'b.mp4', step: 'done', level: 'ok' });
-  assert.equal(m.line().text, '4 of 5');   // only reading left: no time
+  assert.equal(m.line().text, 'Reading · 2 of 3');   // only reading left: no time
 });
 
 test('waiting behind another agent', () => {
@@ -137,6 +137,34 @@ test('the gate: need you, then all set with what was taken out', () => {
   assert.deepEqual(m.out, ['e.bin']);
   m.decide('e.bin', 'undo');
   assert.equal(m.line().text, '1 need you · 4 have text');
+});
+
+test('P6: files left out before the read are not counted as having text, and keep their row note', () => {
+  const m = runModel({ now: clock() });
+  m.apply('plan', { files: [...plan.files, { path: 'f.key', name: 'f.key', kind: 'other', level: 'left-out', reason: 'not-readable-yet' }] });
+  for (const p of ['a.mp3', 'b.mp4', 'c.pdf']) m.apply('file', { path: p, step: 'done', level: 'ok' });
+  m.apply('problems', { problems: [{ path: 'e.bin', name: 'e.bin', level: 'failed', reason: 'binary', fixes: [] }] });
+  assert.equal(m.line().text, '1 need you · 4 have text · 1 left out');
+  m.decide('e.bin', 'leave-out');
+  assert.equal(m.line().text, 'All set · 4 have text, 1 taken out · 1 left out');
+  assert.deepEqual(m.rowNote('f.key'), { text: "Can't read .key files yet · still on this Mac", mark: 'out' });
+  m.apply('done', {});
+  assert.deepEqual(m.rowNote('f.key'), { text: "Can't read .key files yet · still on this Mac", mark: 'out' });
+});
+
+test('D1/D2: the running line names verb and file; a long name is cut at 28 with the whole name in title', () => {
+  const m = runModel({ now: clock() });
+  const long = 'Quarterly all-hands recording March.mp3';
+  m.apply('plan', { files: [{ path: long, name: long, kind: 'audio', durationSec: 60 }, { path: 'r.pdf', name: 'r.pdf', kind: 'pdf' }] });
+  m.apply('file', { path: long, step: 'transcribing', level: 'pending', etaSec: 60 });
+  const l = m.line();
+  assert.match(l.text, /^Transcribing Quarterly all-…ing March\.mp3 on this Mac · 0 of 2 · /);
+  assert.equal(l.text.split(' on this Mac')[0].replace('Transcribing ', '').length, 28);
+  assert.equal(l.title, long);
+  m.apply('file', { path: long, step: 'done', level: 'ok' });
+  m.apply('file', { path: 'r.pdf', step: 'reading', level: 'pending' });
+  assert.equal(m.line().text, 'Reading r.pdf · 1 of 2');
+  assert.equal(m.line().title, undefined);
 });
 
 test('a grouped problem counts once', () => {

@@ -80,7 +80,7 @@ test('plan, then running: the status line with Stop; rows say what is happening'
   assert.equal(act(p).textContent, 'Stop');
   p.stream.send('file', { path: 'a.mp3', step: 'transcribing', level: 'pending', etaSec: 33 });
   p.stream.send('file', { path: 'd.md', step: 'done', level: 'ok' }); await flush();
-  assert.match(words(p), /^1 of 4 · /);
+  assert.match(words(p), /^Transcribing a.mp3 on this Mac · 1 of 4 · /);
   assert.match(p.rows.get('a.mp3').li.textContent, /Transcribing · /);
   assert.ok(p.rows.get('a.mp3').li.querySelector('.run-time .run-fill'));
   assert.equal(p.rows.get('d.md').li.textContent, 'd.mdText ready');
@@ -232,7 +232,7 @@ test('W2: first read gets the speech reader (one line, Stop), then the normal li
   assert.equal(act(p).textContent, 'Stop');
   assert.ok(GETTING.length <= 41, 'stays one line at 320 px');
   p.stream.send('file', { path: 'a.mp3', step: 'transcribing', level: 'pending', progress: 0.2 }); await flush();
-  assert.match(words(p), /^0 of 4 · /);
+  assert.match(words(p), /^Transcribing a.mp3 on this Mac · 0 of 4 · /);
   p.stream.send('file', { path: 'a.mp3', step: 'done', level: 'failed', reason: 'needs-internet' });
   for (const f of ['b.pdf', 'c.pdf', 'd.md']) p.stream.send('file', { path: f, step: 'done', level: 'ok' });
   p.stream.send('problems', { problems: [{ path: 'a.mp3', name: 'a.mp3', kind: 'audio', level: 'failed', reason: 'needs-internet', fixes: ['try-again', 'leave-out'] }] });

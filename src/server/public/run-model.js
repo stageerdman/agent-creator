@@ -36,6 +36,14 @@ export const whyOf = (reason, path) => (WHY[reason] || 'No text could be read fr
 const isMedia = kind => kind === 'audio' || kind === 'video';
 export const etaSecOf = dur => Math.ceil(3 + (Number(dur) || 0) / 20);
 const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+/* D2: a long file name keeps both ends and loses its middle past 28 characters (full name goes in `title`). */
+export const NAME_MAX = 28;
+export function cutName(s, max = NAME_MAX) {
+  s = String(s || '');
+  if (s.length <= max) return s;
+  const keep = max - 1, head = Math.ceil(keep / 2);
+  return s.slice(0, head) + '…' + s.slice(s.length - (keep - head));
+}
 
 /* 8 min · 1 h 10 min · less than a minute · almost done (past the estimate). */
 export function timeText(sec) {
@@ -134,7 +142,6 @@ export function runModel({ now = Date.now, build = false } = {}) {
   };
 
   const all = () => [...files.values()];
-  const doneCount = () => all().filter(f => f.step === 'done').length;
   const hasText = () => all().filter(f => f.step === 'done' && (f.level === 'ok' || f.level === 'doubtful')).length;
   const undecided = () => problems.filter(p => !decided.has(problemKey(p)));
   const outCount = () => problems.filter(p => decided.get(problemKey(p)) === 'leave-out').reduce((n, p) => n + problemPaths(p).length, 0);
@@ -197,14 +204,19 @@ export function runModel({ now = Date.now, build = false } = {}) {
       const media = all().filter(f => !f.before && isMedia(f.kind));
       return { text: `Building · ${plural(total, 'file')}` + (media.length ? ` · ${timeText(left())}` : '') + ' · on this Mac', action: 'stop' };
     }
-    if (build && phase === 'running') {
+    // D1: /new and the agent page say the same running line: verb + file · k of n · time · no text.
+    const running = () => {
       const todo = all().filter(f => !f.before), k = todo.filter(f => f.step === 'done').length;
       const at = all().find(f => f.step === 'transcribing') || all().find(f => f.step === 'reading');
       const time = left(), none = todo.filter(f => f.step === 'done' && f.level === 'failed').length;
-      const verb = at ? (at.step === 'transcribing' ? `Transcribing ${at.name} on this Mac` : `Reading ${at.name}`) : 'Reading';
-      return { text: `${verb} · ${k} of ${todo.length}` + (time != null ? ' · ' + leftText(time) : '')
+      const name = at ? cutName(at.name) : '';
+      const verb = at ? (at.step === 'transcribing' ? `Transcribing ${name} on this Mac` : `Reading ${name}`) : 'Reading';
+      const l = { text: `${verb} · ${k} of ${todo.length}` + (time != null ? ' · ' + leftText(time) : '')
         + (none ? ` · ${none} ${none === 1 ? 'has' : 'have'} no text` : ''), action: 'stop' };
-    }
+      if (at && name !== at.name) l.title = at.name;
+      return l;
+    };
+    if (build && phase === 'running') return running();
     if (phase === 'plan') {
       const media = all().filter(f => !f.before && isMedia(f.kind)), cant = all().filter(f => f.before && f.level === 'failed').length;
       const time = media.length ? left() : null;
@@ -216,7 +228,7 @@ export function runModel({ now = Date.now, build = false } = {}) {
       const behind = !busy && (all().find(f => f.step === 'waiting' && f.behind) || {}).behind;
       const time = left();
       if (behind) return { text: `Waiting for ${behind}'s files` + (time != null ? ` · then ${timeText(time)}` : ''), action: 'stop' };
-      return { text: `${doneCount()} of ${total}` + (time != null ? ' · ' + leftText(time) : ''), action: 'stop' };
+      return running();
     }
     if (phase === 'paused') {
       const over = cut && cut.elapsedSec > STARTS_OVER_SEC ? ` · ${cut.name} starts over` : '';
@@ -225,9 +237,12 @@ export function runModel({ now = Date.now, build = false } = {}) {
     if (phase === 'gate') {
       const u = undecided(), out = outCount();
       const need = u.reduce((n, p) => n + problemPaths(p).length, 0);
-      const have = total - need - out;
-      if (u.length) return { text: `${u.length} need you · ${have} have text`, action: 'continue', ready: false, live: `${u.length} need you` };
-      return { text: `All set · ${have} have text` + (out ? `, ${out} taken out` : ''), action: 'continue', ready: true, live: 'All set' };
+      // P6: only files with text count as having it; files left out before the read are named apart.
+      const skipped = all().filter(f => f.level === 'left-out').length;
+      const have = Math.max(0, total - need - out - skipped);
+      const tail = skipped ? ` · ${skipped} left out` : '';
+      if (u.length) return { text: `${u.length} need you · ${have} have text` + tail, action: 'continue', ready: false, live: `${u.length} need you` };
+      return { text: `All set · ${have} have text` + (out ? `, ${out} taken out` : '') + tail, action: 'continue', ready: true, live: 'All set' };
     }
     if (phase === 'building') {
       if (step !== 'embedding') return { text: 'Merging…', action: null };
@@ -249,6 +264,8 @@ export function runModel({ now = Date.now, build = false } = {}) {
     if (f.step === 'done' && f.level === 'ok' && f.firstTrackOf) {
       return { text: `Has ${f.firstTrackOf} sound tracks · only the first was read`, leaveOut: true };
     }
+    // P6: a file left out before the read keeps its plain why after the run too.
+    if (f.level === 'left-out' && f.before) return { text: f.why || whyOf(f.reason, path), mark: 'out' };
     if (phase === 'done') return null;
     if (f.step === 'waiting' || f.step === 'todo') return phase === 'paused' ? null : { text: 'Waiting' };
     if (isActive(f.step) && phase === 'paused') return null;   // cut off by the Stop: nothing is moving
