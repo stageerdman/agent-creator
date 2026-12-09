@@ -6,8 +6,8 @@ import { fliesOf, isActive } from './run-flies.js';
 
 // The one plain line for each reason. Same words as whyOf in src/creator/sourceText/marks.mjs (a test checks).
 export const WHY = {
-  'broken-doc': "Couldn't open it · left out",
-  'pages-no-preview': "Couldn't read this Pages file · left out · Export it as PDF and drop it here",
+  'broken-doc': "Couldn't open it · still on this Mac",
+  'pages-no-preview': "Couldn't read this Pages file · export it as PDF and drop it here",
   'not-readable-yet': "Can't read {ext} files yet · still on this Mac",
   'no-transcriber': "The transcriber isn't on this Mac",
   'needs-internet': 'Needs the internet once to get the speech reader',
@@ -25,8 +25,10 @@ export const WHY = {
   'bad-encoding': 'Some letters came out wrong',
 };
 /* W2: the running line while the first read downloads the speech model. The decided cut of
- * `Getting the speech reader ready · about 1 min · only once`, short enough to stay one line at 320 px. */
-export const GETTING = 'Getting speech reader ready · about 1 min';
+ * `Getting the speech reader ready · about 1 min · only once`, short enough to stay one line at 320 px.
+ * P5: the real first download plus first read took about 1 min 47 s, so the line says 1–2 min
+ * (`ready` dropped so it still fits one line at 320 px). */
+export const GETTING = 'Getting speech reader · about 1–2 min';
 // `path` fills in the file's extension where the line names it (".key").
 const extensionLabel = path => { const m = /\.([^./]+)$/.exec(String(path || '').split('/').pop()); return m && m.index > 0 ? '.' + m[1].toLowerCase() : 'these'; };
 export const whyOf = (reason, path) => (WHY[reason] || 'No text could be read from it').replace('{ext}', extensionLabel(path));

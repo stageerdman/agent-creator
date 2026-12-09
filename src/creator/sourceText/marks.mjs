@@ -12,8 +12,8 @@ const DOUBTFUL = "doubtful";
 const LEFT_OUT = "left-out";
 
 const REASONS = {
-  "broken-doc": [LEFT_OUT, "Couldn't open it · left out", []],
-  "pages-no-preview": [LEFT_OUT, "Couldn't read this Pages file · left out · Export it as PDF and drop it here", []],
+  "broken-doc": [LEFT_OUT, "Couldn't open it · still on this Mac", []],
+  "pages-no-preview": [LEFT_OUT, "Couldn't read this Pages file · export it as PDF and drop it here", []],
   "not-readable-yet": [LEFT_OUT, "Can't read {ext} files yet · still on this Mac", []],
   // A read file the user left out because only its first sound track was read (G20).
   "first-track-only": [LEFT_OUT, "Only the first sound track was read · left out", []],
