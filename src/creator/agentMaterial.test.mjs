@@ -102,6 +102,16 @@ test("skills: made from dropped files, listed with a file count, edited by name 
   assert.equal((await agents.getSkill(id, skill.id)).body, "Stir slowly.");
 });
 
+test("P7: after the Build's skills step a skill's files with text show processed", async () => {
+  const store = createAgentStore({ home: await mkdtemp(join(home, "h-")) });
+  const readOriginal = async (path) => Buffer.from(`text of ${path}`);
+  const agents = createAgents({ store, engine: {}, readOriginal });
+  const { id } = await agents.create();
+  const skill = await agents.createSkill(id, { name: "Starter care", files: [{ path: "feed.md", source: "/d/feed.md" }, { path: "rest.md", source: "/d/rest.md" }] });
+  await agents.runBuild(id, {});
+  assert.deepEqual(states((await agents.getSkill(id, skill.id)).files), [["feed.md", "processed"], ["rest.md", "processed"]]);
+});
+
 test("skills: a bad request leaves no half-made skill; unknown ids are not-found", async () => {
   const { agents, id } = await freshAgent();
   await assert.rejects(agents.createSkill(id, { name: "" }), { kind: "bad-input" });

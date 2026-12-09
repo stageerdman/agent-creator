@@ -4,6 +4,8 @@
 import { applyPatch, isDraft, isEmpty, trackHandEdits, trackHandLines } from "./draft.mjs";
 import { dnaOf, normalPath } from "./files.mjs";
 import { sortFiles } from "./intake/rules.mjs";
+import { changeFiles } from "./fileList.mjs";
+import { rebuiltSkills } from "./sections.mjs";
 import { createMaterial } from "./agentMaterial.mjs";
 import { createTexts } from "./agentTexts.mjs";
 import { creatorTurn } from "./creatorTurn.mjs";
@@ -103,14 +105,20 @@ export function createAgents({
   const book = createTalkBook({ store, now });
   const knowledgeBuilder = createKnowledgeBuilder({ store, memory, knowledge, forget, now });
   const personaBuilder = createPersonaBuilder({ store, engine, memory, forget });
-  // Skills read their copies when the skill is written; the workflow only makes them text.
+  // Skills read their copies when the skill is written; the workflow only makes
+  // them text, then their files with text turn processed (P7).
+  const buildSkills = async (id) => {
+    const { dropped } = await changeFiles(store, id, rebuiltSkills);
+    await forget(id, dropped);
+    return { textReady: true };
+  };
   // The Build and the per-workflow runs share the same two phases.
   const phases = createPhases({
     store, memory, transcriber,
     builders: {
       knowledge: (id, options) => knowledgeBuilder.build(id, options),
       instructions: (id, options) => personaBuilder.buildPersona(id, options),
-      skills: async () => ({ textReady: true }),
+      skills: buildSkills,
     },
   });
   const workflows = createWorkflowRunner({ store, phases });

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { addFiles, dnaOf, routeFiles } from "./files.mjs";
-import { allocations, assignFiles, feedFor, markProcessed, rebuilt, rebuiltFeed, removeFile, sectionFiles, unassignFile } from "./sections.mjs";
+import { allocations, assignFiles, feedFor, markProcessed, rebuilt, rebuiltFeed, rebuiltSkills, removeFile, sectionFiles, unassignFile } from "./sections.mjs";
 
 const skills = [{ id: "ab12cd34", name: "Coaching" }];
 const fresh = () => addFiles([], [{ path: "notes/a.md", size: 3 }, { path: "notes/b.md" }, { path: "bio.pdf" }]).files;
@@ -94,6 +94,16 @@ test("rebuiltFeed bakes exactly the built files into one feed and drops removed 
   assert.deepEqual(files.map((file) => [file.path, file.baked]), [["notes/a.md", []], ["notes/b.md", ["instructions", "rag"]]]);
   assert.deepEqual(states(files, "rag"), [["notes/b.md", "processed"]]);
   assert.deepEqual(rebuiltFeed(files, "rag", []).files.find((file) => file.path === "notes/b.md").baked, ["instructions"]);
+});
+
+test("P7: rebuiltSkills bakes every skill's files that have text, and only into their skills", () => {
+  const two = assignFiles(assignFiles(fresh(), "skill:one", ["notes/a.md", "notes/b.md"]).files, "skill:two", ["bio.pdf"]).files;
+  const read = two.map((file) => ({ ...file, text: file.path === "notes/b.md" ? "scanned" : "ok" }));
+  const { files, dropped } = rebuiltSkills(assignFiles(read, "rag", ["bio.pdf"]).files);
+  assert.deepEqual(dropped, []);
+  assert.deepEqual(states(files, "skill:one"), [["notes/a.md", "processed"], ["notes/b.md", "unprocessed"]]);
+  assert.deepEqual(states(files, "skill:two"), [["bio.pdf", "processed"]]);
+  assert.deepEqual(states(files, "rag"), [["bio.pdf", "unprocessed"]], "Knowledge is its own step");
 });
 
 test("the creator's routing keeps skill feeds and skips removed files", () => {
