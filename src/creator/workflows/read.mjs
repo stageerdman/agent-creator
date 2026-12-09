@@ -5,7 +5,7 @@
 
 import { stat } from "node:fs/promises";
 import { isMedia } from "../intake/kinds.mjs";
-import { etaSecOf, levelOf } from "../sourceText/marks.mjs";
+import { etaSecOf, levelOf, whyOf } from "../sourceText/marks.mjs";
 
 // The original's size:mtime now, or null when there is none to look at.
 export async function seenOnDisk(file) {
@@ -31,7 +31,8 @@ export async function changedOriginals(files, seenOf = seenOnDisk) {
 
 // Every file event names its file, so the screen needs no lookup (F8 note 14).
 const fileEvent = (file, fields) => ({ path: file.path, name: file.name, ...fields });
-const doneEvent = (file, mark) => fileEvent(file, { step: "done", level: levelOf(mark), ...(mark && mark !== "ok" ? { reason: mark } : {}) });
+const doneEvent = (file, mark) =>
+  fileEvent(file, { step: "done", level: levelOf(mark), ...(mark && mark !== "ok" ? { reason: mark, why: whyOf(mark, file.path) } : {}) });
 
 // `lane`: sourceText/lane.mjs; `transcriber`: sourceText/transcribe.mjs.
 export function createReader({ memory, transcriber, lane }) {

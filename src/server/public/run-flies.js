@@ -18,6 +18,7 @@ function stateOf(f, run) {
     return { state: run.leftOut.has(f.path) ? 'stopped' : 'done' };
   }
   if (f.level === 'failed') return { state: 'needs-you' };
+  if (f.level === 'left-out') return { state: 'stopped' };   // G4: left out on its own, asks for nothing
   if ((f.step === 'done' || f.before) && hasText(f.level)) return f.live ? { state: 'done', live: true } : { state: 'done' };
   if (run.phase === 'paused' || run.stopping) return f.path === run.cutPath ? { state: 'stopped', cut: true } : { state: 'stopped' };
   if (isActive(f.step)) return { state: 'transcribing', progress: f.progress };

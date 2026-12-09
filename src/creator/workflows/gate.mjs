@@ -49,7 +49,7 @@ export function gateKind(path) {
 function problemOf(file, start) {
   if (isLeftOut(file)) return null;
   const level = levelOf(file.text);
-  if (level === "ok") return null;
+  if (level === "ok" || level === "left-out") return null;
   const reason = level === "pending" ? "no-copy" : file.text;
   return {
     path: file.path, name: file.name, kind: gateKind(file.path), level: level === "doubtful" ? "doubtful" : "failed",

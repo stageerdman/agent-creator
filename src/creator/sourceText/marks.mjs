@@ -3,10 +3,18 @@
 // (Jony's words, design-jony.md §3.4) and which fixes the gate offers, so
 // the server, the Sketcher and the screen all say the same thing.
 
+import { extensionOf } from "../intake/kinds.mjs";
+
 const FAILED = "failed";
 const DOUBTFUL = "doubtful";
+// Left out on its own: nothing the user can fix here, so it never asks for a
+// click and never counts toward "need you" (G4). The row still says why.
+const LEFT_OUT = "left-out";
 
 const REASONS = {
+  "broken-doc": [LEFT_OUT, "Couldn't open it · left out", []],
+  "pages-no-preview": [LEFT_OUT, "Couldn't read this Pages file · left out · Export it as PDF and drop it here", []],
+  "not-readable-yet": [LEFT_OUT, "Can't read {ext} files yet · still on this Mac", []],
   "no-transcriber": [FAILED, "The transcriber isn't on this Mac", ["leave-out"]],
   "needs-internet": [FAILED, "Needs the internet once to get the speech reader", ["try-again", "leave-out"]],
   "unreadable-media": [FAILED, "This file can't be played · another copy of it may work", ["leave-out", "fix-text"]],
@@ -27,14 +35,17 @@ const REASONS = {
 // not transcribed yet. Only a workflow run transcribes (it is slow).
 export const PENDING = "media";
 
-// → "ok" | "doubtful" | "failed" | "pending". No mark yet is pending too.
+// → "ok" | "doubtful" | "failed" | "left-out" | "pending". No mark yet is pending too.
 export function levelOf(mark) {
   if (mark === "ok") return "ok";
   if (!mark || mark === PENDING) return "pending";
   return REASONS[mark]?.[0] ?? FAILED;
 }
 
-export const whyOf = (reason) => REASONS[reason]?.[1] ?? "No text could be read from it";
+// `path` fills in the file's extension where the line names it.
+const extensionLabel = (path) => (extensionOf(path) ? `.${extensionOf(path)}` : "these");
+export const whyOf = (reason, path = "") =>
+  (REASONS[reason]?.[1] ?? "No text could be read from it").replace("{ext}", extensionLabel(path));
 export const fixesOf = (reason) => REASONS[reason]?.[2] ?? ["leave-out", "fix-text"];
 export const isDoubtful = (mark) => levelOf(mark) === DOUBTFUL;
 

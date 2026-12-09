@@ -15,8 +15,11 @@ const plan = {
 };
 
 test('the reasons say the same as the server', () => {
-  for (const [reason, words] of Object.entries(WHY)) assert.equal(words, serverWhy(reason), reason);
+  for (const reason of Object.keys(WHY)) {
+    for (const path of ['x.key', 'notes/Deck.KEY', 'noext', '']) assert.equal(whyOf(reason, path), serverWhy(reason, path), `${reason} ${path}`);
+  }
   assert.equal(whyOf('something-new'), serverWhy('something-new'));
+  assert.equal(whyOf('not-readable-yet', 'a/x.key'), "Can't read .key files yet · still on this Mac");
 });
 
 test('time reads plainly', () => {

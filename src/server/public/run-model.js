@@ -6,6 +6,9 @@ import { fliesOf, isActive } from './run-flies.js';
 
 // The one plain line for each reason. Same words as whyOf in src/creator/sourceText/marks.mjs (a test checks).
 export const WHY = {
+  'broken-doc': "Couldn't open it · left out",
+  'pages-no-preview': "Couldn't read this Pages file · left out · Export it as PDF and drop it here",
+  'not-readable-yet': "Can't read {ext} files yet · still on this Mac",
   'no-transcriber': "The transcriber isn't on this Mac",
   'needs-internet': 'Needs the internet once to get the speech reader',
   'unreadable-media': "This file can't be played · another copy of it may work",
@@ -24,7 +27,9 @@ export const WHY = {
 /* W2: the running line while the first read downloads the speech model. The decided cut of
  * `Getting the speech reader ready · about 1 min · only once`, short enough to stay one line at 320 px. */
 export const GETTING = 'Getting speech reader ready · about 1 min';
-export const whyOf = reason => WHY[reason] || 'No text could be read from it';
+// `path` fills in the file's extension where the line names it (".key").
+const extensionLabel = path => { const m = /\.([^./]+)$/.exec(String(path || '').split('/').pop()); return m && m.index > 0 ? '.' + m[1].toLowerCase() : 'these'; };
+export const whyOf = (reason, path) => (WHY[reason] || 'No text could be read from it').replace('{ext}', extensionLabel(path));
 
 const isMedia = kind => kind === 'audio' || kind === 'video';
 export const etaSecOf = dur => Math.ceil(3 + (Number(dur) || 0) / 20);
@@ -240,6 +245,7 @@ export function runModel({ now = Date.now, build = false } = {}) {
     if (f.step === 'transcribing') return { text: 'Transcribing · ' + leftText(etaOf(f) - goneSec(f)), strong: true, bar: progressOf(f) };
     if (f.level === 'doubtful') return { text: 'Needs a look · ' + whyOf(f.reason), strong: true, mark: 'doubt' };
     if (f.level === 'failed') return { text: 'No text · ' + whyOf(f.reason), strong: true, mark: 'fail' };
+    if (f.level === 'left-out') return { text: f.why || whyOf(f.reason, path), mark: 'out' };
     if (f.before) return null;
     return { text: 'Text ready' };
   }
