@@ -10,6 +10,7 @@ import { createSourceMemory } from "../sourceText/memory.mjs";
 import { perFile } from "../sourceText/testing/perFileTranscriber.mjs";
 import { decide, isBuilt } from "../workflows/gate.mjs";
 import { createPhases } from "../workflows/phases.mjs";
+import { createWorkflowRunner } from "../workflows/run.mjs";
 import { createBuild } from "./build.mjs";
 
 const home = await mkdtemp(join(tmpdir(), "agent-creator-build-"));
@@ -38,7 +39,7 @@ function makeBuild({ hang = false, fail = [], clock, seenOf = async () => null }
   const builders = { instructions: builder("instructions"), knowledge: builder("knowledge"), skills: builder("skills") };
   const memory = createSourceMemory({ store, readOriginal });
   const phases = createPhases({ store, memory, transcriber: perFile({ transcribe, probeDuration: async () => 30 }), builders, lane: createLane(), seenOf });
-  return { build: createBuild({ store, phases, clock, seenOf }), calls, built, reached };
+  return { build: createBuild({ store, phases, clock, seenOf }), phases, calls, built, reached };
 }
 
 async function agentWith(files) {
@@ -71,6 +72,16 @@ test("Build reads every category first, then builds them in order", async () => 
   assert.equal(events.at(-1).type, "done");
   assert.ok(isBuilt(id, await store.loadAgent(id)));
   assert.equal((await build.status(id)).state, "built");
+});
+
+test("P8: after a whole Build each workflow it covered reports done, not idle", async () => {
+  const id = await agentWith([file("i.md", ["instructions"]), file("k.md", ["rag"]), file("s.md", ["skill:x"])]);
+  const { build, phases } = makeBuild();
+  await build.run(id, {});
+  const runner = createWorkflowRunner({ store, phases, seenOf: async () => null });
+  for (const name of ["instructions", "knowledge", "skills"]) {
+    assert.deepEqual(await runner.status(id, name), { state: "done" }, name);
+  }
 });
 
 test("a finished Build keeps when it started and ended; built some other way has no times", async () => {
