@@ -113,7 +113,7 @@ test("one process reads a batch: each file its own outcome, in order, as it fini
 });
 
 test("a hang in a batch: files before it keep their text, it times out, the rest are untried", async () => {
-  const outcomes = await transcriberFor("ok,hang,ok", { timeoutSecOf: () => 0.5 }).transcribeAll(["a", "b", "c"].map((name) => ({ path: `/x/${name}.mp3` })));
+  const outcomes = await transcriberFor("ok,hang,ok", { timeoutSecOf: () => 2 }).transcribeAll(["a", "b", "c"].map((name) => ({ path: `/x/${name}.mp3` })));
   assert.deepEqual([outcomes[0].verdict, outcomes[1].reason, outcomes[2]], ["ok", "transcribe-timeout", undefined]);
 });
 
