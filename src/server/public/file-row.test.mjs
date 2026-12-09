@@ -93,7 +93,11 @@ test('add: Learning… then lit; a file with no text says so and nothing lights;
   d.ok({ text: 'ok' }); assert.equal(await going, true); assert.deepEqual(a.lit, ['tax.md']);
 
   const b = row(); await b.r.add(async () => ({ text: 'no text in this scan' }));
-  assert.equal(b.r.state, 'rest'); assert.match(noteOf(b.r.li), /gave no text/); assert.deepEqual(b.lit, []);
+  assert.equal(b.r.state, 'rest'); assert.equal(noteOf(b.r.li), 'No text · no text in this scan'); assert.deepEqual(b.lit, []);
+  assert.equal(b.r.li.getAttribute('data-run'), 'fail');   // D4: the fail dot
+
+  const e = row(); await e.r.add(async () => ({ text: 'empty' }));
+  assert.match(noteOf(e.r.li), /^No text · /); assert.doesNotMatch(noteOf(e.r.li), /gave no text|empty/);
 
   const c = row(); let gone = false; c.r.li.remove = () => { gone = true; };
   assert.equal(await c.r.add(async () => { throw new Error('x'); }), false); assert.ok(gone);
