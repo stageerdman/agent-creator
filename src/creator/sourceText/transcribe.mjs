@@ -45,6 +45,8 @@ export function defaultParakeet(env = process.env, home = homedir()) {
 // lines, so whitespace is collapsed before matching.
 export function reasonFromOutput(output) {
   const flat = output.replace(/\s+/g, " ");
+  // Offline before the first download: the hub can't be reached (W2).
+  if (/LocalEntryNotFoundError|couldn't connect|ConnectionError|Max retries exceeded|Failed to resolve/i.test(flat)) return "needs-internet";
   if (/Error loading model|FFmpeg is not installed|No module named/i.test(flat)) return "no-transcriber";
   if (/does not contain any stream/i.test(flat)) return "no-audio";
   return "unreadable-media";
@@ -59,6 +61,13 @@ export function reasonForFile(output, path) {
   if (start < 0) return reasonFromOutput(output);
   const end = flat.indexOf(marker, start + marker.length);
   return reasonFromOutput(flat.slice(start, end < 0 ? undefined : end));
+}
+
+// Whether the speech model is already on disk in the Hugging Face cache; when
+// it isn't, the first read downloads it (W2).
+export function modelCacheDir(env = process.env, home = homedir()) {
+  const hub = env.HF_HUB_CACHE || join(env.HF_HOME || join(home, ".cache/huggingface"), "hub");
+  return join(hub, `models--mlx-community--${MODEL}`);
 }
 
 // ffprobe's length of the file in seconds, or null when it can't tell.
@@ -91,6 +100,7 @@ export function createTranscriber({
   timeoutSecOf = defaultTimeoutSecOf,
   spawn = nodeSpawn,
   env = process.env,
+  exists = existsSync,
 } = {}) {
   const withDurations = (items) =>
     Promise.all(items.map(async (item) => ({ ...item, name: item.name ?? basename(item.path), durationSec: item.durationSec ?? (await probeDuration(item.path)) })));
@@ -176,5 +186,7 @@ export function createTranscriber({
       return outcome;
     },
     probeDuration,
+    // false → the next read first downloads the speech model.
+    modelReady: () => exists(modelCacheDir(env)),
   };
 }

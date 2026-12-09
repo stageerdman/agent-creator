@@ -8,6 +8,7 @@ const DOUBTFUL = "doubtful";
 
 const REASONS = {
   "no-transcriber": [FAILED, "The transcriber isn't on this Mac", ["leave-out"]],
+  "needs-internet": [FAILED, "Needs the internet once to get the speech reader", ["try-again", "leave-out"]],
   "unreadable-media": [FAILED, "This file can't be played · another copy of it may work", ["leave-out", "fix-text"]],
   "no-audio": [FAILED, "No sound in this video", ["leave-out", "fix-text"]],
   "transcribe-timeout": [FAILED, "Took too long twice and was stopped", ["leave-out", "fix-text"]],

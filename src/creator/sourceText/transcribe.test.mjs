@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createTranscriber, defaultParakeet, reasonForFile, reasonFromOutput } from "./transcribe.mjs";
+import { createTranscriber, defaultParakeet, modelCacheDir, reasonForFile, reasonFromOutput } from "./transcribe.mjs";
 import { positionOf } from "./parakeetRun.mjs";
 import { createLane } from "./lane.mjs";
 import { keepEnds, progressFrom } from "./progress.mjs";
@@ -77,6 +77,19 @@ test("progressFrom reads the bar's own percent, the last in the text", () => {
 test("keepEnds keeps the start and the end of long output", () => {
   assert.equal(keepEnds("short"), "short");
   assert.equal(keepEnds("HEAD-middle-TAIL", { head: 4, tail: 4 }), "HEADTAIL");
+});
+
+test("W2: offline before the model is on disk is needs-internet; modelReady looks in the Hugging Face cache", () => {
+  assert.equal(reasonFromOutput("Error loading model: LocalEntryNotFoundError: cannot find the requested files"), "needs-internet");
+  assert.equal(reasonFromOutput("Error loading model: Max retries exceeded with url"), "needs-internet");
+  assert.equal(reasonFromOutput("Error loading model: bad weights"), "no-transcriber");
+  assert.equal(modelCacheDir({ HF_HUB_CACHE: "/c" }), "/c/models--mlx-community--parakeet-tdt-0.6b-v3");
+  assert.equal(modelCacheDir({ HF_HOME: "/h" }), "/h/hub/models--mlx-community--parakeet-tdt-0.6b-v3");
+  assert.equal(modelCacheDir({}, "/u"), "/u/.cache/huggingface/hub/models--mlx-community--parakeet-tdt-0.6b-v3");
+  const seen = [];
+  const t = createTranscriber({ parakeet: { command: "x", prefixArgs: [] }, env: { HF_HUB_CACHE: "/c" }, exists: (p) => (seen.push(p), false) });
+  assert.equal(t.modelReady(), false);
+  assert.deepEqual(seen, ["/c/models--mlx-community--parakeet-tdt-0.6b-v3"]);
 });
 
 test("Parakeet's wrapped output is matched whole", () => {

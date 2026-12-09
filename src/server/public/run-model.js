@@ -7,6 +7,7 @@ import { fliesOf, isActive } from './run-flies.js';
 // The one plain line for each reason. Same words as whyOf in src/creator/sourceText/marks.mjs (a test checks).
 export const WHY = {
   'no-transcriber': "The transcriber isn't on this Mac",
+  'needs-internet': 'Needs the internet once to get the speech reader',
   'unreadable-media': "This file can't be played · another copy of it may work",
   'no-audio': 'No sound in this video',
   'transcribe-timeout': 'Took too long twice and was stopped',
@@ -20,6 +21,9 @@ export const WHY = {
   'garbled-pdf': 'Some text came out as junk',
   'bad-encoding': 'Some letters came out wrong',
 };
+/* W2: the running line while the first read downloads the speech model. The decided cut of
+ * `Getting the speech reader ready · about 1 min · only once`, short enough to stay one line at 320 px. */
+export const GETTING = 'Getting speech reader ready · about 1 min';
 export const whyOf = reason => WHY[reason] || 'No text could be read from it';
 
 const isMedia = kind => kind === 'audio' || kind === 'video';
@@ -84,6 +88,7 @@ export function runModel({ now = Date.now, build = false } = {}) {
   const merge = (d, { live = false } = {}) => {
     const f = files.get(d.path) || { path: d.path, name: d.path.split('/').pop() };
     if (isActive(d.step) && f.step !== d.step) { f.startedAt = now(); f.peak = 0; delete f.progress; }
+    if (!d.model) delete f.model;   // W2: only while the server still says it is getting the speech reader
     Object.assign(f, d, { before: false, live: live && d.step === 'done' }); files.set(d.path, f);
   };
   const etaOf = f => f.etaSec ?? etaSecOf(f.durationSec);
@@ -176,6 +181,7 @@ export function runModel({ now = Date.now, build = false } = {}) {
       const n = all().filter(f => cs.includes(f.category)).length;
       return { text: 'Writing ' + cs.map(c => CATEGORY[c]).join(' and ') + (n ? ' · ' + plural(n, 'file') : ''), action: 'stop' };
     }
+    if (phase === 'running' && all().some(f => f.step === 'transcribing' && f.model === 'getting')) return { text: GETTING, action: 'stop' };
     if (build && phase === 'plan') {
       const media = all().filter(f => !f.before && isMedia(f.kind));
       return { text: `Building · ${plural(total, 'file')}` + (media.length ? ` · ${timeText(left())}` : '') + ' · on this Mac', action: 'stop' };

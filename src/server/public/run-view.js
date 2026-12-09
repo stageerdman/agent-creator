@@ -8,9 +8,9 @@ import { FAILED } from './file-row.js';
 
 export const CLAUDE_FAILED = 'Claude couldn’t read it';   // G5: then `Try again` · `Leave out`
 const BUSY = { keep: 'Using it…', 'leave-out': 'Leaving out…', 'read-with-claude': 'Reading with Claude…', undo: 'Putting back…' };
-const FIXES = ['keep', 'read-with-claude', 'leave-out', 'fix-text'];
-const WORD = { keep: 'Use it', 'read-with-claude': 'Read with Claude', 'leave-out': 'Leave out', 'fix-text': 'Fix text' };
-const ARIA = { keep: n => `Use it: ${n}`, 'read-with-claude': n => `Read ${n} with Claude`, 'leave-out': n => `Leave out ${n}`, 'fix-text': n => `Fix text of ${n}` };
+const FIXES = ['try-again', 'keep', 'read-with-claude', 'leave-out', 'fix-text'];
+const WORD = { 'try-again': 'Try again', keep: 'Use it', 'read-with-claude': 'Read with Claude', 'leave-out': 'Leave out', 'fix-text': 'Fix text' };
+const ARIA = { 'try-again': n => `Try ${n} again`, keep: n => `Use it: ${n}`, 'read-with-claude': n => `Read ${n} with Claude`, 'leave-out': n => `Leave out ${n}`, 'fix-text': n => `Fix text of ${n}` };
 const TOKENS = 'Sends the pages to Claude. Uses your Claude plan.';
 const OUT = 'taken out of Knowledge · still on this Mac · ';
 const ACT_WORDS = { stop: 'Stop', continue: 'Continue', resume: 'Resume' };
@@ -75,13 +75,13 @@ export function mountRun({ doc = document, fetch, url, name = 'knowledge', line,
     for (const f of fixes) {
       const again = claudeErr && f === 'read-with-claude';
       row.append(button('fix' + (f === 'fix-text' ? ' quiet' : ''), again ? 'Try again' : WORD[f], again ? `Read ${nm} with Claude again` : ARIA[f](nm),
-        () => (f === 'fix-text' ? openFix(p, nm) : decide(p, f))));
+        () => (f === 'fix-text' ? openFix(p, nm) : f === 'try-again' ? start() : decide(p, f))));   // W2: a new run reads the failed files again
     }
     firstFix.set(key, row.children[0] || null);
     const more = el('div', 'run-more');
     if (editing.has(key)) more.append(editing.get(key));
-    const start = cleanStart(p.start);
-    if (start && !editing.has(key)) more.append(el('q', 'run-start', start));
+    const opening = cleanStart(p.start);
+    if (opening && !editing.has(key)) more.append(el('q', 'run-start', opening));
     if (d !== 'fix-text') more.append(row);
     if (fixes.includes('read-with-claude') && d !== 'fix-text') more.append(el('p', 'run-tokens', TOKENS));
     if (d === 'fix-text') {

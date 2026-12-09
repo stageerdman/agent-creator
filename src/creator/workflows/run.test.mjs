@@ -222,6 +222,16 @@ test("transcribing events name the file and carry progress, from 0 as the lane p
     [["t.mp3", "transcribing", 0], ["t.mp3", "transcribing", 0.4], ["t.mp3", "transcribing", 0.9], ["t.mp3", "done", undefined]]);
 });
 
+test("W2: while the speech model downloads, transcribing events say model getting until the first percent", async () => {
+  const { id } = await setup({ files: [file("t.mp3", { text: "media" })] });
+  const transcribe = async (_path, { onProgress }) => (onProgress(0.4), { text: "x", verdict: "ok" });
+  const transcriber = { ...perFile({ transcribe, probeDuration: async () => 40 }), modelReady: () => false };
+  const live = createWorkflowRunner({ store, memory: createSourceMemory({ store, readOriginal }), transcriber, builders: { knowledge: async () => ({}) }, lane: createLane(), seenOf: async () => null });
+  const events = [];
+  await live.run(id, "knowledge", { send: (type, data) => type === "file" && data.step === "transcribing" && events.push(data) });
+  assert.deepEqual(events.map((e) => [e.progress, e.model]), [[0, "getting"], [0.4, undefined]]);
+});
+
 test("a finished agent is idle after a restart; a new file makes it paused", async () => {
   const { id, run, runner } = await setup({ files: [file("a.md")] });
   await run();

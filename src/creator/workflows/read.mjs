@@ -48,10 +48,14 @@ export function createReader({ memory, transcriber, lane }) {
     if (busy) for (const file of batch) send("file", fileEvent(file, { step: "waiting", ...(busy !== label ? { behind: busy } : {}) }));
     return lane.run(label, () => {
       signal?.throwIfAborted();
+      // A first read downloads the speech model; until the first percent the
+      // file says so (W2).
+      let getting = transcriber.modelReady?.() === false;
       // Sent as the batch reaches the file, before the model warms up (note 16); then each new percent (note 15).
       const transcribing = (index, progress) => {
         const file = batch[index];
-        send("file", fileEvent(file, { step: "transcribing", etaSec: etaSecOf(durations.get(file.path)), progress }));
+        if (progress > 0) getting = false;
+        send("file", fileEvent(file, { step: "transcribing", etaSec: etaSecOf(durations.get(file.path)), progress, ...(getting ? { model: "getting" } : {}) }));
       };
       const items = batch.map((file) => ({ path: file.source, name: file.name, durationSec: durations.get(file.path) }));
       return transcriber.transcribeAll(items, { signal, traceId, onStart: (index) => transcribing(index, 0), onProgress: transcribing, onDone });
