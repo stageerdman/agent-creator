@@ -35,17 +35,17 @@ test('M2. Reduce Motion: no flash, the panel still steps aside, the hand-over at
   assert.equal(agentHref('x/y'), '/agents/x%2Fy');
 });
 
-test('M2. the hand-over runs only from an ok Create, never on load, never after a failed save', async () => {
+test('M2. the page changes only from an ok Finish, never on load, never after a failed save', async () => {
   const src = await readFile(new URL('./left-side.js', import.meta.url), 'utf8');
-  assert.equal(src.match(/handOver\(/g).length, 1, 'one call site');
-  const keep = src.slice(src.indexOf('async function keep('));
-  const body = keep.slice(0, keep.indexOf('\n  }\n'));
-  const ok = body.indexOf("line('sketcher', 'Created. You can keep changing it.')");
-  const fail = body.indexOf("line('sketcher err', 'Couldn’t create it. Try again.'); return; }");
-  assert.ok(ok > 0 && fail > ok && body.indexOf('handOver(') > fail, 'after the ok line, and the failed save returns first');
+  const fin = src.slice(src.indexOf('function offerFinish('));
+  const body = fin.slice(0, fin.indexOf('\n  }\n'));
+  const fail = body.indexOf("card.error('Couldn’t finish. Press Finish to try again.'); return; }");
+  const done = body.indexOf("chat.addEvent('Agent completed'");
+  const go = body.indexOf("go(agentHref(id) + '?tab=chat')");
+  assert.ok(fail > 0 && done > fail && go > done, 'the failed save returns first; the event line, then the page');
+  assert.equal(src.match(/go\(agentHref\(/g).length, 1, 'one way to the agent page');
   const start = src.slice(src.indexOf('function start('), src.indexOf('/* ---- the handle ---- */'));
   assert.ok(!/handOver|location|go\(/.test(start), 'a load of /new?agent=id never hands over');
-  assert.ok(/changedWhileOpen = false; heldWhole = false; closePanel\(\)/.test(body), 'closing here adds no second flash');
 });
 
 test('M1. the name lights once: from Untitled to a real name, through a turn, never while editing', () => {
@@ -113,10 +113,10 @@ test('E2. a file reaches processed 300 ms after an ok save: notice() still plays
   assert.equal(calls.notice, 1, 'one moment, one flash');
   moment.end(); flashSide(); assert.equal(calls.notice, 2, 'a load ends the moment');
   const src = await readFile(new URL('./left-side.js', import.meta.url), 'utf8');
-  assert.equal(src.match(/mark\.notice\(/g).length, 2, 'only flashSide and the hand-over flash the mark');
+  assert.equal(src.match(/mark\.notice\(/g).length, 1, 'only flashSide flashes the mark');
   assert.ok(/const flashSide = \(\) => \{ if \(mark && !moment\.quiet\(\)\) mark\.notice\(reduced\); \};/.test(src));
-  const keep = src.slice(src.indexOf('async function keep('));
-  assert.ok(keep.indexOf('moment.begin()') > 0 && keep.indexOf('moment.begin()') < keep.indexOf('handOver('), 'the gate shuts before the hand-over');
+  const fin = src.slice(src.indexOf('function offerFinish('));
+  assert.ok(fin.indexOf('moment.begin()') > 0 && fin.indexOf('moment.begin()') < fin.indexOf('go(agentHref('), 'the gate shuts before the page changes');
   assert.ok(/drop\(\); moment\.end\(\);/.test(src), 'a load opens it again');
 });
 

@@ -1,44 +1,37 @@
-// The in-chat Create card, Esc to stop and typing while Sketcher thinks
+// The in-chat Build and Finish cards (design/one-card-build.md), Esc to stop and typing while Sketcher thinks
 // (Reports/create-card-esc-queue-behaviours.md). Pure helpers, plus checks on the page's wiring.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { streamChat, stopTurns, escAction, cardLine, giveBack, showCreate } from './left-side.js';
+import { streamChat, stopTurns, escAction, giveBack, BUILD_ASK, FINISH_ASK, hasLinked } from './left-side.js';
 const HTML = readFileSync(new URL('./new-agent.html', import.meta.url), 'utf8');
 const SRC = readFileSync(new URL('./left-side.js', import.meta.url), 'utf8');
 const sse = events => events.map(([e, d]) => `event: ${e}\ndata: ${JSON.stringify(d)}\n\n`).join('');
 const fnBody = name => { const i = SRC.indexOf(`function ${name}(`); assert.ok(i >= 0, `no ${name}`); return SRC.slice(i, SRC.indexOf('\n  }\n', i)); };
 
-test('T1. no standalone Create button anywhere: Create lives only in the chat card', () => {
-  assert.doesNotMatch(HTML, /sketcher-create/);
-  assert.doesNotMatch(SRC, /sketcher-create|create\.hidden|create\.addEventListener/);
-  assert.doesNotMatch(HTML, /<button[^>]*>\s*(Create|Keep)\s*</, 'no Create or Keep button in the page markup');
-  assert.equal(SRC.match(/b\.textContent = 'Create'/g).length, 2, 'the card button, and its reset after a failed create');
-  assert.equal(SRC.match(/\/save`/g).length, 1, 'one way to create');
+test('T1. no Create anywhere: one Build card, one Finish card, one way to save', () => {
+  assert.doesNotMatch(HTML, /sketcher-create|dna-talk/);
+  assert.doesNotMatch(SRC, /offerCreate|showCreate|cardLine|'Create'/);
+  assert.doesNotMatch(HTML, /<button[^>]*>\s*(Create|Keep|Build|Finish)\s*</, 'the cards are made in script, none in the markup');
+  assert.equal(SRC.match(/\/save`/g).length, 1, 'one way to finish');
+  assert.match(HTML, /<div id="sketcher-log"[^>]*><\/div>\s*<div id="finish-slot"><\/div>\s*<form id="sketcher-form">/, 'Finish sits above the box');
 });
 
-test('T2. the card comes only from the server ready flag, after the answer, never once kept', async () => {
-  const run = async events => { let ready = false; await streamChat({ fetch: async () => new Response(sse(events)), id: 'x', message: 'hi', onReady: () => { ready = true; } }); return ready; };
-  assert.equal(await run([['delta', { text: 'Shall I create her?' }], ['ready', { type: 'ready', ready: true }], ['done', { say: 'Shall I create her?', ready: true }]]), true);
-  assert.equal(await run([['done', { say: 'Shall I create her? Press Create.', ready: false }]]), false, 'words never bring a card');
-  assert.equal(showCreate(true, true), false);
-  // In the page: offerCreate is called only after the stream ended, and only behind showCreate.
-  assert.equal(SRC.match(/offerCreate\(/g).length, 2, 'defined once, called once');
-  // ...and after the fresh agent is pulled, so the card names the agent as this turn left it.
-  assert.match(SRC, /await streamChat\([^\n]*\);\n\s+if \(showCreate\(ready, wasKept\)\) \{ await pull\(\); offerCreate\(t\.reply\); \}/);
-  // Only the newest card is live; kept → every card goes quiet (also on a DNA refresh that says kept).
-  assert.match(fnBody('offerCreate'), /^function offerCreate\(after\) \{\n\s+quietCards\(\);/);
-  assert.match(fnBody('offerCreate'), /after\.after\(card\)/, 'right under the AI message that asks');
-  assert.match(fnBody('keep'), /wasKept = true; store\['left\.kept\.' \+ id\] = '1'; quietCards\(\);/);
-  assert.match(fnBody('keep'), /if \(b\.disabled \|\| lockPhase\) return;/, 'one click, one request; nothing during a build');
-  assert.match(SRC, /store\['left\.kept\.' \+ id\] = '1'; quietCards\(\); \}/);
+test('T2. the Build card comes only from the server build-card event, after the answer', async () => {
+  const run = async events => { let p = false; await streamChat({ fetch: async () => new Response(sse(events)), id: 'x', message: 'hi', onBuildCard: () => { p = true; } }); return p; };
+  assert.equal(await run([['build-card', { card: { why: 'ok' } }], ['done', { say: 'Build?' }]]), true);
+  assert.equal(await run([['done', { say: 'Shall I build her? Press Build.' }]]), false, 'words never bring a card');
+  assert.match(SRC, /if \(proposed\) await offerBuild\(t\.reply\);/);
+  assert.equal(SRC.match(/offerBuild\(/g).length, 2, 'defined once, called once');
 });
 
-test('T3. the card line: short, names the agent, never blank', () => {
-  assert.equal(cardLine('Ada'), 'Ready to create Ada?');
-  assert.equal(cardLine(''), 'Ready to create this agent?');
-  assert.equal(cardLine('  '), 'Ready to create this agent?');
-  assert.equal(cardLine(undefined), 'Ready to create this agent?');
+test('T3. the card words and the linked-file rule', () => {
+  assert.equal(BUILD_ASK, 'We have enough knowledge to build a proper agent. Do you want to build it, or add more knowledge?');
+  assert.equal(FINISH_ASK, 'Are you satisfied with the agent?');
+  assert.equal(hasLinked(null), false);
+  assert.equal(hasLinked({ files: [] }), false);
+  assert.equal(hasLinked({ files: [{ removed: true }, { state: 'removed' }] }), false);
+  assert.equal(hasLinked({ files: [{ state: 'placed' }] }), true);
 });
 
 test('T4. typing while Sketcher thinks: the box is never locked (only a build rests it, build-moment §9); a queued line waits until its turn starts', async () => {
@@ -67,8 +60,9 @@ test('T5. Esc: stop while a turn runs or waits, close when idle, nothing when th
   assert.deepEqual(call, { url: '/api/agents/a%20b/stop', method: 'POST' });
   assert.equal(await stopTurns({ fetch: async () => new Response('{"stopped":0}'), id: 'x' }), 0);
   await assert.rejects(stopTurns({ fetch: async () => new Response('{}', { status: 404 }), id: 'x' }));
-  assert.match(SRC, /const act = escAction\(\{ open, running: turns\.length > 0 \}\); if \(!act\) return;/);
-  assert.match(SRC, /if \(act === 'stop'\) stop\(\); else closePanel\(\);/);
+  // Sketcher's turns before the build, the agent's chat after it.
+  assert.ok(SRC.includes("const act = escAction({ open, running: mode === 'agent' ? !!(chat && chat.running()) : turns.length > 0 }); if (!act) return;"));
+  assert.ok(SRC.includes("if (act === 'stop') { if (mode === 'agent') chat.stop(); else stop(); } else closePanel();"));
   assert.equal(SRC.match(/await stopTurns\(\{/g).length, 1, 'one way to stop');
   assert.equal(SRC.match(/\/stop`/g).length, 1);
 });

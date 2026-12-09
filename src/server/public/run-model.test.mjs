@@ -15,8 +15,11 @@ const plan = {
 };
 
 test('the reasons say the same as the server', () => {
-  for (const [reason, words] of Object.entries(WHY)) assert.equal(words, serverWhy(reason), reason);
+  for (const reason of Object.keys(WHY)) {
+    for (const path of ['x.key', 'notes/Deck.KEY', 'noext', '']) assert.equal(whyOf(reason, path), serverWhy(reason, path), `${reason} ${path}`);
+  }
   assert.equal(whyOf('something-new'), serverWhy('something-new'));
+  assert.equal(whyOf('not-readable-yet', 'a/x.key'), "Can't read .key files yet · still on this Mac");
 });
 
 test('time reads plainly', () => {
@@ -96,6 +99,16 @@ test('row notes: each step and mark', () => {
   assert.equal(m.rowNote('b.mp4').text, 'Text ready');
 });
 
+test('G20: a file read from its first sound track only gets a quiet note with Leave out, still there once done', () => {
+  const m = runModel({ now: clock() });
+  m.apply('plan', plan);
+  m.apply('file', { path: 'b.mp4', step: 'done', level: 'ok', firstTrackOf: 2 });
+  const note = { text: 'Has 2 sound tracks · only the first was read', leaveOut: true };
+  assert.deepEqual(m.rowNote('b.mp4'), note);
+  m.apply('done', {});
+  assert.deepEqual(m.rowNote('b.mp4'), note);
+});
+
 test('paused, with and without an error', () => {
   const m = runModel({ now: clock() });
   m.apply('plan', plan);
@@ -145,7 +158,7 @@ test('building and done', () => {
   m.apply('step', { name: 'embedding', done: 12, total: 18 });   // G21
   assert.equal(m.line().text, 'Learning… 12 of 18');
   m.apply('done', {});
-  assert.deepEqual(m.line(), { text: 'Built · 5 files · 1 had no text', action: null, done: true });
+  assert.deepEqual(m.line(), { text: '1 had no text', action: null, done: true });
   assert.equal(m.rowNote('a.mp3'), null);
 });
 
@@ -209,7 +222,7 @@ test('the one Build: Building · n files · time · on this Mac, then Transcribi
   m.apply('category', { category: 'instructions', state: 'done' });
   assert.equal(m.line().text, 'Writing Knowledge · 2 files');
   m.apply('done', {});
-  assert.deepEqual(m.line(), { text: 'Built · 3 files · 1 had no text', action: null, done: true });
+  assert.deepEqual(m.line(), { text: '1 had no text', action: null, done: true });
 });
 
 test('the Build never waits over a run: wait() is ignored once it started', () => {

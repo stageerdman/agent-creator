@@ -3,11 +3,12 @@
 // the icons. Run by tauri.conf.json's beforeBuildCommand.
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { writeIcon } from "./make-mac-icon.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const app = `${root}dist/stage/app`;
 const icons = `${root}src-tauri/icons`;
+// The app's logo, as designed (design/logo/README.md); remade there by design/logo/build.sh.
+const logo = `${root}design/logo`;
 
 rmSync(app, { recursive: true, force: true });
 mkdirSync(app, { recursive: true });
@@ -18,8 +19,8 @@ stageDependencies(readPackage(root).dependencies);
 writeFileSync(`${app}/node-path`, process.execPath);
 
 mkdirSync(icons, { recursive: true });
-writeIcon(`${icons}/icon.icns`);
-writeIcon(`${icons}/icon.png`);
+cpSync(`${logo}/AgentCreator.icns`, `${icons}/icon.icns`);
+cpSync(`${logo}/png/agent-creator-1024.png`, `${icons}/icon.png`);
 
 console.log(`stage-mac-app: staged ${app}`);
 

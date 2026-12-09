@@ -8,8 +8,9 @@ import { Stopped } from "../errors.mjs";
 import { createSingleFlight } from "../singleFlight.mjs";
 import { levelOf } from "../sourceText/marks.mjs";
 import { createCutTracker, isAbort } from "./cut.mjs";
-import { gateKind, isWorkflowBuilt, needsReading, requireWorkflow, workflowFiles } from "./gate.mjs";
+import { gateKind, isWorkflowBuilt, needsReading, requireWorkflow, workflowFiles, WORKFLOWS } from "./gate.mjs";
 import { createPhases } from "./phases.mjs";
+import { changedOriginals, seenOnDisk } from "./read.mjs";
 
 // What the screen can rejoin: running (plan, each file's step) | stopped
 // (plan, problems) | done. Paused and idle come from the files (statusOnDisk).
@@ -19,7 +20,8 @@ function tracked(statuses, key, send) {
   statuses.set(key, now);
   const tell = (type, data) => {
     if (type === "plan") now.plan = data;
-    if (type === "file") (now.files[data.path] = data), cut.follow(data);
+    if (type === "file") (now.files[data.path] = data), cut.follow(data), STEP_PHASE[data.step] && (now.doing = STEP_PHASE[data.step]);
+    if (type === "step") now.building = true;
     if (type === "problems") statuses.set(key, { ...now, state: "stopped", problems: data.problems });
     if (type === "done") statuses.set(key, { state: "done" });
     send(type, data);
@@ -27,25 +29,44 @@ function tracked(statuses, key, send) {
   return { tell, cutOff: cut.cutOff };
 }
 
+const STEP_PHASE = { transcribing: "transcribing", reading: "reading", "reading-with-claude": "reading", waiting: "waiting" };
+
+// F1.3 (contract note 12): the one word Home shows for a run, from what is in
+// memory and the saved record only (it is asked every 5 s, so no disk reads).
+// → { run: "transcribing" | "reading" | "waiting" | "building" | "gate" | "paused", need? } | null.
+// A run that started but hasn't named a file yet says reading. From the saved
+// files alone, paused means some but not all of them have text (after a quit).
+export function phaseOf(now, onDisk = null) {
+  if (now?.state === "running") return { run: now.building ? "building" : now.doing ?? "reading" };
+  if (now?.state === "stopped") return { run: "gate", need: now.problems?.length ?? 0 };
+  if (onDisk?.state !== "paused") return null;   // built: nothing to say, as status() does
+  if (now?.state === "paused") return { run: "paused" };
+  return onDisk.done > 0 && onDisk.done < onDisk.total ? { run: "paused" } : null;
+}
+
 const PAUSED_MESSAGE = "The run stopped: something went wrong. Continue to try again.";
 
 // No run in memory (or it broke off, or the app restarted): paused while a
 // file has no text, has a problem, or changed since the last finished build.
-export function statusOnDisk(id, record, name) {
-  if (isWorkflowBuilt(id, record, name)) return { state: "idle" };
+// `changed`: paths whose original changed on disk since its read (G18).
+export function statusOnDisk(id, record, name, changed = []) {
+  if (!changed.length && isWorkflowBuilt(id, record, name)) return { state: "idle" };
   const files = workflowFiles(record.files ?? [], name);
+  const isRead = (file) => !needsReading(file, null) && !changed.includes(file.path);
   // The plan lets a reopened screen draw each file's state at once (note 17).
   const shown = files.map((file) => ({
     path: file.path, name: file.name, kind: gateKind(file.path),
-    ...(!needsReading(file, null) ? { level: levelOf(file.text) } : {}),
+    ...(isRead(file) ? { level: levelOf(file.text) } : {}),
   }));
-  return { state: "paused", done: files.filter((file) => !needsReading(file, null)).length, total: files.length, plan: { files: shown } };
+  const noted = changed.length ? { changed: changed.length } : {};
+  return { state: "paused", done: files.filter(isRead).length, total: files.length, plan: { files: shown }, ...noted };
 }
 
 // `phases` (phases.mjs) may be shared with the Build; else made from the rest:
 // { memory, transcriber, builders, lane, seenOf }.
 export function createWorkflowRunner({ store, phases, ...deps }) {
   const { read, finish } = phases ?? createPhases({ store, ...deps });
+  const seenOf = deps.seenOf ?? seenOnDisk;
   const flights = createSingleFlight();
   const statuses = new Map();
   const controllers = new Map();
@@ -81,7 +102,9 @@ export function createWorkflowRunner({ store, phases, ...deps }) {
   async function status(id, name) {
     const now = statuses.get(`${id}:${requireWorkflow(name)}`);
     if (now?.state === "running" || now?.state === "stopped") return now;
-    const disk = statusOnDisk(id, await store.loadAgent(id), name);
+    const record = await store.loadAgent(id);
+    const changed = await changedOriginals(workflowFiles(record.files ?? [], name), seenOf);
+    const disk = statusOnDisk(id, record, name, changed);
     if (disk.state === "idle") return now?.state === "done" ? now : disk;
     return { ...disk, ...(now?.error ? { error: now.error } : {}), ...(now?.cut ? { cut: now.cut } : {}) };
   }
@@ -103,5 +126,12 @@ export function createWorkflowRunner({ store, phases, ...deps }) {
     },
 
     status,
+
+    // F1.3: the agent's one run word across its workflows (a running one first).
+    phase(record) {
+      const all = WORKFLOWS.map((name) => phaseOf(statuses.get(`${record.id}:${name}`), statusOnDisk(record.id, record, name)));
+      const rank = ["transcribing", "reading", "waiting", "building", "gate", "paused"];
+      return all.filter(Boolean).sort((a, b) => rank.indexOf(a.run) - rank.indexOf(b.run))[0] ?? null;
+    },
   };
 }

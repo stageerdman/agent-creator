@@ -2,7 +2,7 @@
 // material). One folder per agent, `<home>/agents/<id>/agent.json`, so P3
 // can later keep the agent's materials next to it.
 //
-// Record: { id, draft, sessionId, promptId?, handEdited, handLines?, files?, skills?, chat?, talk?, talks?, openTalk?, look?, createdAt, updatedAt }.
+// Record: { id, draft, sessionId, promptId?, handEdited, handLines?, files?, skills?, chat?, talk?, talks?, openTalk?, look?, createdAt, updatedAt, savedAt? }.
 // `look` is the face the Identity panel chose: { seed, traits } (look.mjs).
 // `talks`/`openTalk` index the talks with the kept agent (talks/talkBook.mjs);
 // their lines live in `talks/<talkId>.json`.
@@ -80,7 +80,7 @@ export function createAgentStore({ home = defaultHome(), now = () => new Date() 
     // Fields left out stay as they are.
     // `instructionsFrom`: { files, lines } the persona build wrote the instructions from.
     // `workflows`: { [name]: feed fingerprint of its last build } (workflows/run.mjs).
-    // `build`: { state, category, updatedAt } of the last Build (build/build.mjs).
+    // `build`: { state, category, startedAt, endedAt?, updatedAt } of the last Build (build/build.mjs).
     saveDraft: (id, { draft, sessionId, promptId, handEdited, handLines, files, skills, chat, talk, talks, openTalk, look, instructionsFrom, workflows, build }) =>
       update(id, definedOnly({ draft, sessionId, promptId, handEdited, handLines, files, skills, chat, talk, talks, openTalk, look, instructionsFrom, workflows, build })),
 
@@ -114,9 +114,10 @@ export function createAgentStore({ home = defaultHome(), now = () => new Date() 
       await rm(await textFileOf(id, rel), { force: true });
     },
 
+    // `savedAt` is the first save only: saving again never moves it.
     async markSaved(id) {
       const record = await loadAgent(id);
-      return update(id, { draft: markKept(record.draft) });
+      return update(id, { draft: markKept(record.draft), savedAt: record.savedAt ?? now().toISOString() });
     },
 
     // Removes the agent's whole folder. Only our own folder: the user's

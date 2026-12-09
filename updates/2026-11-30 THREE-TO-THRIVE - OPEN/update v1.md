@@ -56,8 +56,9 @@ one problem for the whole run, not one per file.
 
 ### Transformers
 
-- `src/creator/sourceText/transcribe.mjs`: one `parakeet-mlx transcribe` call
-  per file, JSON output, `--local-attention`. Binary from env
+- `src/creator/sourceText/transcribe.mjs`: one `parakeet-mlx` process per
+  run (all of its media files, model loaded once, G15), JSON output,
+  `--local-attention`, run directly, not through `python -m` (W4). Binary from env
   `AGENT_CREATOR_PARAKEET`, else `/Users/stage/dev/transcriber/.venv/bin/parakeet-mlx`;
   `PATH` gets `/opt/homebrew/bin`. Duration from `ffprobe` first (for the
   timeout and the time estimate). **A file is judged by whether its JSON file
@@ -287,7 +288,12 @@ F5. **Check with people.** Five first-time users (one on battery, one in a
 Order: F1 → F2 → F3 → F4 → F5. F1 comes first because nothing else can be
 found until the run is on screen. F4 can be built alongside F2-F3.
 
-Status: - [ ] F1  - [ ] F2  - [ ] F3  - [ ] F4  - [ ] F5
+Status (2026-12-09, after the end-to-end check):
+
+- [x] F1  - [x] F3
+- [ ] F2: Rauno, D1: the agent page's line names the verb and the file (`Transcribing x on this Mac · 5 of 19 …`), as `/new` does.
+- [ ] F4: Rauno, P4: Home rows say the word for a whole-agent Build too (`n need you`, `Paused` after a disk change); `GET /api/agents` gives `run: null` today.
+- [ ] F5: needs five real first-time users.
 
 ## Not doing (from the research)
 
@@ -322,8 +328,47 @@ Still open:
 
 ## Status
 
-- [x] Phase 1  - [x] Phase 2  - [x] Phase 3  - [x] Phase 4  - [x] Phase 5
-- [ ] Phase 6  - [ ] Phase 7  - [ ] Phase 8  - [ ] Phase 9
+Ticked from the end-to-end check on 2026-12-09 (`Reports/three-to-thrive-e2e-check.md`,
+Columbo; `Reports/three-to-thrive-e2e-ui-check.md`, Jony; sign-off
+`Reports/three-to-thrive-e2e-signoff.md`). P = Columbo's problems, D = Jony's.
+All three workflows finished on a real mixed folder; the open boxes are unfixed problems.
+
+- [x] Phase 1  - [x] Phase 2  - [x] Phase 3  - [x] Phase 5
+- [ ] Phase 4: Uncle Bob, P8: after a whole Build each workflow's `GET` says done, not `idle`; P7: skill files marked processed after the skills step.
+- [ ] Phase 6: Rauno, P1: after a drop the Sketcher opens by itself with one line ("I'll sort these for you"). Uncle Bob, P3: a skill route in the Sketcher's file tool, so Skills can be started by asking.
+- [ ] Phase 7: Rauno, D1 (verb + file on the agent page), D2 (cut names at 28, full name in `title`), P9 (`1 file changed · Build to read it again` + mark the row), P2 (no `Agent built` before a Build), P5 (`about 1–2 min`), D5 (1 px rule under the sticky line).
+- [ ] Phase 8: Rauno, P6 (count only files with text, `8 have text · 2 left out`, and show the left-out rows), D3 (`taken out` from the row's `where`), D4 (`No text · [why]`, not `gave no text`). Uncle Bob + Rauno, D6 (drop `· left out` from the why-lines). Uncle Bob, P10 (Sketcher says `Build`, not `Create`: `creatorPrompt.mjs:84`).
+- [ ] Phase 9: Columbo, after Phases 4 and 6-8: `npm test` green, Mac app rebuilt and installed, feature shipped.
+- Phases 6-8 were built as the one-card Build (UI commits 31795b9, 8aa5ba5,
+  7420a5c, a99a916, 6f3ef8d, 3192b6a); the boxes above are open for the fixes only.
+- Findability: F1 and F3 work; F2 and F4 have one fix each; F5 (the check with five people) is open.
+  2026-12-09: the run line sits in the agent page's header above the tabs
+  (sticky), and at the gate Continue or `n need you` opens DNA first (F1.2).
+  Home rows show the run's one word (`Transcribing…` · `Reading…` ·
+  `Waiting…` · `Paused` · `[n] need you` · `Learning…`) and ask every 5 s
+  while visible (F1.3, F4.1). A dropped stream rejoins and never shows Paused
+  while the app is still working (F4.3). Design F5/B13: in the Mac app the
+  `/new` circle opens one Mac dialog for files and folders (files only if
+  that dialog can't open). B14 was closed by G2. The checks are scripted
+  DOM and server tests (`findability.test.mjs` and others); no real people
+  have tried it yet, and the files-and-folders dialog has not been opened
+  on a Mac by hand.
+
+### Server ids from the decided fixes (2026-12-09 logic check)
+
+`Reports/three-to-thrive-gaps-and-decided-fixes.md`. Each is green in
+`npm test`, with no `todo` left in `src/creator/workflows/logic-check.test.mjs`.
+
+- [x] **I**: text breaks for files outside Knowledge fixed.
+- [x] **G17**: Undo of a removed file goes through the run and skips files that already have text.
+- [x] **G10 / G16 / G25**: Paused is worked out from the files on disk. Closing the page only stops watching; Stop really stops the run.
+- [x] **G15**: one Parakeet process per run, so the model loads once (378df4e, 5681656).
+- [x] **W4**: Parakeet is called directly, with a live smoke test on two 2-second clips (378df4e, 32aebc6).
+- [x] **G18**: a new version with no text keeps the old text and gets a quiet note. On page open, the status sees originals changed
+  on disk (`GET …/build` → not `built`, with `changed: n`; a workflow
+  is `paused`, not `idle`). **Change from the decided fix:** they are re-read when
+  the user presses Build, not by themselves. Build Moment (X8) says only a
+  click starts a build.
 
 ### Phase 1 numbers (live, this Mac, 2026-11-30)
 

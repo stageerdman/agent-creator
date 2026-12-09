@@ -1,5 +1,8 @@
 # Loop video: shot-by-shot script
 
+> **Replaced on 3 Dec by `loop-video-script-v2.md`** (5 calm shots, one thing and one line each). This v1 is
+> kept for its look rules and history. Don't build from its shot list.
+
 Steve, 2026-12-01. For **Shutter**. Roadmap and series rules: `update v1.md` in this folder.
 
 **Headline:** *Drop in a life's work. Talk to it.*

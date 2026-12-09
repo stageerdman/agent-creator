@@ -23,7 +23,15 @@ test("append: the first lines make an open talk titled from what you said", asyn
   assert.equal(talk.title, "Should I take the job…");
   assert.equal(talk.count, 2);
   assert.deepEqual(await book.list(id), { open: talk.id, talks: [talk] });
-  assert.deepEqual(await book.openLines(id), said("Should I take the job offer now?"));
+  const lines = await book.openLines(id);
+  assert.deepEqual(lines.map(({ who, text }) => ({ who, text })), said("Should I take the job offer now?"));
+  assert.ok(lines.every((line) => line.at === lines[0].at && !Number.isNaN(Date.parse(line.at))), "each line is stamped `at`");
+});
+
+test("append keeps an `at` a line brings with it", async () => {
+  const { book, id } = await setup();
+  await book.append(id, [{ who: "you", text: "hi", at: "2026-01-01T00:00:00.000Z" }]);
+  assert.equal((await book.openLines(id))[0].at, "2026-01-01T00:00:00.000Z");
 });
 
 test("start reuses an empty open talk; append to an older talk moves it up and opens it", async () => {

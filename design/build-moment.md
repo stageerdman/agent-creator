@@ -94,6 +94,10 @@ The link between a file and its category is **where its fly sits**. No hue, no l
 
 ## 4. The Build card
 
+> **Replaced by `design/one-card-build.md` §1.1, §2** (2026-12-01): the card is now one sentence and one big green
+> `Build`; no title, rows, counts or time line; pressed → `Build started` → `Agent built` event line; no `Replaced below`
+> (the older card is removed). When it is offered (below) still holds.
+
 ### 4.1 When it shows
 
 - **The Sketcher offers it at the end of its first sorting turn** once ≥ 1 file is linked (X5), so the common path
@@ -212,11 +216,19 @@ Three signs, **all in one frame**, when the server says the build finished:
 
 No All lit, no celebration (X2). The roosts already lit up one by one as they were written.
 
+> **Sign 3 replaced by `design/one-card-build.md` §3.1–§3.2** (2026-12-01): the screen is paced by a display queue, then
+> the left side hands over to a chat with the new agent; `Create` is gone (the Finish card replaces it). **Sign 2 replaced too** (Eraser's Q-4 call): no `Built · n files`;
+> the event line `Agent built` is the one finish sign, and the run spot keeps only `[n] had no text` when files failed.
+> Sign 1 stays.
+
 **Mid-build drops (B10):** born in the meadow as `waiting`, never blink, never kindle, never join this build. The line adds
 `· 2 wait for the next build`. After Built, they're ordinary gathering files: the Sketcher may link them and offer a new
 card, and that build only does files that don't have text yet (Q-E, simplest choice).
 
 ## 9. Locked chat and Create during a build
+
+> **The Create parts are replaced by `design/one-card-build.md` §10** (`Create` and `after the build` are removed). The
+> chat lock and its two placeholder lines stay (§2.3 there).
 
 Locked from the click on `Build` until the server's finish, **including Paused and after a reopen**.
 

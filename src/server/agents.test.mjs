@@ -213,10 +213,12 @@ test("talk: the agent itself answers, streams delta+done with what it used, and 
 
   const after = await json("GET", `/api/agents/${id}`);
   assert.deepEqual([after.draft, after.files, after.chat], [before.draft, before.files, before.chat]);
-  assert.deepEqual(after.talk, [
+  assert.deepEqual(after.talk.map(({ at: _at, ...line }) => line), [
     { who: "you", text: '{"skills":["Plan a run","Ghost"],"files":["nope"],"passages":[1,7]}' },
     { who: "agent", text: "From your notes:", used: events.at(-1).data.used, sources: events.at(-1).data.sources },
   ]);
+  const [asked, answered] = after.talk.map((line) => line.at);
+  assert.ok(asked <= answered, "the user's line is stamped when asked, the agent's when it answered");
 });
 
 test("talk: earlier lines go in the message; a missing agent is 404, an empty message 400", async () => {
@@ -300,7 +302,8 @@ test("GET /api/agents items carry createdAt for the home's age and order", async
   await json("PUT", `/api/agents/${id}/draft`, { name: "Dated" });
   const row = (await json("GET", "/api/agents")).find((a) => a.id === id);
   assert.ok(row.createdAt && !Number.isNaN(Date.parse(row.createdAt)));
-  assert.deepEqual(Object.keys(row).sort(), ["createdAt", "dna", "draft", "id", "isDraft", "updatedAt"]);
+  assert.deepEqual(Object.keys(row).sort(), ["createdAt", "dna", "draft", "id", "isDraft", "run", "updatedAt"]);
+  assert.equal(row.run, null, "F1.3: no run, no state word");
   assert.deepEqual(row.dna, []);
   await json("POST", `/api/agents/${id}/files`, { files: [{ path: "notes/a.md", size: 7 }] });
   const [file] = (await json("GET", "/api/agents")).find((a) => a.id === id).dna;
@@ -313,7 +316,7 @@ test("POST /leave saves the pending words; Home lists the agent as a draft to re
   const id = await newAgent();
   const row = await json("POST", `/api/agents/${id}/leave`, { name: "Left Behind" });
   assert.deepEqual([row.id, row.isDraft, row.draft.name, row.draft.status], [id, true, "Left Behind", "draft"]);
-  assert.deepEqual((await json("GET", "/api/agents")).find((a) => a.id === id), row);
+  assert.deepEqual((await json("GET", "/api/agents")).find((a) => a.id === id), { ...row, run: null });
   const opened = await json("GET", `/api/agents/${id}`);
   assert.deepEqual([opened.isDraft, opened.draft.name], [true, "Left Behind"]);
   await json("POST", `/api/agents/${id}/save`);
@@ -384,7 +387,6 @@ test("G4/F14: talk answers a created agent, names only what it has, and keeps th
   scenario = "creator-patch";
   await chat(id, '{"name":"Tony","persona":"You are loud.","instructions":"Coach daily."}');
   scenario = "talk-used";
-  assert.equal((await call("POST", `/api/agents/${id}/talk`, { message: "hi" })).status, 400, "a draft can't talk yet");
   await call("POST", `/api/agents/${id}/save`);
   assert.equal((await talk(id, "{}")).at(-1).event, "done");
   const saved = await json("GET", `/api/agents/${id}`);

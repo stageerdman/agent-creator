@@ -13,6 +13,7 @@ import { CantExtract } from "../errors.mjs";
 import { sourcesOf } from "../knowledge/sources.mjs";
 import { createLane } from "../sourceText/lane.mjs";
 import { createSourceMemory } from "../sourceText/memory.mjs";
+import { perFile } from "../sourceText/testing/perFileTranscriber.mjs";
 import { runModel } from "../../server/public/run-model.js";
 import { decide, problemsOf } from "./gate.mjs";
 import { createWorkflowRunner } from "./run.mjs";
@@ -35,7 +36,7 @@ function fakeTranscriber(outcomes = {}) {
     if (answer === "ok") return { text: `words of ${path}`, verdict: "ok" };
     throw new CantExtract(path, answer);
   };
-  return { calls, transcribe, probeDuration: async () => 60 };
+  return perFile({ calls, transcribe, probeDuration: async () => 60 });
 }
 
 async function setup({ files, outcomes, knowledge = async () => ({}) }) {

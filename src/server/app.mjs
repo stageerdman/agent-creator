@@ -16,6 +16,7 @@ import { mockRoutes } from "./routes/mock.mjs";
 import { personaRoutes } from "./routes/persona.mjs";
 import { sketcherRoutes } from "./routes/sketcher.mjs";
 import { pickFolderRoute } from "./routes/pickFolder.mjs";
+import { macShellRoutes } from "./routes/macShell.mjs";
 import { talkRoutes } from "./routes/talks.mjs";
 import { usageRoutes } from "./routes/usage.mjs";
 import { workflowRoutes } from "./routes/workflows.mjs";
@@ -29,7 +30,7 @@ import { createLogger, newTraceId } from "../log/logger.mjs";
 const log = createLogger("server");
 const PUBLIC = new URL("./public/", import.meta.url);
 // Every script the page imports; a module missing here 404s and the page stays blank.
-const PAGE_MODULES = ["agent-list", "firefly-gather", "firefly-orbit", "fireflies-dna", "file-intake", "creation-screen", "left-side", "new-agent", "markdown", "agent-page", "quality-view", "capability-view", "level-menu", "inline-field", "file-row", "dna-view", "run-view", "run-model", "run-flies", "breath", "run-card", "run-notify", "post-stream", "home-button", "settings", "settings-corner", "settings-tabs", "consumption", "dna-talk", "mock-data", "know-view", "identity-view", "icon-mock", "characters-mock", "share-view", "one-panel", "delete-agent", "card-menu", "export-import-mock", "chat-history-mock", "folder-card", "folders-section", "build-card"];
+const PAGE_MODULES = ["agent-list", "firefly-gather", "firefly-orbit", "fireflies-dna", "file-intake", "creation-screen", "left-side", "new-agent", "markdown", "agent-page", "quality-view", "capability-view", "level-menu", "inline-field", "file-row", "dna-view", "run-view", "run-model", "run-flies", "breath", "run-card", "run-notify", "post-stream", "home-button", "settings", "settings-corner", "settings-tabs", "consumption", "mock-data", "know-view", "identity-view", "icon-mock", "characters-mock", "share-view", "one-panel", "delete-agent", "card-menu", "export-import-mock", "ask-card", "agent-chat", "folder-card", "folders-section"];
 
 function staticFile(name, contentType) {
   return async (_req, res) => {
@@ -40,8 +41,9 @@ function staticFile(name, contentType) {
 
 // `embedder` and `transcriber` default to the local models (agents.mjs); tests pass fakes.
 // `picker` swaps the Finder dialog's runner in tests (pickFolder.mjs).
+// `shell`: { inApp } inside the Mac app (main.mjs), plus a fake osascript runner in tests (macShell.mjs).
 // Every AI call goes through the metered engine, so each one lands in the usage book.
-export function createApp(engine, { store = createAgentStore(), embedder, transcriber, picker } = {}) {
+export function createApp(engine, { store = createAgentStore(), embedder, transcriber, picker, shell } = {}) {
   const book = createUsageBook({ home: store.home });
   const metered = meterEngine(engine, book);
   const agents = createAgents({ store, engine: metered, embedder, transcriber });
@@ -56,6 +58,10 @@ export function createApp(engine, { store = createAgentStore(), embedder, transc
     // The home's mock sets (0, 1, 10, 50), in the real /api/agents shape: `/?demo=50`.
     // The one screen background every page links first (Reports/launch-and-glass.md).
     "GET /app-background.css": staticFile("app-background.css", "text/css; charset=utf-8"),
+    // The app's logo in the tab: the hand-drawn 16 and 32 px marks (copies of design/logo/png).
+    "GET /favicon-16.png": staticFile("favicon-16.png", "image/png"),
+    "GET /favicon-32.png": staticFile("favicon-32.png", "image/png"),
+    "GET /favicon.ico": staticFile("favicon-32.png", "image/png"),
     "GET /mock/home/:count": async (_req, res, { params }) => sendJson(res, 200, homeAgents(params.count).map(summary)),
     ...Object.fromEntries(PAGE_MODULES
       .map((name) => [`GET /${name}.js`, staticFile(`${name}.js`, "text/javascript; charset=utf-8")])),
@@ -72,6 +78,7 @@ export function createApp(engine, { store = createAgentStore(), embedder, transc
     ...qualityRoutes(agents),
     ...sketcherRoutes(agents),
     ...pickFolderRoute(picker),
+    ...macShellRoutes(shell),
     ...workflowRoutes(agents),
     ...buildRoutes(agents),
   };

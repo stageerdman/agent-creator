@@ -5,9 +5,10 @@
 //
 // A decision lives on the file, so it holds for the whole agent (not per
 // workflow): `decision: { fix, by: "user" | "ai" }`. Keep turns a doubtful
-// mark into "ok" and remembers the reason in `kept`; leave-out only flags the
-// file, and since no builder takes a copy whose mark isn't "ok", it is out of
-// every workflow. A new copy clears both (sourceText/memory.mjs freshMark).
+// mark into "ok" and remembers the reason in `kept`; leave-out flags the
+// file (and turns an "ok" mark into "first-track-only", kept likewise), and
+// since no builder takes a copy whose mark isn't "ok", it is out of every
+// workflow. A new copy clears both (sourceText/memory.mjs freshMark).
 
 import { createHash } from "node:crypto";
 import { BadInput } from "../errors.mjs";
@@ -49,7 +50,7 @@ export function gateKind(path) {
 function problemOf(file, start) {
   if (isLeftOut(file)) return null;
   const level = levelOf(file.text);
-  if (level === "ok") return null;
+  if (level === "ok" || level === "left-out") return null;
   const reason = level === "pending" ? "no-copy" : file.text;
   return {
     path: file.path, name: file.name, kind: gateKind(file.path), level: level === "doubtful" ? "doubtful" : "failed",
@@ -79,14 +80,18 @@ export const AI_FIXES = ["keep", "leave-out"];
 function decided(file, fix, by) {
   const level = levelOf(file.text);
   if (fix === "keep" && level === "doubtful") return { ...file, text: "ok", kept: file.text, decision: { fix, by } };
+  // A read file whose sound tracks couldn't be mixed may be left out too
+  // (G20): like keep in reverse, its "ok" mark goes, so no builder takes it.
+  if (fix === "leave-out" && level === "ok" && file.firstTrackOf) {
+    return { ...file, text: "first-track-only", kept: file.text, decision: { fix, by } };
+  }
   if (fix === "leave-out" && (level === "doubtful" || level === "failed")) return { ...file, decision: { fix, by } };
   if (fix === "undo" && file.decision) return undone(file);
   return null;
 }
 
-function undone({ decision, kept, ...file }) {
-  return decision.fix === "keep" && kept ? { ...file, text: kept } : file;
-}
+// Undo puts back the mark keep or leave-out replaced (remembered in `kept`).
+const undone = ({ decision, kept, ...file }) => (kept ? { ...file, text: kept } : file);
 
 // Applies one fix to `paths`. The user's fix must fit each file (BadInput
 // otherwise); the AI's is skipped where it doesn't fit, and it never changes

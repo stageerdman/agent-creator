@@ -8,9 +8,9 @@ import { FAILED } from './file-row.js';
 
 export const CLAUDE_FAILED = 'Claude couldn’t read it';   // G5: then `Try again` · `Leave out`
 const BUSY = { keep: 'Using it…', 'leave-out': 'Leaving out…', 'read-with-claude': 'Reading with Claude…', undo: 'Putting back…' };
-const FIXES = ['keep', 'read-with-claude', 'leave-out', 'fix-text'];
-const WORD = { keep: 'Use it', 'read-with-claude': 'Read with Claude', 'leave-out': 'Leave out', 'fix-text': 'Fix text' };
-const ARIA = { keep: n => `Use it: ${n}`, 'read-with-claude': n => `Read ${n} with Claude`, 'leave-out': n => `Leave out ${n}`, 'fix-text': n => `Fix text of ${n}` };
+const FIXES = ['try-again', 'keep', 'read-with-claude', 'leave-out', 'fix-text'];
+const WORD = { 'try-again': 'Try again', keep: 'Use it', 'read-with-claude': 'Read with Claude', 'leave-out': 'Leave out', 'fix-text': 'Fix text' };
+const ARIA = { 'try-again': n => `Try ${n} again`, keep: n => `Use it: ${n}`, 'read-with-claude': n => `Read ${n} with Claude`, 'leave-out': n => `Leave out ${n}`, 'fix-text': n => `Fix text of ${n}` };
 const TOKENS = 'Sends the pages to Claude. Uses your Claude plan.';
 const OUT = 'taken out of Knowledge · still on this Mac · ';
 const ACT_WORDS = { stop: 'Stop', continue: 'Continue', resume: 'Resume' };
@@ -18,7 +18,8 @@ const ACT_WORDS = { stop: 'Stop', continue: 'Continue', resume: 'Resume' };
 /* line: the <p> under the part's title. list: the <ul> of rows. rowFor(path) → a fileRow (file-row.js) or null;
  * addRow(file) → a new row for a file the list doesn't have yet. onDone({ read, out }): the run finished. */
 export function mountRun({ doc = document, fetch, url, name = 'knowledge', line, list, rowFor, addRow = () => null,
-  now = Date.now, win = doc.defaultView, onDone = () => {}, showDone = false, onChange = () => {}, path = '/workflows/' + name, build = false }) {   // onChange(model): after every draw
+  now = Date.now, win = doc.defaultView, onDone = () => {}, showDone = false, onChange = () => {}, path = '/workflows/' + name, build = false, reveal = () => {} }) {   // onChange(model): after every draw
+  // reveal(): F1.2, show the rows (select DNA) before focus jumps to the first fix.
   const el = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const button = (cls, text, aria, on) => { const b = el('button', cls, text); b.type = 'button'; if (aria) b.setAttribute('aria-label', aria); b.addEventListener('click', on); return b; };
   const call = async (method, path, body) => {
@@ -33,6 +34,8 @@ export function mountRun({ doc = document, fetch, url, name = 'knowledge', line,
   const words = el('span', 'run-words');
   const act = button('act run-act', '', null, () => onAct());
   line.replaceChildren(words, act);
+  // F1.2: the words `2 need you` are a pointer target for the same action as Continue (no role, no tab stop).
+  words.addEventListener('click', () => { const l = m.line(); if (l && l.ready === false) onAct(); });
 
   let ctl = null, active = null, again = false, tick = 0, ordered = false;
   let busy = new Map(), err = new Map(), noClaude = new Set(), editing = new Map(), drawn = new Map(), firstFix = new Map();
@@ -48,9 +51,11 @@ export function mountRun({ doc = document, fetch, url, name = 'knowledge', line,
   const note = (text, cls = '') => el('span', 'row-note' + (cls ? ' ' + cls : ''), text);
   const alert = text => { const s = note(text, 'err'); s.setAttribute('role', 'alert'); return s; };
 
-  function noteNodes(n) {
+  function noteNodes(n, path, nm) {
     const nodes = [note(n.text, n.strong ? 'strong' : '')];
     if (n.bar != null) { const track = el('span', 'run-time'), fill = el('span', 'run-fill'); fill.style.width = Math.round(n.bar * 1000) / 10 + '%'; track.append(fill); nodes.push(track); }
+    if (n.leaveOut) nodes.push(note(' · '), button('row-verb', 'Leave out', `Leave out ${nm}`, () => leaveOut(path)));
+    if (n.leaveOut && err.has(path)) nodes.push(alert(' ' + err.get(path)));
     return nodes;
   }
 
@@ -75,13 +80,13 @@ export function mountRun({ doc = document, fetch, url, name = 'knowledge', line,
     for (const f of fixes) {
       const again = claudeErr && f === 'read-with-claude';
       row.append(button('fix' + (f === 'fix-text' ? ' quiet' : ''), again ? 'Try again' : WORD[f], again ? `Read ${nm} with Claude again` : ARIA[f](nm),
-        () => (f === 'fix-text' ? openFix(p, nm) : decide(p, f))));
+        () => (f === 'fix-text' ? openFix(p, nm) : f === 'try-again' ? start() : decide(p, f))));   // W2: a new run reads the failed files again
     }
     firstFix.set(key, row.children[0] || null);
     const more = el('div', 'run-more');
     if (editing.has(key)) more.append(editing.get(key));
-    const start = cleanStart(p.start);
-    if (start && !editing.has(key)) more.append(el('q', 'run-start', start));
+    const opening = cleanStart(p.start);
+    if (opening && !editing.has(key)) more.append(el('q', 'run-start', opening));
     if (d !== 'fix-text') more.append(row);
     if (fixes.includes('read-with-claude') && d !== 'fix-text') more.append(el('p', 'run-tokens', TOKENS));
     if (d === 'fix-text') {
@@ -110,7 +115,7 @@ export function mountRun({ doc = document, fetch, url, name = 'knowledge', line,
 
   function render() {
     const l = m.line();
-    line.hidden = !l || (!!l.done && !showDone);   // §3.1: Knowledge's line goes away when done; the /new card keeps `Done · n files`
+    line.hidden = !l || !l.text || (!!l.done && !showDone);   // §3.1: Knowledge's line goes away when done; the /new card keeps `Done · n files`
     if (l) {
       words.textContent = l.text;
       // Stopping…: the same button keeps its place and focus, blank and aria-disabled, until Resume shows in it.
@@ -131,7 +136,7 @@ export function mountRun({ doc = document, fetch, url, name = 'knowledge', line,
       if (p) { paint(f.path, sigOf(problemKey(p), p), () => { const v = problemView(p, r.name || f.name || f.path); r.show(v.nodes, v.o); }); continue; }
       if (outAll.has(f.path)) { drawOut(f.path, r); continue; }
       const n = m.rowNote(f.path);
-      paint(f.path, JSON.stringify(n), () => r.show(n ? noteNodes(n) : null, n ? { mark: n.mark } : {}));
+      paint(f.path, JSON.stringify([n, err.get(f.path) || '']), () => r.show(n ? noteNodes(n, f.path, r.name || f.name || f.path) : null, n ? { mark: n.mark } : {}));
     }
     for (const path of outAll) if (!seen.has(path)) { const r = rowFor(path); if (r) drawOut(path, r); }
     for (const p of probs) if (!p.path) drawGroup(p);
@@ -151,10 +156,21 @@ export function mountRun({ doc = document, fetch, url, name = 'knowledge', line,
   function drawOut(path, r) {
     const b = busy.get(path), e = err.get(path), nm = r.name || path;
     paint(path, JSON.stringify(['out', b || '', e || '']), () => {
-      if (b) return r.show([note(BUSY.undo)], { out: true });
+      if (b) return r.show([note(BUSY[b])], { out: true });
       const undo = button('row-verb', 'Undo', `Undo: put back ${nm}`, () => putBack(path));
       r.show([note(OUT), undo, ...(e ? [alert(' ' + e)] : [])], { out: true });
     });
+  }
+  // G20: a read file of which only the first sound track was read. After the run its leaving builds again
+  // without it; before, the coming build already skips it.
+  async function leaveOut(path) {
+    if (busy.has(path)) return;
+    outAll.add(path); busy.set(path, 'leave-out'); err.delete(path); render();
+    try {
+      await call('POST', '/sources/decide', { path, fix: 'leave-out' });
+      busy.delete(path); drawn.delete(path); render();
+      if (m.phase === 'done') start();
+    } catch { busy.delete(path); outAll.delete(path); err.set(path, FAILED); drawn.delete(path); render(); }
   }
   async function putBack(path) {
     if (busy.has(path)) return;
@@ -217,7 +233,7 @@ export function mountRun({ doc = document, fetch, url, name = 'knowledge', line,
     const l = m.line(); if (!l || !l.action) return;   // blank while Stopping…: a click or Enter sends nothing
     if (l.action === 'stop') return stop();
     if (l.action === 'resume') { m.askResume(); render(); return start(); }   // the button turns Stop at once
-    if (l.ready === false) { const p = undecided()[0], b = p && firstFix.get(problemKey(p)); if (b) b.focus(); return; }
+    if (l.ready === false) { reveal(); const p = undecided()[0], b = p && firstFix.get(problemKey(p)); if (b) b.focus(); return; }
     start();
   }
 
@@ -232,11 +248,16 @@ export function mountRun({ doc = document, fetch, url, name = 'knowledge', line,
       if (e === 'problems') return 'gate';
       if (e === 'done') return 'done';
       return undefined;
-    } }).catch(e => { m.apply('error', signal.aborted ? { kind: 'cancelled' } : e.data || {}); return 'paused'; })
+    } }).catch(e => {
+      // F4.3: only the server says Paused. A dropped stream keeps its line and rejoins.
+      if (!signal.aborted && !(e && (e.data || e.status))) return 'rejoin';
+      m.apply('error', signal.aborted ? { kind: 'cancelled' } : e.data || {}); return 'paused';
+    })
       .then(end => {
         timers.clearInterval(tick); active = null; ctl = null;
         if (end === 'done') finish();
         render();
+        if (end === 'rejoin') { again = false; rejoin(); return end; }
         if (again) { again = false; if (end === 'done') return start(); }
         return end;
       });
@@ -255,11 +276,11 @@ export function mountRun({ doc = document, fetch, url, name = 'knowledge', line,
    * `Stopping…` until it says yes, then Paused; a refusal says `Couldn't stop · Try again` and the run goes on. */
   let stopping = null;
   function stop() {
-    if (!ctl || stopping) return stopping;
+    if ((!ctl && !rejoining) || stopping) return stopping;
     const c = ctl;
     m.askStop(); render();
-    stopping = call('POST', path + '/stop')
-      .then(() => (ctl === c ? (m.stop(), c.abort()) : m.stopRefused()), () => m.stopRefused())   // stopRefused only shows while it still runs
+    stopping = call('POST', path + '/stop')   // stopRefused only shows while it still runs
+      .then(() => (ctl === c ? (m.stop(), c ? c.abort() : endRejoin()) : m.stopRefused()), () => m.stopRefused())
       .then(() => { stopping = null; render(); });
     return stopping;
   }
@@ -272,5 +293,66 @@ export function mountRun({ doc = document, fetch, url, name = 'knowledge', line,
     return s.state === 'running' ? start() : s.state === 'paused' ? 'paused' : 'gate';
   }
 
-  return { start, stop, resume, render, get model() { return m; }, get running() { return !!active; } };
+  /* F4.3: the stream dropped. GET at once, then after 1, 2, 4 and 8 s, then every 10 s; the line keeps its state.
+   * No answer for 30 s: `Lost touch with the run · trying again`, no button. For 2 min: Paused with Resume
+   * (a Resume on a run that is in fact going only joins it). */
+  const BACKOFF = [0, 1000, 2000, 4000, 8000], LOST_MS = 30000, GIVE_UP_MS = 120000, EVERY_MS = 10000;
+  const later = (fn, ms) => (timers.setTimeout ? timers.setTimeout(fn, ms) : setTimeout(fn, ms));
+  const unlater = t => (timers.clearTimeout ? timers.clearTimeout(t) : clearTimeout(t));
+  let rejoining = null;
+  const endRejoin = () => { if (rejoining) unlater(rejoining.t); rejoining = null; };
+  function rejoin() {
+    if (rejoining) return;
+    const since = now(); let n = 0;
+    rejoining = { t: 0 };
+    const next = () => { rejoining.t = later(attempt, n < BACKOFF.length ? BACKOFF[n] : EVERY_MS); n++; };
+    async function attempt() {
+      if (!rejoining) return;
+      const s = await call('GET', path).catch(() => undefined);
+      if (!rejoining) return;
+      if (s === undefined) {
+        const gone = now() - since;
+        if (gone >= GIVE_UP_MS) { endRejoin(); m.apply('error', {}); render(); return; }
+        if (gone >= LOST_MS) { m.lose(true); render(); }
+        return next();
+      }
+      endRejoin();
+      if (m.load(s)) { render(); if (s.state === 'running') start(); return; }
+      m.apply('done'); finish();   // ready or built: it ended while nobody listened
+    }
+    next();
+  }
+
+  /* F4.1: a run started somewhere else. While the page is visible and its run idle or done: GET every 3 s,
+   * and once on focus or on becoming visible. Never while hidden. */
+  let watching = 0, looking = false;
+  async function look() {
+    if (active || rejoining || looking || (m.phase !== 'idle' && m.phase !== 'done')) return;
+    if (doc.visibilityState === 'hidden') return;
+    looking = true;
+    const s = await call('GET', path).catch(() => null);
+    looking = false;
+    if (active || rejoining || !s || (m.phase !== 'idle' && m.phase !== 'done') || !m.load(s)) return;
+    render();
+    if (s.state === 'running') start();
+  }
+  const onVisible = () => { if (doc.visibilityState !== 'hidden') look(); };
+  function unwatch() {
+    if (!watching) return;
+    timers.clearInterval(watching); watching = 0;
+    if (doc.removeEventListener) doc.removeEventListener('visibilitychange', onVisible);
+    if (win && win.removeEventListener) win.removeEventListener('focus', look);
+  }
+  function watch() {
+    if (watching || typeof timers.setInterval !== 'function') return unwatch;   // a window without timers: nothing to watch with
+    watching = timers.setInterval(look, 3000);
+    if (watching && typeof watching === 'object' && watching.unref) watching.unref();   // under Node it never holds the process
+    if (doc.addEventListener) doc.addEventListener('visibilitychange', onVisible);
+    if (win && win.addEventListener) win.addEventListener('focus', look);
+    return unwatch;
+  }
+
+  return { start, stop, resume, render, watch, unwatch, look, get model() { return m; }, get running() { return !!active; }, get rejoining() { return !!rejoining; } };
+
+
 }

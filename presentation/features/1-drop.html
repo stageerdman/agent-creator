@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>1 · One drop</title>
+<link rel="stylesheet" href="/app-background.css">
+<link rel="stylesheet" href="/features/stage.css">
+<style>
+  /* The folder, just released: a plain outline, tilted, at the top left. */
+  #folder { position: absolute; left: 196px; top: 150px; width: 136px; height: 112px; transform: rotate(-13deg); transform-origin: 60% 60%;
+    filter: drop-shadow(0 18px 30px rgba(0,0,0,.55)); }
+  /* A firefly's file name: the app's small quiet type on its own dark ink (the Sketcher log's --ink). */
+  .tag { position: absolute; padding: 3px 9px; border-radius: 9px; background: rgba(6,9,6,.8); box-shadow: inset 0 0 0 1px rgba(232,239,224,.08);
+    font: 400 12.5px/1.3 var(--font); color: rgba(232,239,224,.82); white-space: nowrap; }
+  /* Whose folder it is: the app's quiet type, under the folder. */
+  #owner { position: absolute; left: 264px; top: 288px; transform: translateX(-50%); font: 500 15px/1.2 var(--font); letter-spacing: .02em; color: var(--quiet); white-space: nowrap; }
+</style>
+</head>
+<body>
+<svg id="folder" viewBox="0 0 136 112" aria-hidden="true">
+  <defs><linearGradient id="fg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2A362F"/><stop offset="1" stop-color="#18211C"/></linearGradient></defs>
+  <path d="M8 22c0-6 4-10 10-10h30c4 0 6 1 9 4l7 7h54c6 0 10 4 10 10v59c0 6-4 10-10 10H18c-6 0-10-4-10-10z" fill="url(#fg)" stroke="rgba(232,239,224,.55)" stroke-width="1.6"/>
+  <path d="M8 38h120" stroke="rgba(232,239,224,.28)" stroke-width="1.2"/>
+  <path d="M10 37.5c30-1 80-1 116 0" stroke="rgba(255,255,255,.18)" stroke-width="1"/>
+</svg>
+<div id="owner">Ines Duarte</div>
+<script type="module">
+import { partLabel, PARTS, spriteOf, fullCanvas } from '/features/parts.js';
+import { rng } from '/firefly-orbit.js';
+
+const g = fullCanvas();
+const FLY = '#D8F26A';
+const bez = (p0, p1, p2, p3, u) => { const v = 1 - u; return [v*v*v*p0[0] + 3*v*v*u*p1[0] + 3*v*u*u*p2[0] + u*u*u*p3[0], v*v*v*p0[1] + 3*v*v*u*p1[1] + 3*v*u*u*p2[1] + u*u*u*p3[1]]; };
+const tan = (p0, p1, p2, p3, u) => { const a = bez(p0, p1, p2, p3, Math.max(0, u - .01)), b = bez(p0, p1, p2, p3, Math.min(1, u + .01)); const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
+
+// The stream: out of the folder's mouth, across, then three ways down into the parts.
+const MOUTH = [330, 236], SPLIT = [712, 404];
+const trunk = [MOUTH, [470, 232], [610, 318], SPLIT];
+const LY = 712, LX = [432, 720, 1008];
+const ROOST_Y = LY - 64;
+const branches = LX.map(x => [SPLIT, [SPLIT[0] + 60, SPLIT[1] + 50], [x, LY - 200], [x, ROOST_Y - 16]]);
+LX.forEach((x, i) => partLabel(PARTS[i], x, LY));
+
+const r = rng(1207);
+const flies = [];
+// 18 on the trunk, wider and faster toward the middle; a few on each branch, thinning as they arrive.
+for (let i = 0; i < 18; i++) flies.push({ path: trunk, u: .04 + .94 * (i + r() * .7) / 18, spread: 6 + 22 * (i / 18), speed: .35 + .65 * Math.sin(Math.PI * (.2 + .8 * i / 18)) });
+for (let b = 0; b < 3; b++) for (let i = 0; i < 6; i++) {
+  const u = .06 + .7 * Math.pow((i + r() * .7) / 6, 1.3);   // thinner toward the roost
+  flies.push({ path: branches[b], u, spread: 14 * (1 - u), speed: 1 - .85 * u });
+}
+for (const f of flies) {
+  const p = bez(...f.path, f.u), t = tan(...f.path, f.u), n = [-t[1], t[0]], off = (r() * 2 - 1) * f.spread;
+  f.x = p[0] + n[0] * off; f.y = p[1] + n[1] * off; f.t = t;
+  f.size = 14 + r() * 14; f.a = .65 + r() * .35;
+  // the fork stays quiet so the eye runs on to where the flies land
+  const d = Math.hypot(f.x - SPLIT[0], f.y - SPLIT[1]); if (d < 110) f.a *= .35 + .65 * d / 110;
+}
+// Each part keeps its fireflies: a still, sharp roost above its label, fuller where more of the folder went.
+const ROOST = { Instructions: 7, Knowledge: 12, Skills: 3 };
+const roosts = [];
+LX.forEach((x, i) => {
+  const n = ROOST[PARTS[i]];
+  for (let k = 0; k < n; k++) {
+    const ang = k * 2.39996 + r() * .4, rad = 3 + 4.2 * Math.sqrt(k) + r() * 2;
+    roosts.push({ x: x + Math.cos(ang) * rad * 1.6, y: ROOST_Y + Math.sin(ang) * rad * .75, size: 22 + r() * 8 });
+  }
+});
+
+g.globalCompositeOperation = 'lighter';
+// A faint path of light under the stream, so the three ways read as one gesture.
+for (const path of [trunk, ...branches]) {
+  for (let k = 0; k <= 120; k++) { const [x, y] = bez(...path, k / 120); g.globalAlpha = .02; g.drawImage(spriteOf(FLY), x - 22, y - 22, 44, 44); }
+}
+for (const f of flies) {
+  const s = spriteOf(FLY), len = f.speed > .6 ? 30 * (f.speed - .4) : 0;   // the fast ones blur along their way
+  for (let k = 0; k <= 10 && len; k++) { const back = len * k / 10; g.globalAlpha = f.a * .22 * (1 - k / 10); g.drawImage(s, f.x - f.t[0] * back - f.size * .4, f.y - f.t[1] * back - f.size * .4, f.size * .8, f.size * .8); }
+  g.globalAlpha = f.a; g.drawImage(s, f.x - f.size / 2, f.y - f.size / 2, f.size, f.size);
+}
+// The roosts: no blur, full brightness, a small bright core each.
+for (const q of roosts) {
+  g.globalAlpha = 1; g.drawImage(spriteOf(FLY), q.x - q.size / 2, q.y - q.size / 2, q.size, q.size);
+  g.globalAlpha = .9; g.drawImage(spriteOf(FLY), q.x - 4, q.y - 4, 8, 8);
+}
+g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+
+// Three of the nearest flies carry their file names.
+const named = [[1, 'Negotiation Is a Conversation.pdf', 10, -36], [7, 'Lisbon workshop day 2.m4a', -110, 34], [13, 'client-notes-2019.md', 16, -34]];
+for (const [i, name, dx, dy] of named) {
+  const f = flies[i]; f.a = 1;
+  g.globalCompositeOperation = 'lighter'; g.drawImage(spriteOf(FLY), f.x - 12, f.y - 12, 24, 24); g.globalCompositeOperation = 'source-over';
+  const t = document.createElement('div'); t.className = 'tag'; t.textContent = name;
+  t.style.left = (f.x + dx) + 'px'; t.style.top = (f.y + dy) + 'px'; document.body.append(t);
+}
+window.ready = document.fonts.ready;
+</script>
+</body>
+</html>

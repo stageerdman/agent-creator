@@ -2,7 +2,7 @@
   "name": "agent-creator-loop-video",
   "private": true,
   "type": "module",
-  "description": "The 30 s loop video: a faithful HTML simulation of Agent Creator, rendered frame by frame in headless Chrome and encoded with ffmpeg.",
+  "description": "The 50 s loop video (v3): drawn scenes of an invented person's work plus the real Agent Creator pages, rendered frame by frame in headless Chrome and encoded with ffmpeg.",
   "scripts": {
     "serve": "node serve.mjs",
     "render": "node render.mjs"

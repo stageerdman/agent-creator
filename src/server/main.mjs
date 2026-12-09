@@ -15,4 +15,6 @@ if (process.env.AGENT_CREATOR_EXIT_WITH_STDIN) {
   }).resume();
 }
 
-createApp(engine).listen(port, () => log.info("main", "listening", { url: `http://localhost:${port}` }));
+// The same mark tells the server it may ask macOS for the file picker and notifications (G2, G3).
+const inApp = !!process.env.AGENT_CREATOR_EXIT_WITH_STDIN;
+createApp(engine, { shell: { inApp } }).listen(port, () => log.info("main", "listening", { url: `http://localhost:${port}` }));

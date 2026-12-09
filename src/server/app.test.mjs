@@ -110,6 +110,22 @@ test("every screen uses the one shared background token, and nothing else sets i
   }
 });
 
+// The app's logo in the browser tab: the designed 16 and 32 px marks (design/logo/png), served as-is.
+test("every page shows the app's logo as its favicon, byte for byte the designed mark", async () => {
+  const logo = new URL("../../design/logo/png/", import.meta.url);
+  for (const size of [16, 32]) {
+    const res = await fetch(`${base}/favicon-${size}.png`);
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get("content-type"), "image/png");
+    assert.deepEqual(Buffer.from(await res.arrayBuffer()), await readFile(new URL(`agent-creator-${size}.png`, logo)), `favicon-${size}.png matches the logo`);
+  }
+  assert.equal((await fetch(`${base}/favicon.ico`)).status, 200, "the browser's automatic /favicon.ico answers");
+  for (const path of [...SCREENS, "/settings"]) {
+    const head = (await (await fetch(`${base}${path}`)).text()).slice(0, 1000);
+    for (const size of [16, 32]) assert.match(head, new RegExp(`<link rel="icon" type="image/png" sizes="${size}x${size}" href="/favicon-${size}.png">`), `${path} links the ${size} px mark`);
+  }
+});
+
 // The one glass in the app is the floating Sketcher chat: a near-clear fill and a light blur. The likeness
 // behind is 2px dots: a 24px blur wiped them out and the pane read as solid green in the Mac app.
 test("only the Sketcher chat uses backdrop-filter, and it is clearly see-through", async () => {

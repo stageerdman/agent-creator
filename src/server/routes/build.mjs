@@ -27,7 +27,8 @@ export function buildRoutes(agents) {
     },
 
     // → { state: "ready" | "running" | "paused" | "stopped" | "built", category?,
-    // categories?, plans?, files?, problems? }. Paused survives a restart.
+    // categories?, plans?, files?, problems?, startedAt?, endedAt? } (ISO; endedAt
+    // only on "built" after a Build ran to the end). Paused survives a restart.
     "GET /api/agents/:id/build": async (_req, res, { params }) => {
       await agents.get(params.id);
       sendJson(res, 200, await agents.buildStatus(params.id));

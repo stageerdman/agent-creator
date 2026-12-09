@@ -1,6 +1,6 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createAgentStore } from "../../creator/index.mjs";
@@ -172,4 +172,49 @@ test("a failed save says the server's words and leaves no agent behind", async (
   assert.deepEqual(events.at(-1), ["error", { message: "disk full", started: true }]);
   assert.ok(removed);
   assert.equal((await fetch(`${base}/api/agents/${removed}`)).status, 404);
+});
+
+test("F5. a folder and a loose file from the Mac dialog: the server walks them, the same events, no bytes sent", async () => {
+  const disk = await mkdtemp(join(tmpdir(), "agent-creator-picked-"));
+  await mkdir(join(disk, "Course"));
+  await writeFile(join(disk, "Course", "a.md"), "Breathing slows the heart.");
+  await writeFile(join(disk, "talk.txt"), "Sleep before ten.");
+  try {
+    const { events, emit, names } = recorder();
+    let puts = 0;
+    const counted = { ...api, putSource: async (...a) => (puts++, api.putSource(...a)) };
+    await createIntake({ api: counted, emit }).takePaths([join(disk, "Course"), join(disk, "talk.txt")]);
+    assert.equal(names()[0], "start");
+    assert.ok(names().includes("found"));
+    const done = events.find(([n]) => n === "done")[1];
+    assert.deepEqual(done.added.slice().sort(), ["Course/a.md", "talk.txt"]);
+    assert.deepEqual(events.at(-1), ["stored", { path: null, sent: 2, total: 2 }]);
+    assert.equal(puts, 0, "the server reads them from disk");
+    const saved = await (await fetch(`${base}/api/agents/${done.agentId}`)).json();
+    assert.ok(saved.files.every((f) => f.source && f.source.startsWith(disk)));
+  } finally {
+    await rm(disk, { recursive: true, force: true });
+  }
+});
+
+test("F5. an empty pick leaves no agent and says no files found", async () => {
+  const disk = await mkdtemp(join(tmpdir(), "agent-creator-empty-"));
+  try {
+    const { events, emit } = recorder();
+    let removed = null;
+    const watched = { ...api, removeAgent: async (id) => { removed = id; return api.removeAgent(id); } };
+    await createIntake({ api: watched, emit }).takePaths([disk]);
+    assert.deepEqual(events.at(-1), ["error", { message: "no files found", started: false }]);
+    assert.equal((await fetch(`${base}/api/agents/${removed}`)).status, 404);
+  } finally {
+    await rm(disk, { recursive: true, force: true });
+  }
+});
+
+test("F5. /new: in the app the circle asks the Mac dialog for files and folders; a browser keeps its folder picker", async () => {
+  const html = await readFile(new URL("./new-agent.html", import.meta.url), "utf8");
+  assert.match(html, /if \(app\) return pickInApp\(\);\n  input\.value = ''; input\.click\(\);/);
+  assert.match(html, /JSON\.stringify\(\{ folders: true \}\)/);
+  assert.match(html, /intake\.takePaths\(paths\)/);
+  assert.match(html, /<input id="folder" type="file" webkitdirectory multiple hidden/);
 });

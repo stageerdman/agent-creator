@@ -6,7 +6,11 @@ import { fliesOf, isActive } from './run-flies.js';
 
 // The one plain line for each reason. Same words as whyOf in src/creator/sourceText/marks.mjs (a test checks).
 export const WHY = {
+  'broken-doc': "Couldn't open it · left out",
+  'pages-no-preview': "Couldn't read this Pages file · left out · Export it as PDF and drop it here",
+  'not-readable-yet': "Can't read {ext} files yet · still on this Mac",
   'no-transcriber': "The transcriber isn't on this Mac",
+  'needs-internet': 'Needs the internet once to get the speech reader',
   'unreadable-media': "This file can't be played · another copy of it may work",
   'no-audio': 'No sound in this video',
   'transcribe-timeout': 'Took too long twice and was stopped',
@@ -20,7 +24,12 @@ export const WHY = {
   'garbled-pdf': 'Some text came out as junk',
   'bad-encoding': 'Some letters came out wrong',
 };
-export const whyOf = reason => WHY[reason] || 'No text could be read from it';
+/* W2: the running line while the first read downloads the speech model. The decided cut of
+ * `Getting the speech reader ready · about 1 min · only once`, short enough to stay one line at 320 px. */
+export const GETTING = 'Getting speech reader ready · about 1 min';
+// `path` fills in the file's extension where the line names it (".key").
+const extensionLabel = path => { const m = /\.([^./]+)$/.exec(String(path || '').split('/').pop()); return m && m.index > 0 ? '.' + m[1].toLowerCase() : 'these'; };
+export const whyOf = (reason, path) => (WHY[reason] || 'No text could be read from it').replace('{ext}', extensionLabel(path));
 
 const isMedia = kind => kind === 'audio' || kind === 'video';
 export const etaSecOf = dur => Math.ceil(3 + (Number(dur) || 0) / 20);
@@ -63,6 +72,7 @@ export function runModel({ now = Date.now, build = false } = {}) {
   let had = 0, stopping = false, stopFailed = false;   // had: files with text when a paused run came back with no plan
   let cut = null;   // { path, name, elapsedSec }: the file the Stop cut off (F8 note 13)
   let writing = new Set();   // the Build's categories being written now (after all reading)
+  let lost = false;   // F4.3: the stream dropped and the server hasn't answered for 30 s
 
   const reset = plan => {
     files = new Map(); problems = []; decided = new Map(); error = ''; step = null; count = null; shown = null; shownAt = 0;
@@ -84,6 +94,7 @@ export function runModel({ now = Date.now, build = false } = {}) {
   const merge = (d, { live = false } = {}) => {
     const f = files.get(d.path) || { path: d.path, name: d.path.split('/').pop() };
     if (isActive(d.step) && f.step !== d.step) { f.startedAt = now(); f.peak = 0; delete f.progress; }
+    if (!d.model) delete f.model;   // W2: only while the server still says it is getting the speech reader
     Object.assign(f, d, { before: false, live: live && d.step === 'done' }); files.set(d.path, f);
   };
   const etaOf = f => f.etaSec ?? etaSecOf(f.durationSec);
@@ -127,6 +138,7 @@ export function runModel({ now = Date.now, build = false } = {}) {
   const outCount = () => problems.filter(p => decided.get(problemKey(p)) === 'leave-out').reduce((n, p) => n + problemPaths(p).length, 0);
 
   function apply(event, d = {}) {
+    lost = false;
     if (event === 'plan') {
       if (d.category && files.size && phase !== 'idle' && phase !== 'done') join(d);
       else { reset(d); phase = 'plan'; }
@@ -150,6 +162,7 @@ export function runModel({ now = Date.now, build = false } = {}) {
   /* The GET status. running → drawn as running; stopped → the gate (both with their plan);
    * paused { done, total, message?, cut? } → Paused with Resume (G10: it may have no plan, after a restart). */
   function load(s) {
+    lost = false;
     if (s && s.state === 'paused') {
       reset(s.plan); total = files.size || s.total || 0; had = s.done || 0;
       for (const d of Object.values(s.files || {})) merge(d);
@@ -169,6 +182,7 @@ export function runModel({ now = Date.now, build = false } = {}) {
 
   function line() {
     if (stopping) return { text: 'Stopping…', action: null, stopping: true };   // the button stays, blank (firefly-progress §2.2)
+    if (lost) return { text: 'Lost touch with the run · trying again', action: null, lost: true };
     if (stopFailed && (phase === 'plan' || phase === 'running')) return { text: "Couldn't stop", action: 'stop', again: true };
     if (phase === 'waiting') return total ? { text: `${plural(total, 'file')} · waiting for Build`, action: null, waiting: true } : null;
     if (build && writing.size && (phase === 'building' || phase === 'running')) {
@@ -176,6 +190,7 @@ export function runModel({ now = Date.now, build = false } = {}) {
       const n = all().filter(f => cs.includes(f.category)).length;
       return { text: 'Writing ' + cs.map(c => CATEGORY[c]).join(' and ') + (n ? ' · ' + plural(n, 'file') : ''), action: 'stop' };
     }
+    if (phase === 'running' && all().some(f => f.step === 'transcribing' && f.model === 'getting')) return { text: GETTING, action: 'stop' };
     if (build && phase === 'plan') {
       const media = all().filter(f => !f.before && isMedia(f.kind));
       return { text: `Building · ${plural(total, 'file')}` + (media.length ? ` · ${timeText(left())}` : '') + ' · on this Mac', action: 'stop' };
@@ -216,10 +231,10 @@ export function runModel({ now = Date.now, build = false } = {}) {
       if (step !== 'embedding') return { text: 'Merging…', action: null };
       return { text: 'Learning…' + (count ? ` ${count.done} of ${count.total}` : ''), action: null };
     }
-    // Done: the run card ends on this line; the agent page lets it go (the view decides).
+    // Done: no `Built ·` line (one-card-build Q-4: the chat says `Agent built`); only the files that had no text.
     if (phase === 'done') {
       const none = all().filter(f => f.level === 'failed').length;
-      return { text: 'Built · ' + plural(total, 'file') + (none ? ` · ${none} had no text` : ''), action: null, done: true };
+      return { text: none ? `${none} had no text` : '', action: null, done: true };
     }
     return null;
   }
@@ -227,13 +242,19 @@ export function runModel({ now = Date.now, build = false } = {}) {
   /* One file row's note while a run is on (not its problem: the view draws those). null: the row at rest. */
   function rowNote(path) {
     const f = files.get(path);
-    if (!f || phase === 'idle' || phase === 'done') return null;
+    if (!f || phase === 'idle') return null;
+    // G20: its sound tracks couldn't be mixed; quiet, never a problem, and it stays after the run.
+    if (f.step === 'done' && f.level === 'ok' && f.firstTrackOf) {
+      return { text: `Has ${f.firstTrackOf} sound tracks · only the first was read`, leaveOut: true };
+    }
+    if (phase === 'done') return null;
     if (f.step === 'waiting' || f.step === 'todo') return phase === 'paused' ? null : { text: 'Waiting' };
     if (isActive(f.step) && phase === 'paused') return null;   // cut off by the Stop: nothing is moving
     if (f.step === 'reading') return { text: 'Reading…' };
     if (f.step === 'transcribing') return { text: 'Transcribing · ' + leftText(etaOf(f) - goneSec(f)), strong: true, bar: progressOf(f) };
     if (f.level === 'doubtful') return { text: 'Needs a look · ' + whyOf(f.reason), strong: true, mark: 'doubt' };
     if (f.level === 'failed') return { text: 'No text · ' + whyOf(f.reason), strong: true, mark: 'fail' };
+    if (f.level === 'left-out') return { text: f.why || whyOf(f.reason, path), mark: 'out' };
     if (f.before) return null;
     return { text: 'Text ready' };
   }
@@ -248,6 +269,8 @@ export function runModel({ now = Date.now, build = false } = {}) {
 
   return {
     apply, load, line, rowNote, flies,
+    /* F4.3: the line while a dropped run can't be reached (on) and back (off). */
+    lose(on) { lost = !!on; },
     /* Files placed, no Build yet (build-moment §2): one quiet line, no button. Never over a run. */
     wait(n) { if (phase === 'idle' || phase === 'waiting') { phase = 'waiting'; total = n; } },
     /* cut: the server's { path, name, elapsedSec } when it came with the Stop; else the file last said transcribing. */

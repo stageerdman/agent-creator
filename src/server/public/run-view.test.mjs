@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { tinyDoc } from './tiny-dom.test-helper.mjs';
 import { fileRow, FAILED } from './file-row.js';
 import { mountRun, CLAUDE_FAILED } from './run-view.js';
+import { GETTING } from './run-model.js';
 
 const flush = async (n = 6) => { for (let i = 0; i < n; i++) await new Promise(r => setImmediate(r)); };
 const enc = new TextEncoder();
@@ -41,6 +42,7 @@ function page({ decide = async () => ({ changed: [] }), status = null, stop = as
     if (url.endsWith('/workflows/knowledge') && o.method === 'POST') { stream = live(o.signal); return stream.res; }
     if (url.endsWith('/workflows/knowledge')) return new Response(JSON.stringify(status || { state: 'idle' }));
     if (url.endsWith('/sources/decide')) { const r = await decide(JSON.parse(o.body)); return r instanceof Response ? r : new Response(JSON.stringify(r)); }
+    if (url.includes('/knowledge/sources?path=') && o.method === 'PATCH') return new Response(JSON.stringify({ ok: true }));
     return new Response('null', { status: 404 });
   };
   const win = { setInterval: () => 1, clearInterval: () => {} };
@@ -213,6 +215,51 @@ test('Read with Claude: still a problem → the new reason, no second Read with 
   answer = { changed: ['b.pdf'] };
   b.querySelectorAll('.fix').find(x => x.textContent === 'Try again').click(); await flush();
   assert.equal(b.textContent, 'b.pdfText ready');
+});
+
+test('W2: first read gets the speech reader (one line, Stop), then the normal line; offline → Try again · Leave out', async () => {
+  const p = page();
+  const going = p.run.start(); await flush();
+  p.stream.send('plan', plan);
+  p.stream.send('file', { path: 'a.mp3', step: 'transcribing', level: 'pending', progress: 0, model: 'getting' }); await flush();
+  assert.equal(words(p), GETTING);
+  assert.equal(act(p).textContent, 'Stop');
+  assert.ok(GETTING.length <= 41, 'stays one line at 320 px');
+  p.stream.send('file', { path: 'a.mp3', step: 'transcribing', level: 'pending', progress: 0.2 }); await flush();
+  assert.match(words(p), /^0 of 4 · /);
+  p.stream.send('file', { path: 'a.mp3', step: 'done', level: 'failed', reason: 'needs-internet' });
+  for (const f of ['b.pdf', 'c.pdf', 'd.md']) p.stream.send('file', { path: f, step: 'done', level: 'ok' });
+  p.stream.send('problems', { problems: [{ path: 'a.mp3', name: 'a.mp3', kind: 'audio', level: 'failed', reason: 'needs-internet', fixes: ['try-again', 'leave-out'] }] });
+  assert.equal(await going, 'gate'); await flush();
+  const a = p.rows.get('a.mp3').li;
+  assert.match(a.textContent, /No text · Needs the internet once to get the speech reader/);
+  assert.deepEqual(fixesOf(a), ['Try again', 'Leave out']);
+  assert.equal(a.querySelector('.fix').getAttribute('aria-label'), 'Try a.mp3 again');
+  assert.equal(act(p).getAttribute('aria-disabled'), 'true');
+  a.querySelector('.fix').click(); await flush();
+  assert.equal(p.calls.filter(c => c.method === 'POST' && c.url.endsWith('/workflows/knowledge')).length, 2);
+  assert.equal(p.calls.some(c => c.url.endsWith('/sources/decide')), false);
+});
+
+test('W3: Fix text saves the text; the row says your text, and after a reload Text ready', async () => {
+  const p = page();
+  await toGate(p); await flush();
+  const c = p.rows.get('c.pdf').li;
+  c.querySelectorAll('.fix').find(x => x.textContent === 'Fix text').click(); await flush();
+  const field = c.querySelector('.run-text');
+  assert.ok(field, 'the text opens in place');
+  if (field.getAttribute('contenteditable') == null) field.click();   // the tiny DOM has no firstChild for openFix's own click
+  field.textContent = 'The real words';
+  field.dispatch('keydown', { key: 'Enter', metaKey: true }); await flush();
+  const patch = p.calls.find(x => x.method === 'PATCH');
+  assert.equal(patch.url, '/api/agents/x/knowledge/sources?path=c.pdf');
+  assert.equal(patch.body.text, 'The real words');
+  assert.match(c.textContent, /· your text ·/);
+  assert.equal(c.querySelector('.row-verb').textContent, 'Fix text');
+  // reopened: the server says c.pdf is ok now, so the row is a plain read row
+  const q = page({ status: { state: 'stopped', plan, problems: [], files: { 'c.pdf': { path: 'c.pdf', step: 'done', level: 'ok' } } } });
+  assert.equal(await q.run.resume(), 'gate'); await flush();
+  assert.equal(q.rows.get('c.pdf').li.textContent, 'c.pdfText ready');
 });
 
 test('Continue after the gate; done lights the rows read and tells the page what was left out', async () => {

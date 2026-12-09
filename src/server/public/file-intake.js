@@ -90,6 +90,27 @@ export function httpApi(fetchFn = fetch) {
     removeAgent: id => call('DELETE', at(id)),
     putSource: async (id, path, file) =>
       answer(await fetchFn(`${at(id)}/sources?path=${encodeURIComponent(path)}`, { method: 'PUT', body: file })),
+    // F5: files and folders picked in the Mac dialog are on disk; the server walks them (POST …/scan).
+    // SSE: files { files }* → done { added, total, skipped, dna } | error. (Read here, not with post-stream.js:
+    // that one comes through left-side.js, which imports this file's screen and would loop.)
+    scan: async (id, paths, onFiles) => {
+      const r = await fetchFn(`${at(id)}/scan`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ paths }) });
+      if (!r.ok || !r.body) return answer(r);
+      const rd = r.body.getReader(), dec = new TextDecoder();
+      let buf = '';
+      for (;;) {
+        const { value, done } = await rd.read(); if (done) break;
+        const parts = (buf + dec.decode(value, { stream: true })).split('\n\n'); buf = parts.pop();
+        for (const p of parts) {
+          const ev = /^event: (.*)$/m.exec(p), da = /^data: (.*)$/m.exec(p);
+          const data = da ? JSON.parse(da[1]) : null;
+          if (ev && ev[1] === 'files') onFiles((data && data.files) || []);
+          else if (ev && ev[1] === 'done') return data;
+          else if (ev && ev[1] === 'error') throw new Error((data && (data.message || data.error)) || 'scan failed');
+        }
+      }
+      throw new Error('scan: stream ended without a result');
+    },
   };
 }
 
@@ -146,5 +167,31 @@ export function createIntake({ api, emit, batch = BATCH }) {
       return null;
     }
   }
-  return { take, isBusy: () => busy };
+  /* F5 (B13): the Mac dialog's picks, real paths of files and folders. The server reads them from disk,
+     so no bytes follow; the same events, in the same order. */
+  async function takePaths(paths) {
+    if (busy) return emit('error', { message: 'busy', started: false });
+    busy = true;
+    let started = false, total = 0, agentId = null;
+    try {
+      agentId = await api.createAgent();
+      const result = await api.scan(agentId, paths, list => {
+        const entries = list.map(f => ({ path: f.path, size: +f.size || 0 }));
+        if (!entries.length) return;
+        if (!started) { started = true; emit('start', { source: 'pick' }); }
+        total += entries.length;
+        emit('found', { entries, total });
+      });
+      if (!result || !(result.added && result.added.length)) throw new Error('no files found');
+      const agent = await api.getAgent(agentId).catch(() => ({ id: agentId, dna: result.dna }));
+      emit('done', { agentId, agent, added: result.added, dna: result.dna });
+      emit('stored', { path: null, sent: total, total });   // nothing to send: the files wait for Build
+    } catch (error) {
+      if (agentId) await Promise.resolve().then(() => api.removeAgent(agentId)).catch(() => {});
+      emit('error', { message: error.message, started });
+    } finally {
+      busy = false;
+    }
+  }
+  return { take, takePaths, isBusy: () => busy };
 }

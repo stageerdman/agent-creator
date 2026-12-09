@@ -6,7 +6,7 @@
 // from the dummy data (src/dummy-data.js), the one block to swap.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -36,7 +36,11 @@ async function bundle(code, file) {
   return r.outputFiles[0].text;
 }
 
-const pages = { css: readFileSync(join(pub, 'app-background.css'), 'utf8') };
+// The app's logo in the tab, inlined: the same 16 and 32 px marks the app serves. The runtime writes them
+// into the head with the page (inside the pages data, so the dummy data block stays at the top of the file).
+const icon = size => `<link rel="icon" type="image/png" sizes="${size}x${size}" href="data:image/png;base64,`
+  + readFileSync(join(pub, `favicon-${size}.png`)).toString('base64') + '">';
+const pages = { css: readFileSync(join(pub, 'app-background.css'), 'utf8'), icons: icon(16) + icon(32) };
 if (/url\(/.test(pages.css)) throw new Error('app-background.css has url(): inline it first');
 for (const [key, file] of Object.entries(PAGES)) {
   const html = readFileSync(join(pub, file), 'utf8');
@@ -54,18 +58,18 @@ for (const [key, file] of Object.entries(PAGES)) {
 const asJs = x => JSON.stringify(x).replace(/</g, '\\u003c');   // U+2028/9 are fine in strings since ES2019
 const data = readFileSync(join(here, 'src', 'dummy-data.js'), 'utf8');
 const runtime = readFileSync(join(here, 'src', 'runtime.js'), 'utf8');
-// The Sketcher's real default Instructions and tool list, as GET /api/sketcher/instructions and /tools give them.
-const { DEFAULT_INSTRUCTIONS } = await import(join(here, '..', '..', 'src', 'creator', 'creatorPrompt.mjs'));
-const { SKETCHER_TOOLS } = await import(join(here, '..', '..', 'src', 'creator', 'sketcher', 'sketcherTools.mjs'));
-const sketcher = { instructions: DEFAULT_INSTRUCTIONS, tools: SKETCHER_TOOLS };
+// The app's own built-ins, not dummy data: the Sketcher's default instructions and its tools (Settings shows both).
+const creator = join(here, '..', '..', 'src', 'creator');
+const { DEFAULT_INSTRUCTIONS } = await import(pathToFileURL(join(creator, 'creatorPrompt.mjs')).href);
+const { SKETCHER_TOOLS } = await import(pathToFileURL(join(creator, 'sketcher', 'sketcherTools.mjs')).href);
+const real = { sketcherInstructions: DEFAULT_INSTRUCTIONS, sketcherTools: SKETCHER_TOOLS };
 const head = data + '\n/* ---- the app\'s pages, built from src/server/public (do not edit here) ---- */\n'
   + 'window.__PROTOTYPE_PAGES__ = ' + asJs(pages) + ';\n'
-  + '/* ---- the Sketcher\'s default Instructions and tools, from src/creator (do not edit here) ---- */\n'
-  + 'window.__PROTOTYPE_SKETCHER__ = ' + asJs(sketcher) + ';\n' + runtime;
+  + 'window.__PROTOTYPE_REAL__ = ' + asJs(real) + ';\n' + runtime;
 if (/<\/script|<!--/i.test(head)) throw new Error('the head script holds </script or <!--');
 
 const out = '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
-  + '<meta name="viewport" content="width=device-width, initial-scale=1">\n<link rel="icon" href="data:,">\n'
+  + '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
   + '<!-- Agent Creator prototype: one file, dummy data, no network. Built by presentation/prototype/build.mjs. -->\n'
   + '<script>\n' + head + '\n</script>\n';
 writeFileSync(OUT, out);

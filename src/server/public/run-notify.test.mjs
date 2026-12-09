@@ -52,6 +52,36 @@ test('no notifications (a plain browser, or no yes): the tab title says it until
   assert.deepEqual(back, ['done']);
 });
 
+test('in the Mac app: one notice through the app, the title stays; coming back still goes to the gate', async () => {
+  const e = env({ permission: 'default' }), back = [], said = [];
+  const n = runNotifier({ win: e.win, store: e.store, onBack: k => back.push(k), system: async t => { said.push(t); return true; } });
+  assert.equal(n.gate('Mira', 2), true);
+  await new Promise(r => setTimeout(r, 0));
+  assert.deepEqual(said, ['Mira needs you · 2 files']);
+  assert.equal(e.sent.length, 0);
+  assert.equal(e.doc.title, 'Agent Creator');
+  e.fire('focus');
+  assert.deepEqual(back, ['gate']);
+});
+
+test('the app cannot show it (plain browser): the tab title says it', async () => {
+  const e = env({ notification: false });
+  const n = runNotifier({ win: e.win, store: e.store, system: async () => false });
+  n.done('Mira', 19);
+  await new Promise(r => setTimeout(r, 0));
+  assert.equal(e.doc.title, 'Mira is ready · 19 files');
+});
+
+test('default system posts to /api/notify', async () => {
+  const e = env({ notification: false }), calls = [];
+  e.win.fetch = async (url, o) => { calls.push([url, JSON.parse(o.body)]); return { ok: true, json: async () => ({ shown: true }) }; };
+  const n = runNotifier({ win: e.win, store: e.store });
+  n.done('Mira', 1);
+  await new Promise(r => setTimeout(r, 0));
+  assert.deepEqual(calls, [['/api/notify', { text: 'Mira is ready · 1 file' }]]);
+  assert.equal(e.doc.title, 'Agent Creator');
+});
+
 test('permission: asked once, only at a run of 10 minutes or more, never again', () => {
   const e = env({ permission: 'default' });
   const n = runNotifier({ win: e.win, store: e.store });

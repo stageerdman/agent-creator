@@ -30,7 +30,7 @@ export function madeFromFiles(dna, knowledgePaths) {
 }
 
 /* Draws the parts into host. → { rowFor(path), rowByName(nameOrPath), quality } (quality: the host for quality-view.js). */
-export async function mountDna({ doc = document, host, fetch, base: url, name, instructions = '', parts = [], dna = [], reduced = false }) {
+export async function mountDna({ doc = document, host, fetch, base: url, name, instructions = '', parts = [], dna = [], reduced = false, runHost = null, reveal = () => {} }) {
   const el = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const win = doc.defaultView;
   const call = async (method, path, body, raw) => {
@@ -51,7 +51,9 @@ export async function mountDna({ doc = document, host, fetch, base: url, name, i
     for (const r of rows.values()) r.folder = count.get(base(r.path)) > 1 ? folderOf(r.path) : '';
   };
 
-  const [skillsRes, sourcesRes] = await Promise.all([get('/skills', { skills: [] }), get('/knowledge/sources', { sources: [] })]);
+  const appInfo = fetch('/api/app').then(r => (r.ok ? r.json() : null)).catch(() => null);
+  const [skillsRes, sourcesRes, appRes] = await Promise.all([get('/skills', { skills: [] }), get('/knowledge/sources', { sources: [] }), appInfo]);
+  const inApp = !!(appRes && appRes.app);
   const skills = (skillsRes && skillsRes.skills) || [], sources = ((sourcesRes && sourcesRes.sources) || []).filter(s => s && s.state !== 'removed');
 
   // 2.1 Instructions: one multi-line field; at rest each block is a part you can hover or focus (2.3).
@@ -128,51 +130,62 @@ export async function mountDna({ doc = document, host, fetch, base: url, name, i
   const addLine = el('p', 'add-line'); addLine.append(addBtn, input);
   const rag = fileList('None in Knowledge', addLine);
   for (const s of sources) rag.add(ragRow(s.path, s.name, s.size));
-  addBtn.addEventListener('click', () => input.click());
+  // G2: in the app, Add opens the Mac file picker; in a plain browser, the browser's own.
+  addBtn.addEventListener('click', () => (inApp ? pickInApp() : input.click()));
   // The Knowledge workflow (design-jony.md §3–4): its status line under the title, its state on these rows.
+  // F1.2: with a runHost (the page header's section.run) the line lives there, above the tabs; the host shows with it.
   const runLine = el('p');
+  if (runHost) runHost.replaceChildren(runLine);
   const drop = path => { const r = rowFor(path); if (!r) return; rows.delete(r.path); r.li.remove(); rag.sync(); folders(); };
-  const run = mountRun({ doc, fetch, url, line: runLine, list: rag.ul, rowFor, win,
+  const run = mountRun({ doc, fetch, url, line: runLine, list: rag.ul, rowFor, win, reveal,
+    onChange: () => { if (runHost) runHost.hidden = runLine.hidden; },
     addRow: f => { const r = ragRow(f.path, f.name); rag.add(r); return r; } });   // G24: left-out rows stay
   const verb = (text, aria, on) => { const b = el('button', 'row-verb', text); b.type = 'button'; b.setAttribute('aria-label', aria); b.addEventListener('click', on); return b; };
   const say = (text, bad) => { const s = el('span', 'row-note' + (bad ? ' err' : ''), text); if (bad) s.setAttribute('role', 'alert'); return s; };
   // Leave out: the file never got in, so its row goes (a half-saved file is taken off quietly).
   const leaveOut = (r, saved) => { drop(r.path); addBtn.focus(); if (saved) call('DELETE', '/knowledge/sources?path=' + encodeURIComponent(r.path)).catch(() => null); };
-  const save = async file => {
-    await call('POST', '/sections/knowledge/files', { files: [{ path: file.name, size: file.size }] });
-    await call('PUT', '/sources?path=' + encodeURIComponent(file.name), undefined, file);
-  };
+  // A picked file with a real path joins Knowledge like a drop; a browser's file has no path, so its bytes are sent.
+  const join = f => call('POST', '/sections/knowledge/files', { files: [{ path: f.path, size: f.size }] });
+  const send = async file => { await join({ path: file.name, size: file.size }); await call('PUT', '/sources?path=' + encodeURIComponent(file.name), undefined, file); };
   // G23: a failed Add keeps its row: `Couldn't add it` · `Try again` (shows `Adding…`) · `Leave out`.
-  const failed = (r, file, focus = false) => {
+  const failed = (r, save, focus = false) => {
     const again = verb('Try again', 'Try adding ' + r.name + ' again', async () => {
       r.show([say('Adding…')]);
-      try { await save(file); r.show(null); run.start(); }
-      catch { failed(r, file, true); }
+      try { await save(); r.show(null); run.start(); }
+      catch { failed(r, save, true); }
     });
     r.show([say('Couldn’t add it', true), again, verb('Leave out', 'Leave out ' + r.name, () => leaveOut(r, true))]);
     if (focus) again.focus();
   };
-  // G2: in a plain browser a file over 50 MB is not sent. The app has no such limit.
-  const inApp = !!(win && win.__TAURI_INTERNALS__);
+  // All rows show at once; each file is added, then one run reads them all.
+  const addAll = async picked => {
+    const added = picked.map(f => {
+      let r = rowFor(f.path);
+      if (!r) { r = ragRow(f.path, f.name, f.size); rag.add(r); }
+      return { f, r };
+    });
+    const ok = await Promise.all(added.map(async ({ f, r }) => {
+      if (f.big) { tooBig(r); return false; }
+      try { await f.save(); return true; } catch { failed(r, f.save); return false; }
+    }));
+    if (ok.some(Boolean)) run.start();
+  };
+  const pickInApp = async () => {
+    const r = await fetch('/api/pick-files', { method: 'POST' }).then(x => (x.ok ? x.json() : null)).catch(() => null);
+    const files = (r && r.files) || [];
+    if (files.length) await addAll(files.map(f => ({ ...f, save: () => join(f) })));
+  };
+  // G2: in a plain browser a file over 50 MB is not sent. Files known by their path are never capped.
   const tooBig = r => r.show([say('Too big to send from a browser · Add it in the app'), verb('Leave out', 'Leave out ' + r.name, () => leaveOut(r, false))]);
   input.addEventListener('change', async () => {
     const picked = [...(input.files || [])]; input.value = '';
-    // All rows show at once; each file is saved, then one run reads them all.
-    const added = picked.map(file => {
-      let r = rowFor(file.name);
-      if (!r) { r = ragRow(file.name, file.name, file.size); rag.add(r); }
-      return { file, r, big: !inApp && file.size > TOO_BIG };
-    });
-    const ok = await Promise.all(added.map(async ({ file, r, big }) => {
-      if (big) { tooBig(r); return false; }
-      try { await save(file); return true; } catch { failed(r, file); return false; }
-    }));
-    if (ok.some(Boolean)) run.start();
+    await addAll(picked.map(file => ({ path: file.name, name: file.name, size: file.size, big: file.size > TOO_BIG, save: () => send(file) })));
   });
 
   const quality = el('div', 'quality');
-  host.replaceChildren(...[insPart, skillsPart, part('Made from', ...made.nodes), part('RAG files', runLine, ...rag.nodes), part('Quality', quality)].filter(Boolean));
+  host.replaceChildren(...[insPart, skillsPart, part('Made from', ...made.nodes), part('RAG files', ...(runHost ? [] : [runLine]), ...rag.nodes), part('Quality', quality)].filter(Boolean));
   made.sync(); rag.sync();
-  run.resume().catch(() => null);
-  return { rowFor, rowByName, quality };
+  // F4.1: after joining what is there, keep an eye out for a run started somewhere else.
+  const resumed = run.resume().catch(() => null).then(s => { run.watch(); return s; });
+  return { rowFor, rowByName, quality, run, resumed };
 }

@@ -129,7 +129,7 @@ test('gate: problem rows in the spot, `2 need you`, Continue aria-disabled; one 
   assert.deepEqual(p.flies.at(-1).f.map(f => f.state), ['needs-you', 'needs-you', 'done']);
 });
 
-test('deciding; past the gate the used row goes and the left-out one stays; Built stays in the spot', async () => {
+test('deciding; past the gate the used row goes and the left-out one stays in the spot when done', async () => {
   const p = page();
   await toGate(p);
   p.host.querySelector('[data-path="c.pdf"] .fix').click(); await flush();   // Leave out
@@ -139,7 +139,7 @@ test('deciding; past the gate the used row goes and the left-out one stays; Buil
   p.stream.send('plan', plan); await flush();
   assert.deepEqual(p.host.querySelectorAll('.file-row').map(r => r.getAttribute('data-path')), ['c.pdf']);
   p.stream.send('done', {}); await flush();
-  assert.equal(words(p), 'Built · 3 files');
+  assert.equal(words(p), '');   // Q-4: no `Built ·` line; the left-out row keeps the spot
   assert.equal(p.host.querySelector('.run-time').hidden, true);   // Done: no time line, no dot
   assert.deepEqual(p.dones, [3]);
   assert.equal(p.host.hidden, false);

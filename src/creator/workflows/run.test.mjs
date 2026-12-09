@@ -7,8 +7,9 @@ import { createAgentStore } from "../agentStore.mjs";
 import { CantExtract } from "../errors.mjs";
 import { createLane } from "../sourceText/lane.mjs";
 import { createSourceMemory } from "../sourceText/memory.mjs";
+import { perFile } from "../sourceText/testing/perFileTranscriber.mjs";
 import { decide } from "./gate.mjs";
-import { createWorkflowRunner } from "./run.mjs";
+import { createWorkflowRunner, phaseOf } from "./run.mjs";
 
 const home = await mkdtemp(join(tmpdir(), "agent-creator-workflow-"));
 after(() => rm(home, { recursive: true, force: true }));
@@ -27,7 +28,7 @@ function fakeTranscriber(outcomes = {}) {
     if (["ok", "little-speech", "low-confidence"].includes(answer)) return { text: `words of ${path}`, verdict: answer };
     throw new CantExtract(path, answer);
   };
-  return { calls, transcribe, probeDuration: async () => 60 };
+  return perFile({ calls, transcribe, probeDuration: async () => 60 });
 }
 
 async function setup({ files, outcomes, seenOf = async () => "5:1" }) {
@@ -113,6 +114,16 @@ test("one timeout retries at the back of the queue; two make a problem", async (
   assert.deepEqual(last(events).problems.map((p) => [p.path, p.reason]), [["c.mp3", "transcribe-timeout"]]);
 });
 
+test("G15: all media files of a run go to the transcriber in one batch, so the model loads once", async () => {
+  const files = ["a.mp3", "b.mp4", "c.m4a"].map((name) => file(name, { text: "media" }));
+  const { run, transcriber } = await setup({ files });
+  const batches = [];
+  const transcribeAll = transcriber.transcribeAll;
+  transcriber.transcribeAll = (items, options) => (batches.push(items.map((item) => item.path)), transcribeAll(items, options));
+  assert.equal(last(await run()).type, "done");
+  assert.deepEqual(batches, [["/d/a.mp3", "/d/b.mp4", "/d/c.m4a"]]);
+});
+
 test("12 media files with no transcriber: one try, one grouped problem", async () => {
   const files = Array.from({ length: 12 }, (_, i) => file(`v${i}.mp4`, { text: "media" }));
   const outcomes = { "/d/v0.mp4": ["no-transcriber"] };
@@ -132,13 +143,27 @@ test("a changed original is read again", async () => {
   assert.equal((await run())[0].toDo, 1);
 });
 
+test("G18: a workflow whose original changed on disk shows paused with `changed`, not idle", async () => {
+  let seen = "5:1";
+  const { id, run, runner, built } = await setup({ files: [file("a.md")], seenOf: async () => seen });
+  await run();
+  const restarted = createWorkflowRunner({ store, builders: {}, seenOf: async () => seen });
+  assert.deepEqual(await restarted.status(id, "knowledge"), { state: "idle" });
+  seen = "6:2";
+  const status = await restarted.status(id, "knowledge");
+  assert.deepEqual([status.state, status.changed, status.done, status.total], ["paused", 1, 0, 1]);
+  assert.equal(built.length, 1, "looking does not build");
+  await run();
+  assert.equal((await runner.status(id, "knowledge")).state, "done");
+});
+
 test("the status mid-run shows each file's step", async () => {
   let release;
   const gate = new Promise((resolve) => (release = resolve));
   const { id, runner } = await setup({ files: [file("t.mp3", { text: "media" })] });
   const slow = { transcribe: async () => (await gate, { text: "x", verdict: "ok" }), probeDuration: async () => 40 };
   const memory = createSourceMemory({ store, readOriginal });
-  const live = createWorkflowRunner({ store, memory, transcriber: slow, builders: { knowledge: async () => ({}) }, lane: createLane(), seenOf: async () => null });
+  const live = createWorkflowRunner({ store, memory, transcriber: perFile(slow), builders: { knowledge: async () => ({}) }, lane: createLane(), seenOf: async () => null });
   const running = live.run(id, "knowledge", {});
   await new Promise((resolve) => setTimeout(resolve, 20));
   const now = await live.status(id, "knowledge");
@@ -154,10 +179,16 @@ test("the status mid-run shows each file's step", async () => {
 // A media file whose transcription waits until the caller's signal aborts.
 function hangingRunner(id) {
   const memory = createSourceMemory({ store, readOriginal });
+  // `reached` resolves once the hanging file is being read, so a test stops it
+  // mid-read and not before (a fixed wait lost that race when the suite ran on load).
+  let reach;
+  const reached = new Promise((resolve) => (reach = resolve));
   const transcribe = (_path, { signal }) => new Promise((_resolve, reject) => {
     signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+    reach();
   });
-  return createWorkflowRunner({ store, memory, transcriber: { transcribe, probeDuration: async () => 40 }, builders: { knowledge: async () => ({}) }, lane: createLane(), seenOf: async () => null });
+  const runner = createWorkflowRunner({ store, memory, transcriber: perFile({ transcribe, probeDuration: async () => 40 }), builders: { knowledge: async () => ({}) }, lane: createLane(), seenOf: async () => null });
+  return Object.assign(runner, { reached });
 }
 const tick = () => new Promise((resolve) => setTimeout(resolve, 20));
 
@@ -166,7 +197,7 @@ test("a watcher leaving does not stop the run; stop does, and the run is paused"
   const live = hangingRunner(id);
   const watcher = new AbortController();
   const running = live.run(id, "knowledge", { signal: watcher.signal });
-  await tick();
+  await live.reached;
   watcher.abort();
   await tick();
   assert.equal((await live.status(id, "knowledge")).state, "running");
@@ -184,11 +215,21 @@ test("transcribing events name the file and carry progress, from 0 as the lane p
   const { id } = await setup({ files: [file("t.mp3", { text: "media" })] });
   const transcribe = async (_path, { onProgress }) => (onProgress(0.4), onProgress(0.9), { text: "x", verdict: "ok" });
   const memory = createSourceMemory({ store, readOriginal });
-  const live = createWorkflowRunner({ store, memory, transcriber: { transcribe, probeDuration: async () => 40 }, builders: { knowledge: async () => ({}) }, lane: createLane(), seenOf: async () => null });
+  const live = createWorkflowRunner({ store, memory, transcriber: perFile({ transcribe, probeDuration: async () => 40 }), builders: { knowledge: async () => ({}) }, lane: createLane(), seenOf: async () => null });
   const events = [];
   await live.run(id, "knowledge", { send: (type, data) => type === "file" && events.push(data) });
   assert.deepEqual(events.map((e) => [e.name, e.step, e.progress]),
     [["t.mp3", "transcribing", 0], ["t.mp3", "transcribing", 0.4], ["t.mp3", "transcribing", 0.9], ["t.mp3", "done", undefined]]);
+});
+
+test("W2: while the speech model downloads, transcribing events say model getting until the first percent", async () => {
+  const { id } = await setup({ files: [file("t.mp3", { text: "media" })] });
+  const transcribe = async (_path, { onProgress }) => (onProgress(0.4), { text: "x", verdict: "ok" });
+  const transcriber = { ...perFile({ transcribe, probeDuration: async () => 40 }), modelReady: () => false };
+  const live = createWorkflowRunner({ store, memory: createSourceMemory({ store, readOriginal }), transcriber, builders: { knowledge: async () => ({}) }, lane: createLane(), seenOf: async () => null });
+  const events = [];
+  await live.run(id, "knowledge", { send: (type, data) => type === "file" && data.step === "transcribing" && events.push(data) });
+  assert.deepEqual(events.map((e) => [e.progress, e.model]), [[0, "getting"], [0.4, undefined]]);
 });
 
 test("a finished agent is idle after a restart; a new file makes it paused", async () => {
@@ -200,4 +241,35 @@ test("a finished agent is idle after a restart; a new file makes it paused", asy
   await store.saveDraft(id, { files: [...files, file("b.md")] });
   assert.equal((await restarted.status(id, "knowledge")).state, "paused");
   assert.equal((await runner.status(id, "knowledge")).state, "paused", "a remembered done gives way to new files");
+});
+
+test("F1.3: phase gives Home's one word: transcribing mid-run, paused after Stop and after a restart, gate with need, null when built", async () => {
+  const { id } = await setup({ files: [file("a.md"), file("t.mp3", { text: "media" })] });
+  const record = () => store.loadAgent(id).then((r) => ({ ...r, id }));
+  assert.equal(hangingRunner(id).phase(await record()), null, "nothing read, nothing run: the description stays");
+  const live = hangingRunner(id);
+  const running = live.run(id, "knowledge", {});
+  await live.reached;
+  assert.deepEqual(live.phase(await record()), { run: "transcribing" });
+  live.stop(id, "knowledge");
+  await running.catch(() => {});
+  assert.deepEqual(live.phase(await record()), { run: "paused" });
+  assert.deepEqual(hangingRunner(id).phase(await record()), { run: "paused" }, "after a quit: 1 of 2 have text");
+
+  const gate = await setup({ files: [file("v.mp4", { text: "media" })], outcomes: { "/d/v.mp4": ["no-audio"] } });
+  await gate.run();
+  assert.deepEqual(gate.runner.phase({ ...(await store.loadAgent(gate.id)), id: gate.id }), { run: "gate", need: 1 });
+
+  const done = await setup({ files: [file("a.md")] });
+  await done.run();
+  assert.equal(done.runner.phase({ ...(await store.loadAgent(done.id)), id: done.id }), null, "done: the description comes back");
+});
+
+test("F1.3: phaseOf names the step: reading, waiting, building", () => {
+  assert.deepEqual(phaseOf({ state: "running", files: {}, doing: "reading" }), { run: "reading" });
+  assert.deepEqual(phaseOf({ state: "running", files: {}, doing: "waiting" }), { run: "waiting" });
+  assert.deepEqual(phaseOf({ state: "running", files: {}, building: true, doing: "transcribing" }), { run: "building" });
+  assert.deepEqual(phaseOf({ state: "running", files: {} }), { run: "reading" });
+  assert.equal(phaseOf(undefined, { state: "idle" }), null);
+  assert.equal(phaseOf(undefined, { state: "paused", done: 0, total: 3 }), null, "never read: not a paused run");
 });

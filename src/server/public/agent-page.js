@@ -4,14 +4,13 @@ import { nameOf, descOf, plainLine, designHref } from './agent-list.js';
 import { inlineField } from './inline-field.js';
 import { parseEvents } from './left-side.js';
 import { renderMarkdown } from './markdown.js';
-import { lightOnce } from './new-agent.js';
 import { mountQuality } from './quality-view.js';
 import { mountCapabilities } from './capability-view.js';
 import { mountDna } from './dna-view.js';
 import { knowHost } from './know-view.js';
 import { demoFetch, previewMark } from './mock-data.js';
 import { mountShare } from './share-view.js';
-import { mountPastTalks } from './chat-history-mock.js';
+import { mountAgentChat } from './agent-chat.js';
 import { mountDelete } from './delete-agent.js';
 
 const uniq = list => [...new Set(list.filter(Boolean))];
@@ -32,10 +31,10 @@ export const usedLine = used => {
   return names.length ? 'Used · ' + names.join(', ') : '';
 };
 
-/* P8. Under every answer: the passages it stood on, each with its file. None → the agent's own view. */
-export const whereFrom = (sources, name) => {
+/* P8. Under an answer: the passages it stood on, each with its file. None → null (nothing under it, one-card-build §6). */
+export const whereFrom = sources => {
   const passages = (sources || []).filter(s => s && s.passage).map(s => ({ file: String(s.file || ''), passage: String(s.passage) }));
-  return passages.length ? { label: 'Where from', passages } : { label: `${name}'s own view · no reference`, passages };
+  return passages.length ? { label: 'Where from', passages } : null;
 };
 
 /* C9. The one way back into the build screen. */
@@ -50,27 +49,24 @@ export const hasAnswered = talk => (talk || []).some(t => t && t.who === 'agent'
 /* M4. The box invites by name until the first answer, then the daily words. */
 export const talkPlaceholder = (name, answered) => answered ? `Talk to ${name}` : `Say hello to ${name}…`;
 
-/* M5. First words · 30 Nov: once per agent, kept on this Mac (localStorage 'talk.first.<id>' = ISO day). */
-const firstKey = id => 'talk.first.' + id;
-const pad = n => String(n).padStart(2, '0');
-export const isoDay = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;   // local time
-export const firstWordsText = iso => {
-  const [y, m, d] = String(iso || '').split('-').map(Number);
-  return 'First words · ' + new Date(y, (m || 1) - 1, d || 1).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-};
-/* On load: 'still' = draw it, unlit, above the first agent turn; 'due' = the next successful answer gets it;
-   'none' = older answers and no stored mark (never faked). */
-export function firstWordsState(store, id, talk) {
-  const iso = store[firstKey(id)];
-  if (iso) return hasAnswered(talk) ? { mode: 'still', iso } : { mode: 'none' };
-  return hasAnswered(talk) ? { mode: 'none' } : { mode: 'due' };
+/* one-card-build §4. The opening tab: Profile, except ?tab=chat (after Finish) and ?tab=dna. */
+export const startTab = tab => tab === 'chat' ? 2 : tab === 'dna' ? 1 : 0;
+
+/* §1.4. The Chat tab's event lines: 'Agent built' at build.endedAt, 'Agent completed' at savedAt (both lit). */
+export function chatEvents(a, build) {
+  const out = [];
+  const built = build && (build.state === 'built' || build.status === 'built');
+  if (built) out.push({ words: 'Agent built', at: build.endedAt || null, lit: true });
+  if (canTalk(a)) out.push({ words: 'Agent completed', at: (a && a.savedAt) || null, lit: true });
+  return out;
 }
-export const keepFirstWords = (store, id, date = new Date()) => { const iso = isoDay(date); store[firstKey(id)] = iso; return iso; };
 
 /* G4/F14/P8. One turn: POST /api/agents/:id/talk, read delta / done / error. → { say, used, sources }. Throws. */
-/* `from` tags the turn for token usage: 'test-ground' or (server default) 'conversations'. */
-export async function streamTalk({ fetch, id, message, from, onText = () => {} }) {
-  const r = await fetch(`/api/agents/${encodeURIComponent(id)}/talk`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ message, from }) });
+/* `from` tags the turn for token usage: 'test-ground' or (server default) 'conversations'. signal: stop it (Esc). */
+export async function streamTalk({ fetch, id, message, from, signal, onText = () => {} }) {
+  const init = { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ message, from }) };
+  if (signal) init.signal = signal;
+  const r = await fetch(`/api/agents/${encodeURIComponent(id)}/talk`, init);
   if (!r.ok || !r.body) throw new Error(`talk: status ${r.status}`);
   const rd = r.body.getReader(), dec = new TextDecoder();
   let buf = '', text = '', used = [], sources = [];
@@ -91,7 +87,7 @@ export async function streamTalk({ fetch, id, message, from, onText = () => {} }
 const getJson = async (fetch, url, fallback) => { try { const r = await fetch(url); return r.ok ? await r.json() : fallback; } catch { return fallback; } };
 
 /* Fills the page for agent a. demo: a home mock row (no server behind it). */
-export async function mountAgentPage({ doc = document, fetch = window.fetch.bind(window), a, demo = false, reduced = false, store = localStorage, onRename = () => {}, go = url => location.assign(url) }) {
+export async function mountAgentPage({ doc = document, fetch = window.fetch.bind(window), a, demo = false, reduced = false, store = localStorage, tab = 'profile', onRename = () => {}, go = url => location.assign(url) }) {
   const $ = s => doc.querySelector(s), el = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   let del = null;
   const id = a.id, base = `/api/agents/${encodeURIComponent(id)}`;
@@ -143,106 +139,57 @@ export async function mountAgentPage({ doc = document, fetch = window.fetch.bind
     const prompt = await getJson(fetch, base + '/system-prompt', null);
     const instructions = (prompt && prompt.text) || (a.draft && a.draft.instructions) || '';
     dnaApi = await mountDna({ doc, host: $('#dna'), fetch, base, name: () => nameOf(a), instructions,
-      parts: (prompt && Array.isArray(prompt.parts) && prompt.parts) || [], dna: a.dna || [], reduced });
+      parts: (prompt && Array.isArray(prompt.parts) && prompt.parts) || [], dna: a.dna || [], reduced,
+      runHost: $('section.run'), reveal: () => { if (picks) pick(1); } });   // F1.2: the run line above the tabs
     quality = dnaApi.quality;
     // L3 (UJ12): the one way to delete it, last in DNA. Only a created agent; never in demo.
     if (canTalk(a)) del = mountDelete({ doc, host: $('#dna'), header: $('header'), views: $('#views'), id, name: () => nameOf(a), fetch, go });
   }
   mountQuality({ doc, host: quality, fetch, base, name: nameOf(a), demo });   // not awaited: a build can take a while
 
-  // The switch: Profile | DNA. Arrow keys move between the two, like any segmented control.
+  // The switch: Profile | DNA | Chat (one-card-build §4). Roving tabindex; ←/→ move and select (wrap), Home/End.
+  // Keys keep focus on the tab; a click or ?tab=chat opening Chat puts focus in the box.
   // Phase 3: the first time DNA opens, its parts rise in one after the other (CSS #dna.enter); never again.
-  const tabs = [$('#tab-profile'), $('#tab-dna')], panes = [$('#profile'), $('#dna')];
-  let picks = 0, entered = false;
-  const pick = i => {
+  const tabs = [$('#tab-profile'), $('#tab-dna'), $('#tab-chat')], panes = [$('#profile'), $('#dna'), $('#chat')];
+  const log = $('#talk-log'), box = $('#talk-box');
+  let picks = 0, entered = false, chatReady = !(canTalk(a) && !demo);
+  const toEnd = () => { log.scrollTop = log.scrollHeight; };
+  const pick = (i, { focusBox = false } = {}) => {
     tabs.forEach((t, k) => { const on = k === i; t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1; panes[k].hidden = !on; });
     const dna = panes[1];
     if (i === 1 && !entered && picks > 0) { entered = true; dna.classList.add('enter'); }
     else dna.classList.remove('enter');
     picks++;
+    if (i === 2) { toEnd(); if (focusBox && chatReady && !$('#talk').hidden) box.focus(); }
   };
+  const keys = { ArrowLeft: i => (i + 2) % 3, ArrowRight: i => (i + 1) % 3, Home: () => 0, End: () => 2 };
   tabs.forEach((t, i) => {
-    t.addEventListener('click', () => pick(i));
-    t.addEventListener('keydown', e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); const j = 1 - i; pick(j); tabs[j].focus(); } });
+    t.addEventListener('click', () => pick(i, { focusBox: true }));
+    t.addEventListener('keydown', e => { const go = keys[e.key]; if (!go) return; e.preventDefault(); const j = go(i); pick(j); tabs[j].focus(); });
   });
-  pick(0);
+  const first = startTab(tab);
+  pick(first);
+  // F1.2: a page that opens with its run at the gate selects DNA at once: the only thing to do is there.
+  if (dnaApi) dnaApi.resumed.then(s => { if (s === 'gate') pick(1); });
 
-  // Talk: only a created agent. A draft gets one plain line; Sketcher (top right) is the way to finish it.
-  const talk = $('#talk'), log = $('#talk-log'), form = $('#talk-form'), box = $('#talk-box');
-  if (!canTalk(a) || demo) { talk.hidden = true; $('#not-yet').hidden = demo || canTalk(a); return; }
-  talk.hidden = false; $('#not-yet').hidden = true;
-  mountPastTalks({ doc, talk, log, form, box, current: a.talk, reduced });   // P9 (mock), FULL-UX 4.1-4.3
-  let answered = hasAnswered(a.talk);
-  const first = firstWordsState(store, id, a.talk);
-  let firstDue = first.mode === 'due';
-  const mark = (iso, lit) => { const p = el('p', 'first-words', firstWordsText(iso)); p.setAttribute('role', 'note'); if (lit) lightOnce(p, { reduced, win: doc.defaultView }); return p; };
-  // M4: focused on every load; "Say hello…" and two breaths until it has answered once.
-  box.placeholder = talkPlaceholder(nameOf(a), answered);
-  if (!answered && !reduced) box.addEventListener('focus', () => form.classList.add('breath'), { once: true });
-  box.addEventListener('input', () => form.classList.remove('breath'));
-  box.addEventListener('blur', () => form.classList.remove('breath'));
-  // Under an answer: what it used, then Where from. A line kept before P8 has no sources: no claim either way.
-  const footer = (d, used, sources) => {
-    // 2.5: a file it used is a link to its row on the DNA tab; a skill stays plain text.
-    const u = usedLine(used);
-    if (u) {
-      const p = el('p', 'used'), seen = new Set(), items = (used || []).filter(x => x && x.name && !seen.has(x.name) && seen.add(x.name));
-      p.append('Used · ');
-      items.forEach((x, k) => {
-        if (k) p.append(', ');
-        if (x.kind !== 'file') { p.append(x.name); return; }
-        const link = el('a', '', x.name); link.href = '#';
-        link.addEventListener('click', e => {
-          e.preventDefault(); pick(1);
-          const row = dnaApi && dnaApi.rowByName(x.name);
-          if (row) { row.li.scrollIntoView({ block: 'center' }); row.light(); row.focus(); }
-        });
-        p.append(link);
-      });
-      d.append(p);
-    }
-    if (!Array.isArray(sources)) return;
-    const wf = whereFrom(sources, nameOf(a));
-    if (!wf.passages.length) { d.append(el('p', 'used own', wf.label)); return; }
-    const det = el('details', 'where'); det.append(el('summary', '', wf.label));
-    for (const { file, passage } of wf.passages) { const q = el('blockquote'); q.append(el('p', '', passage), el('cite', '', file)); det.append(q); }
-    d.append(det);
+  // Chat: only a finished agent talks. A draft (built or not) gets one plain line; Sketcher (top right) finishes it.
+  // Demo: the sample talk in the same look, and no box.
+  const talk = $('#talk'), form = $('#talk-form');
+  const showUsed = name => {
+    pick(1);
+    const row = dnaApi && dnaApi.rowByName(name);
+    if (row) { row.li.scrollIntoView({ block: 'center' }); row.light(); row.focus(); }
   };
-  const bubble = (who, text, used, sources) => {
-    const d = el('div', who);
-    if (who === 'agent') { const b = el('div', 'md'); b.append(renderMarkdown(doc, text)); d.append(b); footer(d, used, sources); }
-    else d.textContent = text;
-    log.append(d); return d;
-  };
-  let stillDone = first.mode !== 'still';
-  for (const t of a.talk || []) if (t && t.text) {
-    const d = bubble(t.who === 'agent' ? 'agent' : 'you', t.text, t.used, t.sources);
-    if (!stillDone && t.who === 'agent') { d.prepend(mark(first.iso, false)); stillDone = true; }   // after a reload: in place, still
+  if (!canTalk(a) && !demo) { talk.hidden = true; $('#not-yet').hidden = false; return; }
+  $('#not-yet').hidden = true; talk.hidden = false;
+  if (demo) {
+    form.hidden = true;
+    mountAgentChat({ doc, fetch, log, form, box, id, name: () => nameOf(a), talk: a.talk || [], reduced }).destroy();
+    return;
   }
-  let busy = false;
-  box.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } });
-  form.addEventListener('submit', async e => {
-    e.preventDefault();
-    const message = box.value.trim(); if (!message || busy) return;
-    busy = true; box.value = '';
-    const mine = bubble('you', message), reply = el('div', 'agent wait'), body = el('div', 'md', '…');
-    reply.append(body); log.append(reply); reply.scrollIntoView({ block: 'nearest' });
-    // M5: the mark goes in at the first words, as the reply's first child, so the answer never jumps.
-    // It is kept only once the answer is done; an error removes the reply and the mark with it.
-    let marked = false;
-    const markFirst = () => { if (firstDue && !marked) { marked = true; reply.prepend(mark(isoDay(), true)); } };
-    try {
-      const { say, used, sources } = await streamTalk({ fetch, id, message, onText: t => { markFirst(); body.replaceChildren(renderMarkdown(doc, t)); reply.classList.remove('wait'); } });
-      markFirst(); body.replaceChildren(renderMarkdown(doc, say)); reply.classList.remove('wait');
-      footer(reply, used, sources);
-      if (marked) { keepFirstWords(store, id); firstDue = false; }
-      if (!answered) { answered = true; box.placeholder = talkPlaceholder(nameOf(a), true); }
-    } catch {
-      // The words go back in the box, so Enter tries again.
-      mine.remove(); reply.remove(); if (!box.value) box.value = message;
-      $('#talk-err').hidden = false;
-    }
-    busy = false; reply.scrollIntoView({ block: 'nearest' }); box.focus();
-  });
-  box.addEventListener('input', () => { $('#talk-err').hidden = true; });
+  const build = await getJson(fetch, base + '/build', null);
+  mountAgentChat({ doc, fetch, log, form, box, err: $('#talk-err'), id, name: () => nameOf(a), talk: a.talk || [],
+    events: chatEvents(a, build), reduced, onUsedFile: showUsed });
+  chatReady = true;
+  if (first === 2) { toEnd(); box.focus(); }
 }

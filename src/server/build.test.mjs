@@ -7,6 +7,7 @@ import { askAgent } from "../engine/index.mjs";
 import { fakeSpawn } from "../engine/testing/fakeSpawn.mjs";
 import { createAgentStore } from "../creator/index.mjs";
 import { createFakeEmbedder } from "../creator/knowledge/fakeEmbedder.mjs";
+import { perFile } from "../creator/sourceText/testing/perFileTranscriber.mjs";
 import { createApp } from "./app.mjs";
 import { parseSse } from "./testing/sse.mjs";
 
@@ -28,7 +29,7 @@ const engine = {
 // `hang`: file names whose transcription waits until the Build is stopped.
 function fakeTranscriber(hang = []) {
   const calls = [];
-  return {
+  return perFile({
     calls,
     probeDuration: async () => 60,
     async transcribe(path, { signal } = {}) {
@@ -38,7 +39,7 @@ function fakeTranscriber(hang = []) {
       }
       return { text: `Spoken words of ${basename(path)}.`, verdict: "ok" };
     },
-  };
+  });
 }
 
 const servers = [];
@@ -92,6 +93,33 @@ test("an MP4 the AI puts in the instructions is only placed: no transcription, n
   assert.equal(built.at(-1).event, "done");
   assert.equal((await app.json("GET", `/api/agents/${id}/build`)).state, "built");
   assert.equal((await app.call("POST", `/api/agents/${id}/save`)).status, 200);
+});
+
+test("one-card build: a built draft talks before Finish; its talk, times and savedAt are kept", async () => {
+  const app = serve(fakeTranscriber());
+  const id = await agentWithMp4s(app, ["talk.mp4"]);
+  await app.sse("POST", `/api/agents/${id}/chat`, { message: '{"files":{"talk.mp4":"instructions"}}' });
+  assert.equal((await app.call("POST", `/api/agents/${id}/talk`, { message: "hi" })).status, 400, "no talk before built");
+
+  await app.sse("POST", `/api/agents/${id}/build`);
+  const build = await app.json("GET", `/api/agents/${id}/build`);
+  assert.equal(build.state, "built");
+  assert.ok(build.startedAt <= build.endedAt, "startedAt and endedAt are ISO stamps in order");
+
+  const talked = await app.sse("POST", `/api/agents/${id}/talk`, { message: "hi", from: "test-ground" });
+  assert.equal(talked.at(-1).event, "done");
+  const draft = await app.json("GET", `/api/agents/${id}`);
+  assert.equal(draft.isDraft, true);
+  assert.equal(draft.savedAt, undefined, "not saved yet");
+  assert.deepEqual(draft.talk.map((t) => t.who), ["you", "agent"]);
+  assert.ok(draft.talk.every((t) => !Number.isNaN(Date.parse(t.at))), "every talk entry carries `at`");
+
+  assert.equal((await app.call("POST", `/api/agents/${id}/save`)).status, 200);
+  const saved = await app.json("GET", `/api/agents/${id}`);
+  assert.ok(Date.parse(saved.savedAt) >= Date.parse(build.endedAt));
+  assert.deepEqual(saved.talk, draft.talk, "the talk stays after Finish");
+  await app.call("POST", `/api/agents/${id}/save`);
+  assert.equal((await app.json("GET", `/api/agents/${id}`)).savedAt, saved.savedAt, "savedAt is the first save");
 });
 
 test("Stop pauses the whole Build on disk; after a restart Resume skips the files already read", async () => {

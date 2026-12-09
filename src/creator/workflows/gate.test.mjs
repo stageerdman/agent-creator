@@ -22,6 +22,14 @@ test("needsReading: unread, pending and failed files; a changed original; not ok
   assert.equal(needsReading(file("a.mp3", { text: "little-speech" })), false);
 });
 
+test("a file left out on its own (G4) is never a problem and isn't read again until it changes", () => {
+  const files = ["broken-doc", "pages-no-preview", "not-readable-yet"].map((text, i) => file(`f${i}.docx`, { text, seen: "10:1" }));
+  assert.deepEqual(problemsOf(files), []);
+  assert.equal(isClear(files), true);
+  assert.equal(needsReading(files[0], "10:1"), false);
+  assert.equal(needsReading(files[0], "12:2"), true);
+});
+
 test("problemsOf shows failed and undecided doubtful files with their words and fixes", () => {
   const files = [
     file("ok.md", { text: "ok" }),
@@ -73,6 +81,17 @@ test("leave-out clears a failed file's problem; keep is refused on a failed file
   assert.equal(isClear(left), true);
   assert.throws(() => decide(files, ["nope.md"], "leave-out"), /No file/);
   assert.throws(() => decide(files, ["s.pdf"], "burn"), /must be one of/);
+});
+
+test("a read file with only its first sound track read may be left out, losing its ok mark until undo (G20)", () => {
+  const files = [file("talk.mp4", { text: "ok", firstTrackOf: 2 }), file("plain.md", { text: "ok" })];
+  assert.throws(() => decide(files, ["plain.md"], "leave-out"), /can't take "leave-out"/);
+  const left = decide(files, ["talk.mp4"], "leave-out").files;
+  assert.equal(left[0].text, "first-track-only", "builders only take ok copies, so it feeds nothing");
+  assert.equal(isClear(left), true, "never a problem at the gate");
+  assert.equal(needsReading(left[0], null), false);
+  const back = decide(left, ["talk.mp4"], "undo").files[0];
+  assert.deepEqual([back.text, "decision" in back, "kept" in back], ["ok", false, false]);
 });
 
 test("the AI may keep or leave out, but never changes the user's decision", () => {

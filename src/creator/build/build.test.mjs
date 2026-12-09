@@ -7,6 +7,7 @@ import { createAgentStore } from "../agentStore.mjs";
 import { CantExtract } from "../errors.mjs";
 import { createLane } from "../sourceText/lane.mjs";
 import { createSourceMemory } from "../sourceText/memory.mjs";
+import { perFile } from "../sourceText/testing/perFileTranscriber.mjs";
 import { decide, isBuilt } from "../workflows/gate.mjs";
 import { createPhases } from "../workflows/phases.mjs";
 import { createBuild } from "./build.mjs";
@@ -20,11 +21,15 @@ const file = (path, feeds, fields = {}) => ({ path, name: path, size: 5, source:
 const media = (path, feeds) => file(path, feeds, { text: "media" });
 
 // `transcribe` may hang until aborted (`hang: true`) or fail for `fail` paths.
-function makeBuild({ hang = false, fail = [] } = {}) {
+function makeBuild({ hang = false, fail = [], clock, seenOf = async () => null } = {}) {
   const calls = [];
+  // `reached` resolves once a hanging file is being read, so Stop lands mid-read
+  // (a fixed wait lost that race when the whole suite ran in parallel).
+  let reach;
+  const reached = new Promise((resolve) => (reach = resolve));
   const transcribe = (path, { signal }) => {
     calls.push(path);
-    if (hang) return new Promise((_resolve, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true }));
+    if (hang) return new Promise((_resolve, reject) => (signal.addEventListener("abort", () => reject(signal.reason), { once: true }), reach()));
     if (fail.includes(path)) return Promise.reject(new CantExtract(path, "no-audio"));
     return Promise.resolve({ text: `words of ${path}`, verdict: "ok" });
   };
@@ -32,8 +37,8 @@ function makeBuild({ hang = false, fail = [] } = {}) {
   const builder = (name) => async () => (built.push(name), {});
   const builders = { instructions: builder("instructions"), knowledge: builder("knowledge"), skills: builder("skills") };
   const memory = createSourceMemory({ store, readOriginal });
-  const phases = createPhases({ store, memory, transcriber: { transcribe, probeDuration: async () => 30 }, builders, lane: createLane(), seenOf: async () => null });
-  return { build: createBuild({ store, phases }), calls, built };
+  const phases = createPhases({ store, memory, transcriber: perFile({ transcribe, probeDuration: async () => 30 }), builders, lane: createLane(), seenOf });
+  return { build: createBuild({ store, phases, clock, seenOf }), calls, built, reached };
 }
 
 async function agentWith(files) {
@@ -65,7 +70,38 @@ test("Build reads every category first, then builds them in order", async () => 
   assert.ok(events.filter((e) => e.type === "file").every((e) => e.category), "file events carry their category");
   assert.equal(events.at(-1).type, "done");
   assert.ok(isBuilt(id, await store.loadAgent(id)));
-  assert.deepEqual(await build.status(id), { state: "built" });
+  assert.equal((await build.status(id)).state, "built");
+});
+
+test("a finished Build keeps when it started and ended; built some other way has no times", async () => {
+  const times = ["2026-12-01T10:00:00.000Z", "2026-12-01T10:00:01.000Z", "2026-12-01T10:00:02.000Z", "2026-12-01T10:00:03.000Z"];
+  let tickAt = 0;
+  const clock = () => new Date(times[Math.min(tickAt++, times.length - 1)]);
+  const id = await agentWith([file("k.md", ["rag"])]);
+  const { build } = makeBuild({ clock });
+  await build.run(id, {});
+  const status = await build.status(id);
+  assert.equal(status.state, "built");
+  assert.equal(status.startedAt, times[0]);
+  assert.ok(status.endedAt > status.startedAt, "endedAt is after startedAt");
+
+  const empty = await agentWith([]);
+  assert.deepEqual(await build.status(empty), { state: "built" }, "nothing to build: no times");
+});
+
+test("G18: an original changed on disk since its read makes a built agent not built; only Build reads it again", async () => {
+  let onDisk = "5:1";
+  const id = await agentWith([file("k.md", ["rag"])]);
+  const { build, built } = makeBuild({ seenOf: async () => onDisk });
+  await build.run(id, {});
+  assert.equal((await build.status(id)).state, "built");
+
+  onDisk = "5:2";
+  assert.deepEqual(await build.status(id), { state: "ready", changed: 1 }, "the page sees the change on open");
+  assert.deepEqual(built, ["knowledge"], "looking does not build");
+  await build.run(id, {});
+  assert.deepEqual(built, ["knowledge", "knowledge"], "the new text is built");
+  assert.equal((await build.status(id)).state, "built");
 });
 
 test("a problem stops the Build at its category; fixing it and building again finishes", async () => {
@@ -84,14 +120,14 @@ test("a problem stops the Build at its category; fixing it and building again fi
   const { files } = await store.loadAgent(id);
   await store.saveDraft(id, { files: decide(files, ["a.mp4"], "leave-out").files });
   await build.run(id, {});
-  assert.deepEqual(await build.status(id), { state: "built" });
+  assert.equal((await build.status(id)).state, "built");
 });
 
 test("Stop pauses the whole Build; after a restart it is still paused and Resume skips done files", async () => {
   const id = await agentWith([file("a.md", ["instructions"]), media("t.mp3", ["rag"])]);
   const first = makeBuild({ hang: true });
   const running = first.build.run(id, {});
-  await tick();
+  await first.reached;
   assert.equal((await first.build.status(id)).state, "running");
   assert.equal(first.build.stop(id), true);
   await assert.rejects(running, { kind: "cancelled", cut: { path: "t.mp3", name: "t.mp3", elapsedSec: 0 } });
@@ -108,7 +144,7 @@ test("Stop pauses the whole Build; after a restart it is still paused and Resume
   assert.deepEqual(restarted.calls, ["/d/t.mp3"], "only the cut-off file is read again");
   const plans = events.filter((e) => e.type === "plan");
   assert.equal(plans.find((p) => p.category === "instructions").toDo, 0);
-  assert.deepEqual(await restarted.build.status(id), { state: "built" });
+  assert.equal((await restarted.build.status(id)).state, "built");
 });
 
 test("a Build that broke off while the app quit reads as paused", async () => {

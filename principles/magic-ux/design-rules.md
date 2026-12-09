@@ -32,6 +32,10 @@
   floats over the scene (the Sketcher chat) is see-through; the page and
   field stay solid, even in the Mac app. Text on glass keeps AA contrast
   over the brightest thing behind it. (FLOATING-GLASS, 2026-11-28)
+- A prototype shows only what the app shows. No prefilled boxes or demo
+  hints on screen; demo scripts go in the README. Every fake answer has the
+  real server's shape, so no click ends in an error the app never gives.
+  (Prototype parity, 2026-12-01)
 - Order of work: research (Columbo) → magic (Merlin) → design (Jony) →
   cut review (Eraser). The captain applies the review's required changes
   into the design, so the build team reads one file.

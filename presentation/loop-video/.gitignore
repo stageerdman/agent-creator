@@ -1,3 +1,7 @@
 out/*
+!out/agent-creator_loop_55s.mov
+!out/agent-creator_loop_50s.mov
 !out/agent-creator_loop_30s.mov
+!out/agent-creator_loop_v3_50s.mov
+!out/agent-creator_loop_v2_30s.mov
 node_modules/

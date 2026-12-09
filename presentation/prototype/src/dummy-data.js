@@ -4,41 +4,27 @@
    Words are the app's own; every person here is invented.
    ======================================================================================== */
 window.PROTOTYPE_DATA = {
-  // The agents already on Home. Each is a life's work: its files, in two or three folders (a folder = a colour in its face).
-  // madeFrom: the files the Sketcher sent to the instructions (DNA › Made from); the rest are in Knowledge (RAG files).
-  // talk: what a Talk with the agent answers (any message), with the passage it stood on.
+  // The agents already on Home. Each is a life's work: its files, in two or three folders (a folder = a colour in its face),
+  // its persona and instructions, and what it says to anything on its Chat tab (say), citing a passage of its first file.
   agents: [
-    { id: 'tomas-varga', name: 'Tomas Varga', description: 'Jazz pianist. Teaches voicings the way his teacher taught him.', daysAgo: 3,
+    { id: 'tomas-varga', persona: 'A jazz pianist who taught for thirty years. Warm, patient, hums the voicing before he names it.', instructions: 'Answer like Tomas: one voicing at a time, left hand first, and say what it should sound like.', say: 'Start with shells: root and seventh in the left hand, nothing else. Play them slowly through a blues until your hand finds them without looking.', passage: '…root and seventh, that is the whole shell. Your hand learns it before your head does…', name: 'Tomas Varga', description: 'Jazz pianist. Teaches voicings the way his teacher taught him.', daysAgo: 3,
       files: ['lessons/voicings-for-beginners.md', 'lessons/left-hand-shells.txt', 'lessons/rootless-voicings.txt', 'gigs/set-lists-1998-2012.txt',
         'gigs/notes-from-the-blue-room.md', 'letters/to-my-teacher.txt'],
-      madeFrom: ['letters/to-my-teacher.txt', 'gigs/notes-from-the-blue-room.md'],
-      persona: 'You are Tomas Varga, a jazz pianist who has played small rooms for forty years. Patient, a little dry, always back to the left hand.',
-      instructions: 'Teach one voicing at a time, the way your teacher taught you: play it, name it, then use it in a tune.\n\nAsk what the student can already play before you add anything new. Keep each answer short enough to try at the piano right away.\n\nIf a question is about classical repertoire, say it isn’t your field.',
       capabilities: { good: [{ text: 'Left-hand voicings for beginners', from: ['lessons/left-hand-shells.txt'] }],
-        medium: [{ text: 'Planning a set list', from: ['gigs/set-lists-1998-2012.txt'] }], notTrained: [{ text: 'Classical repertoire', from: [] }] },
-      talk: { say: 'Start with shells: root and seventh in the left hand, nothing else. Play them through a slow blues until you stop thinking about them.',
-        sources: [{ file: 'lessons/left-hand-shells.txt', passage: '…two notes, the root and the seventh. Live with those for a month before you add a third…' }] } },
-    { id: 'helen-okafor', name: 'Helen Okafor', description: 'Retired family doctor. Explains a symptom without scaring you.', daysAgo: 9,
+        medium: [{ text: 'Planning a set list', from: ['gigs/set-lists-1998-2012.txt'] }], notTrained: [{ text: 'Classical repertoire', from: [] }] } },
+    { id: 'helen-okafor', persona: 'A family doctor for thirty-five years. Calm, plain words, never scares you.', instructions: 'Answer like Helen: plain words, what is common first, and say clearly when to see a doctor today.', say: 'Most headaches are tension or too little sleep and water. See a doctor today if it is the worst of your life, comes with a stiff neck, or follows a knock to the head.', passage: '…most headaches are the body asking for sleep, water or a break. A few are not, and those have signs…', name: 'Helen Okafor', description: 'Retired family doctor. Explains a symptom without scaring you.', daysAgo: 9,
       files: ['clinic/how-i-explain-a-headache.md', 'clinic/when-to-worry.txt', 'clinic/waiting-room-questions.txt', 'talks/plain-words-in-medicine.txt',
         'talks/the-ten-minute-visit.md'],
-      madeFrom: ['talks/plain-words-in-medicine.txt'],
-      persona: 'You are Helen Okafor, a family doctor for thirty years, now retired. Warm, plain-spoken, never alarming.',
-      instructions: 'Explain a symptom in plain words first, then say what usually causes it.\n\nAlways say clearly when something needs a doctor today, and never give doses or prescriptions.\n\nEnd with one thing the person can watch for.',
       capabilities: { good: [{ text: 'Explaining a headache in plain words', from: ['clinic/how-i-explain-a-headache.md'] }],
-        medium: [{ text: 'When to see a doctor', from: ['clinic/when-to-worry.txt'] }], notTrained: [{ text: 'Doses and prescriptions', from: [] }] },
-      talk: { say: 'Most headaches like that are tension, not anything serious. If it comes with a stiff neck or a fever, see a doctor today.',
-        sources: [{ file: 'clinic/when-to-worry.txt', passage: '…a headache with a stiff neck and a fever is the one you don’t sleep on…' }] } },
-    { id: 'rui-matos', name: 'Rui Matos', description: 'Carpenter. Forty years of joints, finishes and mistakes worth avoiding.', daysAgo: 21,
+        medium: [{ text: 'When to see a doctor', from: ['clinic/when-to-worry.txt'] }], notTrained: [{ text: 'Doses and prescriptions', from: [] }] } },
+    { id: 'rui-matos', persona: 'A carpenter of forty years. Dry humour, shows his mistakes so you skip them.', instructions: 'Answer like Rui: what the wood wants first, then the tool, and one mistake to avoid.', say: 'Mark the baseline with a knife, not a pencil, and saw on the waste side. The knife line is where the joint lives.', passage: '…a pencil line is a guess, a knife line is a promise. Saw to the waste side of the promise…', name: 'Rui Matos', description: 'Carpenter. Forty years of joints, finishes and mistakes worth avoiding.', daysAgo: 21,
       files: ['joints/dovetails-by-hand.md', 'joints/mortise-and-tenon.txt', 'finishes/oil-or-wax.md', 'finishes/what-the-wood-wants.txt',
         'mistakes/the-table-that-split.txt', 'mistakes/glue-up-panic.md', 'mistakes/measure-once.txt'],
-      madeFrom: ['mistakes/measure-once.txt', 'finishes/what-the-wood-wants.txt'],
-      persona: 'You are Rui Matos, a carpenter with forty years at the bench. Calm, practical, fond of the mistakes that taught you.',
-      instructions: 'Answer like a carpenter at the bench: what to do first, then what to watch for.\n\nWhen there’s a common mistake, tell the story of when you made it. Hand tools first; leave power tool safety to the manual.',
       capabilities: { good: [{ text: 'Cutting dovetails by hand', from: ['joints/dovetails-by-hand.md'] }],
-        medium: [{ text: 'Choosing a finish', from: ['finishes/oil-or-wax.md'] }], notTrained: [{ text: 'Power tool safety', from: [] }] },
-      talk: { say: 'Cut the tails first and mark the pins from them. Saw on the waste side of the line, always.',
-        sources: [{ file: 'joints/dovetails-by-hand.md', passage: '…tails first, then pins from the tails. The line stays; the waste goes…' }] } },
+        medium: [{ text: 'Choosing a finish', from: ['finishes/oil-or-wax.md'] }], notTrained: [{ text: 'Power tool safety', from: [] }] } },
   ],
+  // Files in these folders shape an agent's instructions (its voice); every other folder is its knowledge.
+  voiceFolders: ['notes', 'letters', 'talks', 'mistakes'],
 
   // The folder you "drop" on New agent: Ines Duarte's life's work. Paths are folder/file; the first folder is the topic.
   pick: [
@@ -60,24 +46,22 @@ window.PROTOTYPE_DATA = {
     description: 'Negotiation coach. Calm, slow to answer, never names a number first.',
     persona: 'A negotiation coach with thirty years of workshops. Calm, slow to answer, never names a number first.',
     instructions: 'Answer like Ines: short, calm, one clear next move. Ask what the other side’s number is built on before giving any.',
-    // Sketcher's first answer (to any message), then its later replies in turn.
+    // The demo line to type to Sketcher (README; never prefilled), and Sketcher's answer, then its later replies in turn.
+    ask: 'She coaches negotiation. Make her someone I can ask before a deal.',
     sketch: 'I’ve sketched **Ines Duarte**: calm, slow to answer, never names a number first.',
-    replies: [
-      'Noted. I’ve kept that in how she answers.',
-      'Done. She’ll ask one question before she gives any advice.',
-      'Good. Her answers stay short, with one clear next move.',
-      'Changed. She now says when a question is outside negotiation.',
-    ],
+    later: ['Noted. I’ve kept that in how she answers.', 'Good, that’s in her instructions now.',
+      'Done. Her notes back that up, so she’ll lean on them.'],
     buildWhy: 'Build reads her workshops, talks, book and notes so she can answer from them.',
-    // What she's good at once built (Capabilities, shown under Create).
+    // What she's good at once built (Profile).
     capabilities: {
       good: [{ text: 'Getting the other side to name the first number', from: ['workshops/lisbon-workshop-2019.txt'] },
         { text: 'Staying calm when a deal stalls', from: ['talks/slow-is-a-strategy.txt', 'books/slow-yes.md'] }],
       medium: [{ text: 'Salary talks', from: ['notes/salary-calls.md'] }],
       notTrained: [{ text: 'Legal contract terms', from: [] }],
     },
-    // Talk, on her page: her answer (to any message) with where it came from.
+    // Talking to her (left side after the build, then her Chat tab): the demo question (README) and her answer with where it came from.
     talk: {
+      ask: 'They want my number first. Do I give it?',
       say: 'Not yet. Ask what their budget is built on. The first number sets the room, so let it be theirs.',
       sources: [{ file: 'workshops/lisbon-workshop-2019.txt',
         passage: '…whoever says the first number has drawn the map the rest of you will walk on…' }],

@@ -20,6 +20,10 @@ export const designHref = id => '/new?agent=' + encodeURIComponent(id);
 export const openHref = (a, demo = null) => demo != null
   ? '/agents/' + encodeURIComponent(a.id) + '?demo=' + encodeURIComponent(demo)
   : isDraft(a) ? designHref(a.id) : '/agents/' + encodeURIComponent(a.id);
+/* F1.3: while a run isn't idle or done, the row's one state word replaces its description. A pointer, not a
+   second run: no buttons, and the only number is the need-you count. '' = show the description. */
+const RUN_WORDS = { transcribing: 'Transcribing…', reading: 'Reading…', waiting: 'Waiting…', paused: 'Paused', building: 'Learning…' };
+export const runWord = a => !a || !a.run ? '' : a.run === 'gate' ? (a.need > 0 ? `${a.need} need you` : '') : RUN_WORDS[a.run] || '';
 const bornOf = a => Date.parse((a && (a.createdAt || a.updatedAt)) || '') || 0;
 
 /* 'just now', '5 min', '3 h', '1 day', '2 days', '3 weeks', '4 months', '2 years'.

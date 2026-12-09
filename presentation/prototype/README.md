@@ -7,21 +7,18 @@ It is not a lookalike. `build.mjs` takes the app's real pages from `src/server/p
 - **`src/dummy-data.js`**: the one block of dummy data, at the very top of the built file. Three agents on Home (Tomas Varga, Helen Okafor, Rui Matos), the sample folder you "drop" (Ines Duarte's life's work: workshops, talks, a book, notes), what Sketcher sketches, her capabilities and her Talk answer with where it came from. Swap this block to tell another story.
 - **`src/runtime.js`**: a hash router (`#/`, `#/new`, `#/agents/<id>`, `#/settings`) and a fake API that answers the app's real calls (streams included) from the dummy data. State lives in the tab's sessionStorage, so a new tab starts clean.
 
-The Sketcher's default Instructions and its tool list ("What it can do" in Settings) are read from the app's own `src/creator/creatorPrompt.mjs` and `src/creator/sketcher/sketcherTools.mjs` at build time, so they always match the app.
-
-**One stand-in: the folder picker.** A browser file can't open the Mac's folder picker, so **Select Folder** (or a drop of anything) doesn't open a dialog: after a moment the 10 sample files of Ines Duarte come in, as if you had picked her folder. Everything after that is the app's real code.
-
 ## The flow to show
 
-1. **Home**: three agents, each with its firefly face. Press **+**.
-2. **New agent**: click **Select Folder** (or drop anything on the page): the sample folder comes in and the fireflies go home.
-3. Open **Sketcher** (the handle on the left). The box starts empty, as in the app. Type a line and press Enter: Sketcher sketches Ines and offers **Build**. Suggested line:
-   > She coaches negotiation. Make her someone I can ask before a deal.
-4. **Build** (it reads each file, then writes her instructions and knowledge), then **Create**: you land on her page. **Profile** / **DNA** switch.
-5. **Talk**: the box starts empty. Type a question and press Enter: her answer, with **Where from** and a **Used ·** link to the file on DNA. Suggested question:
-   > They want my number first. Do I give it?
+Every box starts empty, as in the app. Type the demo lines below (they are also in `dummy-data.js`).
 
-Any line works: the fake Sketcher and Talk answer the same whatever is typed.
+1. **Home**: three agents, each with its firefly face. Press **+**.
+2. **New agent**: click **Select Folder** (or drop anything on the page): the sample folder comes in and the fireflies go home. The folder picker is a stand-in: it always gives the same sample folder.
+3. Open **Sketcher** (the handle on the left) and type *She coaches negotiation. Make her someone I can ask before a deal.* Sketcher sketches Ines, and one card asks whether to build: press the green **Build**.
+4. The card becomes the line `Build started`; the build runs a little slowly (about 15 seconds), so each file and part can be followed.
+5. When it's built, the left side becomes a chat with Ines (`Agent built`). Ask *They want my number first. Do I give it?*: she answers, with **Used** and **Where from**, and the card **Are you satisfied with the agent?** shows above the box.
+6. **Finish**: `Agent completed`, then her page opens on **Chat**. **Profile** | **DNA** | **Chat** switch. Your messages are the green bubbles on the right.
+
+The Home agents talk too: open one, then **Chat**.
 
 ## Build and check
 

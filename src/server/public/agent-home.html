@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Agent Creator</title>
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <link rel="stylesheet" href="/app-background.css">
 <style>
   /* The Fireflies look. The background is the shared one (app-background.css). */
@@ -91,6 +93,7 @@
   .row .name, .row .desc { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .row .name { font-size: 17px; font-weight: 500; letter-spacing: .01em; line-height: 1.3; }
   .row .desc { font-size: 13px; color: var(--quiet); line-height: 1.4; margin-top: 2px; }
+  .row .desc.run { color: var(--text); }   /* F1.3: the run's state word */
   .row .age { font-size: 13px; color: var(--quiet); font-variant-numeric: tabular-nums; white-space: nowrap; }
   li[hidden] { display: none; }
 
@@ -171,7 +174,7 @@
 
 <script type="module">
 import { gatherToRing, isGathering } from './firefly-gather.js';
-import { ageLabel, sortAgents, filterAgents, nameOf, descOf, openHref } from './agent-list.js';
+import { ageLabel, sortAgents, filterAgents, nameOf, descOf, openHref, runWord } from './agent-list.js';
 import { createDna } from './fireflies-dna.js';
 import { faceFiles } from './left-side.js';   // E3: the same face as on its page and on /new
 import { mountCorner } from './settings-corner.js';
@@ -209,10 +212,11 @@ function build() {
     const text = document.createElement('span'); text.className = 'text';
     const n = document.createElement('span'); n.className = 'name'; n.textContent = nameOf(a); n.title = nameOf(a);
     text.appendChild(n);
-    if (descOf(a)) { const d = document.createElement('span'); d.className = 'desc'; d.textContent = descOf(a); text.appendChild(d); }
+    const d = document.createElement('span');
     const age = document.createElement('span'); age.className = 'age'; age.title = fullDate(a.createdAt);
     row.append(cv, text, age); li.appendChild(row); ol.appendChild(li);
-    const r = { a, li, cv, age, c: createDna(cv, { name: nameOf(a), files: faceFiles(a, demo != null) }), seen: false, busy: true };
+    const r = { a, li, cv, age, text, d, c: createDna(cv, { name: nameOf(a), files: faceFiles(a, demo != null) }), seen: false, busy: true };
+    slot(r);
     const notice = () => { r.c.notice(reduced); r.busy = true; };
     row.addEventListener('pointerenter', notice);
     row.addEventListener('focus', notice);
@@ -222,6 +226,28 @@ function build() {
   ages();
   rows.forEach(r => seer.observe(r.li));
 }
+/* F1.3: the description slot says the run's one word while it isn't idle or done, else the description. */
+function slot(r) {
+  const word = runWord(r.a), line = word || descOf(r.a);
+  r.d.className = word ? 'desc run' : 'desc';
+  if (r.d.textContent !== line) r.d.textContent = line;
+  if (line && !r.d.parentNode) r.text.appendChild(r.d);
+  else if (!line && r.d.parentNode) r.d.remove();
+}
+/* F4.1: while Home is visible it asks for the rows' run words every 5 s, and once on coming back. Rows stay put. */
+let asking = false;
+async function words() {
+  if (asking || !loaded || failed || demo != null || document.visibilityState !== 'visible') return;
+  asking = true;
+  try {
+    const r = await fetch(source); if (!r.ok) return;
+    const now = new Map((await r.json()).map(b => [b.id, b]));
+    rows.forEach(x => { const b = now.get(x.a.id); if (!b) return; x.a.run = b.run || null; x.a.need = b.need; slot(x); });
+  } catch {} finally { asking = false; }
+}
+setInterval(words, 5e3);
+addEventListener('focus', words);
+document.addEventListener('visibilitychange', words);
 function ages() { const now = Date.now(); rows.forEach(r => { r.age.textContent = ageLabel(r.a.createdAt, now); }); }
 setInterval(ages, 30e3);
 

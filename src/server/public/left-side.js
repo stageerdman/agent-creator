@@ -6,10 +6,10 @@ import { FLY, WAKE, WAKE_MS, outQuad } from './firefly-orbit.js';
 import { MENU_W, FLY_MS, spotOf, wanderAt, wanderParams, fieldLayout, dotLook, flightAt, flyerAlpha, leaveOrder } from './creation-screen.js';
 import { nameOf } from './agent-list.js';
 import { renderMarkdown } from './markdown.js';
-import { capabilityView, capabilityNodes, capabilityKeeper } from './capability-view.js';
 import { mountFolderCard } from './folder-card.js';
-import { buildCounts, buildCardView, buildCard } from './build-card.js';
-import { handOver, nameArrives, nameTyped, oneMoment, lightOnce, keepUnsent, takeUnsent } from './new-agent.js';
+import { askCard } from './ask-card.js';
+import { mountAgentChat } from './agent-chat.js';
+import { agentHref, nameArrives, nameTyped, oneMoment, lightOnce, keepUnsent, takeUnsent } from './new-agent.js';
 
 export const SIT_MS = FLY_MS - 180;   // 600: the mark answers this long after the first flyer leaves
 export const WHOLE_WAIT = 1200;       // ms after the last setFiles before the shared flash
@@ -107,11 +107,11 @@ export const isKept = a => !!(a && a.draft && a.draft.status === 'saved');
 /* Keep happens once: never again once the draft is saved (or this browser saw it kept). */
 export const kept = (store, a) => isKept(a) || (!!a && store['left.kept.' + a.id] === '1');
 
-/* Show Create: only when the server says ready and the agent is not and never was created. */
-export const showCreate = (ready, kept) => !kept && !!ready;
-
-/* The Create card's one line, under the AI's message that asks: short, never blank, never a repeat of it. */
-export const cardLine = name => `Ready to create ${(name || '').trim() || 'this agent'}?`;
+/* The one Build card's question and its answer (design/one-card-build.md §2.2), and the Finish card's (§3.4). */
+export const BUILD_ASK = 'We have enough knowledge to build a proper agent. Do you want to build it, or add more knowledge?';
+export const FINISH_ASK = 'Are you satisfied with the agent?';
+/* At least one file linked: the Build card may show. */
+export const hasLinked = a => !!a && (a.files || []).some(f => f && !f.removed && f.state !== 'removed');
 
 /* Esc with the panel open: stop while a turn runs or waits, else close (as before). Panel shut: not ours. */
 export const escAction = ({ open = false, running = false } = {}) => !open ? null : running ? 'stop' : 'close';
@@ -225,19 +225,14 @@ export function mountLeftSide({ doc = document, reduced = false, store = localSt
   let glows = new Map(), sorters = [], lastLeave = -1e9, sorted = { count: 0, last: [] }, tookSeen = 0;   // the sorting
   let open = false, changedWhileOpen = false, heldWhole = false, wasKept = false, grow = 1, handleAt = 0, blinkAt = -1e9, blinks = 0, pollT = 0;
   let turns = [];   // the turns running or waiting, in send order (the box locks only during a build, §9)
-  let lockPhase = null, buildLive = null;   // the build's phase while it locks the chat; the one live Build card
-  const placeholderNow = () => lockPhase === 'paused' ? 'Chat rests until the build is finished · Resume above the fireflies'
+  let lockPhase = null, buildLive = null, startedLine = null;   // the build's phase while it locks the chat; the one live Build card; its Build started line
+  let mode = 'sketch', chat = null, finishCard = null;   // 'agent': after Built the left side talks to the new agent (one-card-build §3.2)
+  const placeholderNow = () => mode === 'agent' ? box.placeholder : lockPhase === 'paused' ? 'Chat rests until the build is finished · Resume above the fireflies'
     : lockPhase ? `Chat rests while ${name || 'this agent'} is built · back when it's done` : `Tell Sketcher what ${name} is for`;
   const moment = oneMoment();   // E2: from the ok save on, the hand-over's flash is the only one
   const flashSide = () => { if (mark && !moment.quiet()) mark.notice(reduced); };
   const T = () => timings(reduced);
   const later = (fn, ms) => { const h = win.setTimeout(fn, ms); timers.push(h); return h; };
-  // P12: the map is kept fresh while the person builds, and drawn under the live Create card.
-  let cap = { map: null, building: false }, capHost = null;
-  const drawCap = () => { if (capHost) capHost.replaceChildren(...capabilityNodes(doc, capabilityView(cap.map, name, cap.building))); };
-  const caps = capabilityKeeper({ fetch: (...x) => win.fetch(...x), later, clear: h => win.clearTimeout(h),
-    onMap: (map, building) => { cap = { map, building }; drawCap(); } });
-  const touchCaps = () => caps.touch(`/api/agents/${encodeURIComponent(id)}`);
   const gap = () => parseFloat(win.getComputedStyle ? win.getComputedStyle(panel).left : 0) || 0;   // the floating panel's gap from the window edge (its CSS left)
   const geo = () => { const W = win.innerWidth, H = win.innerHeight, fw = Math.max(160, W - MENU_W), L = markSize(fw, H); return { W, H, fw, L, cx: fw / 2, cy: H / 2 }; };
 
@@ -270,14 +265,13 @@ export function mountLeftSide({ doc = document, reduced = false, store = localSt
   function onDna(a, { still = false } = {}) {
     const next = a.dna || [];
     if (a.id !== id) return start(a, still);
-    if (kept(store, a)) { wasKept = true; store['left.kept.' + id] = '1'; quietCards(); }   // once kept, Create never comes back
+    if (kept(store, a)) { wasKept = true; store['left.kept.' + id] = '1'; }
     const nm = nameOf(a);
     if (nm !== name) {
       const nameEl = $('#name');   // M1: the first real name from a turn lights once (never a hand rename)
       if (nameArrives(store, id, { before: name, after: nm, viaTurn: turns.length > 0, focused: !!nameEl && doc.activeElement === nameEl })) lightOnce(nameEl, { reduced, win });
       name = nm; setMark(applied, true); if (open) box.placeholder = placeholderNow();
     }
-    if (buildLive && buildLive.live) buildLive.update(buildCardView(buildCounts(a.files), name));   // §4.1: the card is live
     const t = now(), g = geo();
     const drawn = new Map(fieldLayout(next, { width: g.fw, height: g.H }).dots.map(d => [d.id, d]));
     const newly = next.filter(f => f.state === 'processed' && known.get(f.id) !== 'processed');
@@ -290,7 +284,7 @@ export function mountLeftSide({ doc = document, reduced = false, store = localSt
     refreshHidden();
     const prefix = res.prefix;
     if (plan.setAt <= t) setMark(prefix); else later(() => setMark(prefix), plan.setAt - t);
-    schedulePoll(); touchCaps();
+    schedulePoll();
   }
   /* E1: a hand rename (saved). It uses up the name's moment with no light, and keeps our name in step,
      so the next turn's refresh sees no change and nothing lights for words the person typed. */
@@ -305,7 +299,7 @@ export function mountLeftSide({ doc = document, reduced = false, store = localSt
 
   function start(a, still) {
     timers.forEach(h => win.clearTimeout(h)); timers = []; flyers = []; sorters = []; glows = new Map();
-    id = a.id; name = nameOf(a); files = a.dna || []; cap = { map: null, building: false }; capHost = null; touchCaps();
+    id = a.id; name = nameOf(a); files = a.dna || [];
     heldWhole = false; wasKept = kept(store, a); turns = []; drop(); moment.end();
     if (wasKept) store['left.kept.' + id] = '1';
     nameArrives(store, id, { after: name, atStart: true });   // an agent that loads named never lights later
@@ -376,16 +370,16 @@ export function mountLeftSide({ doc = document, reduced = false, store = localSt
     if (T().close) later(end, T().close); else end();
   }
   // The handle always reads `Sketcher`: the run lives in its own spot on the field (design/firefly-progress.md §3).
-  const handleLabel = () => handle.setAttribute('aria-label', open ? 'Close Sketcher' : 'Open Sketcher');
+  const handleLabel = () => handle.setAttribute('aria-label', mode === 'agent' ? `${open ? 'Close' : 'Open'} chat with ${name}` : open ? 'Close Sketcher' : 'Open Sketcher');
   handle.addEventListener('click', () => {
     if (open) return closePanel();
     openPanel(); handleLabel();
   });
   win.addEventListener('keydown', e => {   // Esc is the panel's first: it never reaches the page's "go home"
     if (e.key !== 'Escape') return;
-    const act = escAction({ open, running: turns.length > 0 }); if (!act) return;
+    const act = escAction({ open, running: mode === 'agent' ? !!(chat && chat.running()) : turns.length > 0 }); if (!act) return;
     e.preventDefault(); e.stopImmediatePropagation();
-    if (act === 'stop') stop(); else closePanel();
+    if (act === 'stop') { if (mode === 'agent') chat.stop(); else stop(); } else closePanel();
   }, true);
 
   /* ---- talking to Sketcher ---- */
@@ -458,7 +452,7 @@ export function mountLeftSide({ doc = document, reduced = false, store = localSt
     win.clearTimeout(reply._answer);
     reply._answer = win.setTimeout(() => { reply.classList.remove('answer'); if (!reduced) reply.classList.add('settle'); }, answerHold(reduced));
   }
-  box.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } });
+  box.addEventListener('keydown', e => { if (mode === 'agent') return; if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } });
   // A turn: the 'you' line, then Sketcher's line once the turn starts. Sent while another turn thinks,
   // the 'you' line waits (dim, 'queued') and starts when the turn ahead ends or its first words come.
   function begin(t) {
@@ -470,7 +464,7 @@ export function mountLeftSide({ doc = document, reduced = false, store = localSt
   const toEnd = () => { box.focus(); box.setSelectionRange(box.value.length, box.value.length); };
   form.addEventListener('submit', async e => {
     e.preventDefault();
-    if (lockPhase) return;   // §9: the chat rests during a build
+    if (lockPhase || mode === 'agent') return;   // §9: the chat rests during a build; after Built agent-chat.js sends
     const message = box.value.trim(); if (!message || !id) return;
     box.value = ''; const mine = line('you', message);
     const t = { message, mine, reply: null, text: '' }; turns.push(t);
@@ -489,9 +483,8 @@ export function mountLeftSide({ doc = document, reduced = false, store = localSt
       const onAllocate = a => { if (t.reply) answer(t.reply); sortFile(a); };
       const onQueued = () => { if (!t.reply) mine.classList.add('queued'); };
       const onCard = card => folderCards.show(card, card.from === 'user' ? mine : t.reply || mine);   // a typed path: under the user's line
-      let ready = false, proposed = false;
-      await streamChat({ fetch: win.fetch.bind(win), id, message, onText, onChange, onAllocate, onQueued, onCard, onBuildCard: () => { proposed = true; }, onReady: () => { ready = true; } });
-      if (showCreate(ready, wasKept)) { await pull(); offerCreate(t.reply); }   // the card names the agent as this turn left it
+      let proposed = false;
+      await streamChat({ fetch: win.fetch.bind(win), id, message, onText, onChange, onAllocate, onQueued, onCard, onBuildCard: () => { proposed = true; } });
       if (proposed) await offerBuild(t.reply);   // the Sketcher only proposes; the user's press builds (build-moment §4.1)
     } catch (err) {
       if (flight && flight.mine === mine) drop();
@@ -526,72 +519,76 @@ export function mountLeftSide({ doc = document, reduced = false, store = localSt
     }
   }
 
-  // The Create card: under the message whose turn said ready. Only the newest is live; once kept, none.
-  function quietCards() {
-    for (const b of log.querySelectorAll('.card.create button')) { b.closest('.card').classList.add('quiet'); b.remove(); }
-  }
-  function offerCreate(after) {
-    quietCards();
-    const card = doc.createElement('div'); card.className = 'card create';
-    const p = doc.createElement('p'); p.textContent = cardLine(name);
-    const b = doc.createElement('button'); b.type = 'button'; b.textContent = 'Create';
-    b.addEventListener('click', () => keep(b));
-    capHost = doc.createElement('div'); capHost.className = 'caps'; drawCap();   // what it will be good at, as it is created
-    card.append(p, capHost, b);
-    lockCreate();
-    if (after && after.isConnected) after.after(card); else log.append(card);
-    log.scrollTop = log.scrollHeight;
-  }
-  /* ---- the Build (design/build-moment.md §4, §9) ---- */
-  // The Build card: only the Sketcher proposes it, only the user's press starts it. One live card; none while locked.
+  /* ---- the Build (design/one-card-build.md §2) ---- */
+  // The one Build card: only the Sketcher proposes it, only the user's press starts it. One live card (an older one
+  // goes with no line); none while locked. onBuild() → a promise: true once the build has started, false when not.
   async function offerBuild(after) {
-    if (lockPhase) return;
+    if (lockPhase || mode === 'agent') return;
     let a = null; try { a = await fetchAgent(id); } catch {}
-    const view = a && buildCardView(buildCounts(a.files), name);
-    if (!view) { line('sketcher', 'Link at least one file first.', false, after); return; }
-    if (buildLive) buildLive.replaced();
-    buildLive = buildCard({ doc, view, onBuild: () => { buildLive = null; onBuild(); } });
-    if (after && after.isConnected) after.after(buildLive.el); else log.append(buildLive.el);
+    if (!hasLinked(a)) { line('sketcher', 'Link at least one file first.', false, after); return; }
+    if (buildLive) buildLive.el.remove();
+    const card = buildLive = askCard({ doc, text: BUILD_ASK, label: 'Build', reduced, onPress: async () => {
+      let ok = false; try { ok = await onBuild(); } catch {}
+      if (!ok) { card.error('Couldn’t start the build. Press Build to try again.'); return; }
+      if (buildLive === card) buildLive = null;
+      startedLine = card.fold('Build started', new Date(), false);
+      log.scrollTop = log.scrollHeight;
+    } });
+    if (after && after.isConnected) after.after(card.el); else log.append(card.el);
     log.scrollTop = log.scrollHeight;
-  }
-  // Create during a build: same label and place, aria-disabled, `after the build` beside it.
-  function lockCreate() {
-    for (const b of log.querySelectorAll('.card.create button')) {
-      const why = b.nextElementSibling && b.nextElementSibling.classList.contains('after') ? b.nextElementSibling : null;
-      if (lockPhase) {
-        b.setAttribute('aria-disabled', 'true');
-        if (!why) { const s = doc.createElement('span'); s.className = 'after'; s.textContent = 'after the build'; b.after(s); }
-      } else { b.removeAttribute('aria-disabled'); if (why) why.remove(); }
-    }
   }
   function lock(phase) {
     const was = lockPhase;
-    lockPhase = LOCKED.has(phase) ? phase : null;
+    lockPhase = mode === 'agent' ? null : LOCKED.has(phase) ? phase : null;
     if (was === lockPhase) return;
     box.readOnly = !!lockPhase; form.classList.toggle('locked', !!lockPhase);
     if (lockPhase) box.setAttribute('aria-readonly', 'true'); else box.removeAttribute('aria-readonly');
     box.placeholder = placeholderNow();
-    if (lockPhase && buildLive) { buildLive.replaced(); buildLive = null; }
-    lockCreate();
   }
 
-  async function keep(b) {
-    if (b.disabled || lockPhase) return;   // §9: a click during a build sends nothing   // one click, one request
-    b.disabled = true; b.textContent = 'Creating…';
-    try {
-      const r = await win.fetch(`/api/agents/${encodeURIComponent(id)}/save`, { method: 'POST' });
-      if (!r.ok) throw new Error();
-      wasKept = true; store['left.kept.' + id] = '1'; quietCards(); line('sketcher', 'Created. You can keep changing it.');
-    } catch { b.disabled = false; b.textContent = 'Create'; line('sketcher err', 'Couldn’t create it. Try again.'); return; }
-    // M2: the panel steps aside, the face flashes once, then its own page. Only from this click, never on a load.
-    keepUnsent(store, id, box.value);
-    moment.begin();   // E2: a whole mark or a look-back in the settle only remembers (left.whole is still set)
-    handOver({
-      id, reduced, later,
-      closePanel: () => { changedWhileOpen = false; heldWhole = false; closePanel(); },   // this flash is the one (no look-back on top)
-      notice: () => { if (mark) mark.notice(reduced); },
-      go: href => { keepUnsent(store, id, box.value); go(href); },   // words typed during the settle are kept too
-    });
+  /* ---- Built: the left side becomes the talk with the new agent (§3.2–3.6) ---- */
+  // talk: the agent's talk so far; at: when it was built. animate: the live hand-over (else a reopen, at once).
+  function toAgent({ at = new Date(), talk = [], animate = true } = {}) {
+    if (mode === 'agent' || !id) return;
+    mode = 'agent'; lock(null);
+    turns = []; drop(); if (buildLive) { buildLive.el.remove(); buildLive = null; }
+    const keep = startedLine && startedLine.el.isConnected ? startedLine.el : null;
+    for (const el of [...log.children]) if (el !== keep) el.hidden = true;   // kept in the DOM, never shown again here
+    const built = keep ? startedLine : null;
+    if (built) { log.prepend(built.el); built.set('Agent built', at, true); }
+    $('#sketcher-title').textContent = name;
+    const lbl = handle.querySelector('.label'); if (lbl) lbl.textContent = name;
+    box.setAttribute('aria-label', `Message to ${name}`);
+    chat = mountAgentChat({ doc, fetch: win.fetch.bind(win), log, form, box, id, name: () => name, talk,
+      events: built ? [] : [{ words: 'Agent built', at, lit: true }], reduced, agentClass: 'sketcher', waitText: () => `${name}…`,
+      onAnswer: () => offerFinish() });
+    if (chat.answered()) offerFinish();
+    handleLabel();
+    const status = $('#status'); if (status && animate) status.textContent = `${name} is built. Talk to ${name}.`;
+    if (animate && !open) openPanel();
+    if (open) box.focus();
+    log.scrollTop = log.scrollHeight;
+  }
+  function built(at) { toAgent({ at, animate: true }); }
+  function reopenBuilt(a, at) { toAgent({ at, talk: (a && a.talk) || [], animate: false }); }
+
+  // The Finish card: in #finish-slot, above the box, once the agent has answered. Finish saves, then its page.
+  function offerFinish() {
+    const slot = $('#finish-slot'); if (!slot || finishCard) return;
+    const card = finishCard = askCard({ doc, text: FINISH_ASK, label: 'Finish', reduced, onPress: async () => {
+      try {
+        const r = await win.fetch(`/api/agents/${encodeURIComponent(id)}/save`, { method: 'POST' });
+        if (!r.ok) throw new Error();
+      } catch { card.error('Couldn’t finish. Press Finish to try again.'); return; }
+      wasKept = true; store['left.kept.' + id] = '1';
+      card.el.remove(); chat.addEvent('Agent completed', new Date(), true);
+      log.scrollTop = log.scrollHeight;
+      const status = $('#status'); if (status) status.textContent = 'Agent completed.';
+      keepUnsent(store, id, box.value);
+      moment.begin();
+      later(() => { keepUnsent(store, id, box.value); go(agentHref(id) + '?tab=chat'); }, 600);
+    } });
+    slot.replaceChildren(card.el);
   }
 
   /* ---- the sorting: on its own allocate, a file's firefly glows, then a light leaves it and flies to
@@ -695,12 +692,12 @@ export function mountLeftSide({ doc = document, reduced = false, store = localSt
   const api = {
     onDna, renamed, hide: null,
     /* The run spot's phase (run-card onPhase): locks or frees the chat and Create (§9). */
-    lock,
+    lock, built, reopenBuilt,
     setReduced(v) { reduced = !!v; panel.classList.toggle('still', reduced); if (reduced) land(false); kick(); },
     isOpen: () => open,
     info: () => ({
       sorted: { count: sorted.count, last: sorted.last.slice() }, sorting: sorters.length, glowing: glows.size, took: tookSeen,
-      agent: id, grow, kept: wasKept, locked: lockPhase, buildCards: log.querySelectorAll('.card.build button').length, turns: turns.length, cards: log.querySelectorAll('.card.create button').length, folderAsking: folderCards.asking(), shown: prev.shown, live: prev.live, applied: applied.length, flyers: flyers.length, flown: flown.size,
+      agent: id, grow, kept: wasKept, locked: lockPhase, buildCards: log.querySelectorAll('.card.ask:not([hidden]) button').length, mode, finish: !!(finishCard && finishCard.live), turns: turns.length, folderAsking: folderCards.asking(), shown: prev.shown, live: prev.live, applied: applied.length, flyers: flyers.length, flown: flown.size,
       handle: { shown: !handle.hidden && handle.classList.contains('in'), blinks, blinkAt },
       panel: { open, hidden: panel.hidden }, mark: mark ? mark.info() : null,
       rect: (() => { const r = markEl.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; })(),
