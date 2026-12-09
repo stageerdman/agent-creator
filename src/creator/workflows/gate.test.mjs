@@ -22,6 +22,14 @@ test("needsReading: unread, pending and failed files; a changed original; not ok
   assert.equal(needsReading(file("a.mp3", { text: "little-speech" })), false);
 });
 
+test("a file left out on its own (G4) is never a problem and isn't read again until it changes", () => {
+  const files = ["broken-doc", "pages-no-preview", "not-readable-yet"].map((text, i) => file(`f${i}.docx`, { text, seen: "10:1" }));
+  assert.deepEqual(problemsOf(files), []);
+  assert.equal(isClear(files), true);
+  assert.equal(needsReading(files[0], "10:1"), false);
+  assert.equal(needsReading(files[0], "12:2"), true);
+});
+
 test("problemsOf shows failed and undecided doubtful files with their words and fixes", () => {
   const files = [
     file("ok.md", { text: "ok" }),
