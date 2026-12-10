@@ -265,7 +265,7 @@ function face(a, again = false) {
 }
 const id = decodeURIComponent(location.pathname.split('/').pop() || '');
 const demo = new URLSearchParams(location.search).get('demo');
-const tab = new URLSearchParams(location.search).get('tab') || 'profile';
+const tab = new URLSearchParams(location.search).get('tab');   // none: Profile, or Chat once it has talked (C8)
 const back = document.querySelector('.back'); if (demo != null) back.href = '/?demo=' + encodeURIComponent(demo);
 const show = (name, desc) => { document.getElementById('name').textContent = name; document.getElementById('desc').textContent = desc; };
 try {
@@ -274,9 +274,9 @@ try {
   else { const r = await fetch('/api/agents/' + encodeURIComponent(id)); a = r.ok ? await r.json() : null; }
   if (a && demo == null && isDraft(a)) location.replace(designHref(a.id));   // a draft only ever opens in agent design
   else if (a) { face(a); await mountAgentPage({ a, demo: demo != null, reduced: mq.matches, tab, onRename: x => face(x, true) }); document.getElementById('views').hidden = false;
-    // one-card-build §4: ?tab=chat (after Finish) opens Chat at its end, the box focused.
-    if (tab === 'chat' && !document.getElementById('talk').hidden && !document.getElementById('talk-form').hidden) {
-      const log = document.getElementById('talk-log'); log.scrollTop = log.scrollHeight; document.getElementById('talk-box').focus(); } }
+    // one-card-build §4 / C8: a page that opens on Chat shows its end, the box focused (now that the views show).
+    if (!document.getElementById('chat').hidden && !document.getElementById('talk').hidden && !document.getElementById('talk-form').hidden) {
+      const se = document.scrollingElement; se.scrollTop = se.scrollHeight; document.getElementById('talk-box').focus(); } }
   else show('This agent isn’t here', 'It may have been removed.');
 } catch (e) { console.error('agent page:', e); show('Couldn’t open this agent', 'Go back and try again.'); }
 </script>

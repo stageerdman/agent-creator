@@ -90,7 +90,7 @@ test('M4. "Say hello to [Name]…" until it has answered once (from history), th
 function fakeDoc() {
   const byId = new Map();
   class Node {
-    constructor(tag) { this.tagName = tag; this.children = []; this.parent = null; this.attrs = {}; this._text = ''; this.hidden = false; this.listeners = {}; this.placeholder = ''; this.value = '';
+    constructor(tag) { this.tagName = tag; this.children = []; this.parent = null; this.attrs = {}; this._text = ''; this.hidden = false; this.listeners = {}; this.placeholder = ''; this.value = ''; this.style = {};
       const cls = new Set(); this.classList = { add: (...c) => c.forEach(x => cls.add(x)), remove: (...c) => c.forEach(x => cls.delete(x)), contains: c => cls.has(c), toggle: (c, on) => (on ?? !cls.has(c)) ? cls.add(c) : cls.delete(c) }; this._cls = cls; }
     get className() { return [...this._cls].join(' '); } set className(v) { this._cls.clear(); String(v).split(/\s+/).filter(Boolean).forEach(c => this._cls.add(c)); }
     get textContent() { return this._text + this.children.map(c => c.textContent).join(''); } set textContent(v) { this.children.forEach(c => { c.parent = null; }); this.children = []; this._text = String(v); }
@@ -111,7 +111,7 @@ function fakeDoc() {
     querySelectorAll(sel) { const cls = sel.replace(/^\./, ''), out = []; const walk = n => n.children.forEach(c => { if (c._cls.has(cls)) out.push(c); walk(c); }); walk(this); return out; }
   }
   const root = new Node('html');
-  const doc = { activeElement: null, defaultView: { setTimeout: () => 0 }, title: '',
+  const doc = { activeElement: null, defaultView: { setTimeout: () => 0, clearTimeout() {} }, title: '', addEventListener() {}, removeEventListener() {},
     createElement: t => new Node(t), createTextNode: t => Object.assign(new Node('#text'), { _text: String(t) }), createDocumentFragment: () => new Node('#frag'),
     querySelector: s => byId.get(s.replace(/^#/, '')) || null };
   for (const id of ['name', 'desc', 'edit', 'dna', 'tab-profile', 'tab-dna', 'tab-chat', 'profile', 'chat','talk', 'talk-log', 'talk-form', 'talk-box', 'talk-err', 'not-yet']) {
@@ -119,7 +119,8 @@ function fakeDoc() {
   }
   return doc;
 }
-const talkFetch = answers => async url => {
+const talkFetch = answers => async (url, o = {}) => {
+  if (String(url).endsWith('/talks') && o.method === 'POST') return Response.json({ id: 't1', title: 'Today', count: 0 });   // a new talk's id (P9)
   if (!String(url).endsWith('/talk')) return new Response('null', { status: 404 });
   const next = answers.shift();
   return next === 'fail' ? new Response('event: delta\ndata: {"text":"Hel"}\n\nevent: error\ndata: {"error":"down"}\n\n', { status: 200 })   // words came, then it broke
@@ -179,6 +180,33 @@ test('§4. three tabs: ←/→ wrap, Home/End, roving tabindex; ?tab=chat opens 
   await mountAgentPage({ doc: d2, a: clara([]), store: {}, tab: 'chat', fetch: talkFetch([]) });
   assert.ok(!d2.querySelector('#chat').hidden);
   assert.equal(d2.activeElement, d2.querySelector('#talk-box'));
+});
+
+test('P9 C8. a finished agent that has talked opens on Chat, its latest talk shown; ?tab=profile and never-talked stay on Profile', async () => {
+  const talks = [{ id: 't2', title: 'Pricing', count: 2, createdAt: '2026-12-09T10:00:00Z', updatedAt: '2026-12-09T10:05:00Z', last: { who: 'agent', text: 'Ten.' } },
+    { id: 't0', title: 'Today', count: 0, createdAt: '2026-12-10T10:00:00Z' }];
+  const fetch = async url => {
+    const u = String(url);
+    if (u.endsWith('/talks')) return Response.json({ open: null, talks });
+    if (u.endsWith('/talks/t2')) return Response.json({ id: 't2', count: 2, lines: [{ who: 'you', text: 'price?' }, { who: 'agent', text: 'Ten.' }] });
+    return new Response('null', { status: 404 });
+  };
+  const doc = fakeDoc();
+  await mountAgentPage({ doc, a: clara([]), store: {}, fetch });
+  assert.ok(!doc.querySelector('#chat').hidden, 'lands on Chat');
+  assert.equal(doc.activeElement, doc.querySelector('#talk-box'));
+  assert.deepEqual(kinds(doc), ['you', 'agent', 'event lit'], 'the first talk, with its build line');
+  assert.match(log(doc).children[1].textContent, /^Ten\./);
+  assert.ok(!doc.querySelector('#chat').classList.contains('no-past'), 'the list shows');
+
+  const d2 = fakeDoc();
+  await mountAgentPage({ doc: d2, a: clara([]), store: {}, fetch, tab: 'profile' });
+  assert.ok(d2.querySelector('#chat').hidden, 'an explicit Profile link stays on Profile');
+
+  const d3 = fakeDoc();
+  await mountAgentPage({ doc: d3, a: clara([]), store: {}, fetch: talkFetch([]) });
+  assert.ok(d3.querySelector('#chat').hidden, 'never talked: Profile');
+  assert.ok(d3.querySelector('#chat').classList.contains('no-past'), 'no list until a talk has words (C6)');
 });
 
 test('§6. merged by time: Agent built, the talk, Agent completed, later talk; untimed talk before completed', async () => {
