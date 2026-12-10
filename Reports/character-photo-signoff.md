@@ -81,20 +81,47 @@ Target: add a photo in **4 steps** (3 with a drop), with one copy of the face an
 
 Once Jony sends the hash: I check each E in the spec, tick §7 and sign.
 
-## 7. Re-check
+**Update:** rev 2 (066fc1d) takes all of E1–E11. **APPROVED**, see §7.
+
+## 7. Re-check (spec rev 2, commit 066fc1d)
 
 | # | Fixed in spec | Checked |
 |---|---|---|
-| E1 | | |
-| E2 | | |
-| E3 | | |
-| E4 | | |
-| E5 | | |
-| E6 | | |
-| E7 | | |
-| E8 | | |
-| E9 | | |
-| E10 | | |
-| E11 | | |
+| E1 | S21 (`Done` saves and closes, M2 travel, focus back on the big face, "No `Close` step"), states table *Saved*, K13 | ✔ |
+| E2 | S24 (Undo only for Remove), S25 slot 2 holds the opening face until close, S26 "no line, no Undo", K14 (`Face changed` absent) | ✔ |
+| E3 | S8a (the big face grows into the stage, its header spot stays empty, one copy, it is the drop target), §3 sketch, K15 | ✔ |
+| E4 | S6 (not a button while open: no role, tabindex, label, hover or pointer), K15 | ✔ |
+| E5 | S27 (no `Try again` button anywhere), states table S27c/S27d (the pressed control is the retry), S38 for Generate, K14 | ✔ |
+| E6 | S27 (one `<p>` under the stage, one line at a time), S22 (`Photo removed · Undo` there), S42 (aria-live on that one spot), K14 | ✔ |
+| E7 | S27 + states table *Reading* / *Saving* (wait words only after 300 ms, `Done` disabled at once, never changes its word), S21 | ✔ |
+| E8 | S8b (tabs or ←/→ close the panel, an open crop is cancelled), K16 | ✔ |
+| E9 | S29h (placed by meaning, else an even ring, a 26 px push at layout, never stacked), S29c / S29f rows, K17 | ✔ |
+| E10 | S29i (no star ever animates), S29d row; M6 turn-on struck in `character-photo-magic.md` §3 and §4 | ✔ |
+| E11 | S40a names every leftover; I checked the line numbers against the code (`look.mjs:2/12/31`, `smoke-app.mjs:78`, `agents.mjs:56`, `agentStore.mjs:6`, the three test files, the prototype rebuild). K12 searches `src/`, `scripts/` and the prototype | ✔ |
 
-**Sign-off:** pending
+**⚑ marks:** M0 is on the one stage (S15), M3's `first sitting` is there (S25), M4's shared rise is there (S30). All three are kept, as §4 says.
+
+**Final step counts (recounted on rev 2):**
+
+| Action | Steps |
+|---|---|
+| Add a photo | **4**: face → `Use a photo…` → pick → `Done` (the crop adjust is optional) |
+| Add a photo by drop | **3**: face → drop on the stage → `Done` |
+| Remove a photo | 3: face → `Remove` → `Close`/Esc (`Undo` in the status spot until close) |
+| Keep a sitting / go back | 3: face → choose → `Close`/Esc (going back = choosing slot 2 or `first sitting`) |
+| Trace an idea | 1: point at a star |
+
+**Things to watch (not step cuts, no re-review needed):**
+
+- **N1 (Jony):** in the spec, the S27 bullet landed in the middle of the §3.5 states table. That leaves the *Draft* and
+  *Mac without Apple Intelligence* rows stranded under the bullet, outside the table. Move them back above S27.
+- **N2 (Merlin):** in `character-photo-magic.md`, M6's *Weight* row still says that with no meaning map, hand stars
+  "sit with the others at the centre". That contradicts E9 / S29h (the even ring, never stacked). Reword it to point
+  at S29h so the two files give one answer.
+- When it's built: K13–K17 are the checks that keep these cuts honest. Run them in Chrome **and** WebKit, and check
+  pixels, not only state.
+
+**Verdict: APPROVED.** Adding a photo takes 4 steps, or 3 by drop. While the panel is open there is one face on
+screen, one status spot and one way to do each thing.
+
+**Sign-off:** Eraser, 2026-12-10, on spec rev 2 (066fc1d).
