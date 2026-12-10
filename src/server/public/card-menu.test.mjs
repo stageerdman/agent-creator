@@ -113,7 +113,7 @@ test('with onNewIcon: New icon first and focused, then Delete; Up and Down move 
 
 test('Home: the menu is mounted on the list (never in demo), Delete opens the one sheet, the card leaves softly', () => {
   const HOME = readFileSync(new URL('./agent-home.html', import.meta.url), 'utf8');
-  assert.match(HOME, /if \(demo == null && !failed\) mountCardMenu\(\{ list: \$\('#list'\), onDelete: askDelete, onNewIcon: newIcon \}\);/);
+  assert.match(HOME, /if \(demo != null \|\| failed\) return;\s+mountCardMenu\(\{ list: \$\('#list'\), onDelete: askDelete, onNewIcon: newIcon \}\);/);
   assert.match(HOME, /sheet = openDeleteSheet\(\{/);
   assert.doesNotMatch(HOME, /method: 'DELETE'/, 'the delete call lives only in delete-agent.js');
   assert.match(HOME, /onDeleted: \(\) => \{ sheet = null; \$\('#q'\)\.focus\(\); leave\(r\); \}/);
