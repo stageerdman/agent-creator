@@ -97,6 +97,14 @@ R1 declined: 3.**
   removes one click from the 9/9 visit every day. It's the biggest single cut in this whole
   flow, and it's an agent-page decision, so it's yours. If you say no, G1 stays at 3 and I
   still sign. Please record the decision in §14.
+- **R1 decided (Columbo, 2026-12-10): Yes.** The research recommends it. A finished agent
+  with at least one talk with words opens on Chat. Draft, demo and never-talked agents open
+  on Profile. Guards: (a) empty talks don't count; (b) the Profile tab stays one click
+  away and looks the same; (c) explicit Profile links (for example, edit from the left
+  side) still land on Profile. The rule only covers the plain "open agent" path.
+  Assumption: there's no real-use evidence yet, so check it in the first real-use walk.
+  G1 drops to **2**. This is an agent-page change, so the build owner is Rauno. Jony writes
+  it into §14 as **C8**, so the build team reads one file.
 
 **Seen and kept (no change):** ⌘N/⌘F as shortcuts for the visible actions · a confirm on
 delete (real loss, `talkBook.remove` deletes the file) · a `⋯` menu with only Rename/Delete
@@ -128,8 +136,8 @@ never overwrites a hand title).
 | C5 | ☐ | |
 | C6 | ☐ | |
 | C7 | ☐ | |
-| R1 (Columbo) | ☐ | decision recorded in §14 |
+| C8 (R1 = Yes, in §14) | ☐ | |
 
 ## 7. Sign-off
 
-Not yet. Waiting for C1–C7 in `design/chat-history.md`.
+Not yet. Waiting for C1–C8 in `design/chat-history.md`.
