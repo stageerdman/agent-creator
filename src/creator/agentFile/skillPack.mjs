@@ -6,6 +6,8 @@
 const MAX_SLUG = 64;
 const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/;
 const MAX_DESCRIPTION = 1024;
+// The skill's name as the user wrote it; `name` must be the folder's slug.
+const DISPLAY_NAME = "display-name";
 
 // "Closing the Deal!" → "closing-the-deal" (lowercase letters, digits,
 // hyphens); `fallback` when nothing of the name is left.
@@ -24,13 +26,19 @@ function freeSlug(name, taken) {
 }
 
 // → { meta: { key: value }, body } (meta {} when there is no frontmatter).
+// One level of nesting is read as "parent.key" (the standard's `metadata` map).
 export function splitFrontmatter(text) {
   const match = FRONTMATTER.exec(text);
   if (!match) return { meta: {}, body: text };
   const meta = {};
+  let parent = null;
   for (const line of match[1].split(/\r?\n/)) {
-    const pair = /^([A-Za-z][\w-]*):\s*(.*)$/.exec(line);
-    if (pair) meta[pair[1]] = unquoted(pair[2].trim());
+    const pair = /^(\s*)([A-Za-z][\w-]*):\s*(.*)$/.exec(line);
+    if (!pair) continue;
+    const [, indent, key, value] = pair;
+    if (!indent) parent = value.trim() ? null : key;
+    const name = indent ? parent && `${parent}.${key}` : key;
+    if (name) meta[name] = unquoted(value.trim());
   }
   return { meta, body: text.slice(match[0].length) };
 }
@@ -57,15 +65,15 @@ export function packSkills(skills) {
   const taken = new Set();
   return skills.map(({ name, body }) => {
     const slug = freeSlug(name, taken);
-    const head = `---\nname: ${slug}\ndescription: ${JSON.stringify(descriptionOf(name, body))}\n---\n`;
+    const head = `---\nname: ${slug}\ndescription: ${JSON.stringify(descriptionOf(name, body))}\nmetadata:\n  ${DISPLAY_NAME}: ${JSON.stringify(name)}\n---\n`;
     return { folder: `skills/${slug}`, file: { name: `skills/${slug}/SKILL.md`, bytes: head + body } };
   });
 }
 
-// One SKILL.md → { name, body }: named by its first heading, else its
-// frontmatter name. Null when it says nothing.
+// One SKILL.md → { name, body }: named by its display name, else its first
+// heading, else its frontmatter name. Null when it says nothing.
 export function unpackSkill(folder, text) {
   const { meta, body } = splitFrontmatter(text);
-  const name = (firstHeading(body) || meta.name || folder.split("/").pop()).trim();
+  const name = (meta[`metadata.${DISPLAY_NAME}`] || firstHeading(body) || meta.name || folder.split("/").pop()).trim();
   return body.trim() || meta.description ? { name, body: body.trim() ? body : `# ${name}\n\n${meta.description}\n` } : null;
 }

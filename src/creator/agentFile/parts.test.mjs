@@ -83,8 +83,10 @@ test("a chunk source is a file name, never a path", () => {
 test("skills get unique slug folders with frontmatter and come back unchanged", () => {
   const packed = packSkills([{ name: "Closing the Deal!", body: "# Closing the Deal!\n\nAsk twice.\n" }, { name: "closing the deal", body: "# closing the deal\n" }]);
   assert.deepEqual(packed.map((p) => p.folder), ["skills/closing-the-deal", "skills/closing-the-deal-2"]);
-  assert.match(packed[0].file.bytes, /^---\nname: closing-the-deal\ndescription: "Ask twice."\n---\n# Closing/);
+  assert.match(packed[0].file.bytes, /^---\nname: closing-the-deal\ndescription: "Ask twice."\nmetadata:\n  display-name: "Closing the Deal!"\n---\n# Closing/);
   assert.deepEqual(unpackSkill(packed[0].folder, packed[0].file.bytes), { name: "Closing the Deal!", body: "# Closing the Deal!\n\nAsk twice.\n" });
+  const headless = packSkills([{ name: "Proof dough", body: "Rise twice." }])[0];
+  assert.equal(unpackSkill(headless.folder, headless.file.bytes).name, "Proof dough", "a body without heading keeps its name");
   assert.equal(slugOf("Café crème"), "cafe-creme");
   assert.equal(unpackSkill("skills/x", "---\nname: x\n---\n"), null);
 });
