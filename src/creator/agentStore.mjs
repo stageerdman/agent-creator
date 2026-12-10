@@ -93,8 +93,9 @@ export function createAgentStore({ home = defaultHome(), now = () => new Date() 
     // `workflows`: { [name]: feed fingerprint of its last build } (workflows/run.mjs).
     // `build`: { state, category, startedAt, endedAt?, updatedAt } of the last Build (build/build.mjs).
     // `face`: { v } while a photo is kept as face.jpg, null once removed (face/face.mjs).
-    saveDraft: (id, { draft, sessionId, promptId, handEdited, handLines, files, skills, chat, talk, talks, openTalk, look, face, instructionsFrom, workflows, build }) =>
-      update(id, definedOnly({ draft, sessionId, promptId, handEdited, handLines, files, skills, chat, talk, talks, openTalk, look, face, instructionsFrom, workflows, build })),
+    // `fileId`: the UUID of the agent file it was imported from (agentFile/).
+    saveDraft: (id, { draft, sessionId, promptId, handEdited, handLines, files, skills, chat, talk, talks, openTalk, look, face, instructionsFrom, workflows, build, fileId }) =>
+      update(id, definedOnly({ draft, sessionId, promptId, handEdited, handLines, files, skills, chat, talk, talks, openTalk, look, face, instructionsFrom, workflows, build, fileId })),
 
     // A text the agent keeps next to its record; "" when never written.
     async readText(id, rel) {
@@ -103,6 +104,17 @@ export function createAgentStore({ home = defaultHome(), now = () => new Date() 
         return await readFile(file, "utf8");
       } catch (error) {
         if (error.code === "ENOENT") return "";
+        throw new Error(`Couldn't read ${rel} of agent ${id}: ${error.message}`, { cause: error });
+      }
+    },
+
+    // Bytes the agent keeps (its face.png); null when never written.
+    async readBytes(id, rel) {
+      const file = await textFileOf(id, rel);
+      try {
+        return await readFile(file);
+      } catch (error) {
+        if (error.code === "ENOENT") return null;
         throw new Error(`Couldn't read ${rel} of agent ${id}: ${error.message}`, { cause: error });
       }
     },

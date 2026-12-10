@@ -11,6 +11,7 @@ import { createTexts } from "./agentTexts.mjs";
 import { creatorTurn } from "./creatorTurn.mjs";
 import { createTurnLanes } from "./turnLanes.mjs";
 import { createLogger } from "../log/logger.mjs";
+import { describe, shortDescription, summary } from "./agentSummary.mjs";
 import { createTalk } from "./agentTalk.mjs";
 import { createTalkBook } from "./talks/talkBook.mjs";
 import { iconOf, reseededLook } from "./look.mjs";
@@ -40,28 +41,7 @@ import { randomBytes } from "node:crypto";
 
 const log = createLogger("creator");
 
-// The home's one-line description: the first sentence of persona, else of
-// instructions, cut to about 80 characters. Empty when neither has text.
-export function shortDescription({ persona = "", instructions = "" } = {}) {
-  const text = (persona.trim() || instructions.trim()).replace(/\s+/g, " ");
-  const first = text.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? text;
-  return first.length > 80 ? `${first.slice(0, 79).trimEnd()}…` : first;
-}
-// The home sorts and ages rows by createdAt. Records written before the store
-// kept it fall back to updatedAt: never undefined, never "now".
-// `dna` is what the row's Fireflies DNA logo draws (files.mjs dnaOf).
-// `isDraft` tells the app to open it in agent design (draft.mjs isDraft).
-// The description shown everywhere: the hand-written line, else the automatic one.
-export const describe = (draft) => (draft.description ?? "").trim() || shortDescription(draft);
-// `look` is what its icon is drawn from: { seed, firstSeed, traits, bornAt } (look.mjs);
-// `photo` the face shown instead when there is one, else null (face/face.mjs).
-export function summary({ id, draft, files, look, face, createdAt, updatedAt }) {
-  const born = createdAt || updatedAt;
-  return {
-    id, isDraft: isDraft(draft), draft: { name: draft.name, status: draft.status, description: describe(draft) },
-    createdAt: born, updatedAt, dna: dnaOf(files, born), look, photo: photoUrl(id, face),
-  };
-}
+export { describe, shortDescription, summary };
 // `description` is worked out (describe); `descriptionAuto` is the fallback on
 // its own, and `draft.description` stays the hand-written line (may be "").
 // `savedAt` is when Create/Finish first kept it, absent before.
