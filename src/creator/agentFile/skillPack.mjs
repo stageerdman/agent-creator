@@ -7,10 +7,11 @@ const MAX_SLUG = 64;
 const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/;
 const MAX_DESCRIPTION = 1024;
 
-// "Closing the Deal!" → "closing-the-deal" (lowercase letters, digits, hyphens).
-export function slugOf(name) {
+// "Closing the Deal!" → "closing-the-deal" (lowercase letters, digits,
+// hyphens); `fallback` when nothing of the name is left.
+export function slugOf(name, fallback = "skill") {
   const slug = name.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-  return slug.slice(0, MAX_SLUG).replace(/-+$/, "") || "skill";
+  return slug.slice(0, MAX_SLUG).replace(/-+$/, "") || fallback;
 }
 
 // Two skills of one slug get "-2", "-3": folders never clash.
