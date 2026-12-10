@@ -250,6 +250,14 @@ test("talks: start, pick, rename, search and delete talks; the page shows the op
   const { open, talks } = await json("GET", `/api/agents/${id}/talks`);
   assert.equal(open, first);
   assert.deepEqual(talks.map((t) => [t.title, t.count]), [["the job offer", 4], ["moon trip", 2]]);
+  assert.ok(talks.every((t) => t.last?.who === "agent" && t.last.text && !Number.isNaN(Date.parse(t.updatedAt))), "each lists its date and last line");
+
+  const reopened = await json("POST", `/api/agents/${id}/talks/${fresh.id}/open`);
+  assert.deepEqual([reopened.id, reopened.lines.map((l) => l.text)[0]], [fresh.id, "moon trip"]);
+  assert.equal((await json("GET", `/api/agents/${id}/talks`)).open, fresh.id);
+  assert.equal((await json("GET", `/api/agents/${id}`)).talk[0].text, "moon trip", "the page shows the reopened talk");
+  assert.equal(await say("back to the moon"), fresh.id, "the next message carries the reopened talk on");
+  assert.equal((await call("POST", `/api/agents/${id}/talks/aaaaaaaaaaaa/open`)).status, 404);
   assert.equal((await json("PUT", `/api/agents/${id}/talks/${fresh.id}`, { title: "Space" })).title, "Space");
   assert.deepEqual((await json("GET", `/api/agents/${id}/talks?q=space`)).map((t) => [t.id, t.line]), [[fresh.id, null]]);
   assert.equal((await json("GET", `/api/agents/${id}/talks/${first}`)).lines.length, 4);

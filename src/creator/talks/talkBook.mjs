@@ -3,12 +3,13 @@
 // talk's lines are a file next to it, `talks/<talkId>.json`, so the record
 // stays small however long the talks get.
 //
-// Summary: { id, title, named, createdAt, updatedAt, count }. `named` = the
-// user gave the title; else it follows the first thing they said.
+// Summary: { id, title, named, createdAt, updatedAt, count, last }. `named` =
+// the user gave the title; else it follows the first thing they said. `last`
+// = the last line said, { who, text } cut for the history list, or null.
 
 import { randomBytes } from "node:crypto";
 import { TalkNotFound } from "../errors.mjs";
-import { autoTitle, cleanTitle, findIn } from "./talkTitle.mjs";
+import { autoTitle, cleanTitle, findIn, lastLineOf } from "./talkTitle.mjs";
 
 export const TALK_KEEP = 200; // lines kept per talk
 const TALK_ID = /^[0-9a-f]{12}$/;
@@ -20,7 +21,7 @@ export function createTalkBook({ store, now = () => new Date() }) {
 
   function newTalk(lines = []) {
     const at = stamp();
-    return { id: randomBytes(6).toString("hex"), title: autoTitle(lines), named: false, createdAt: at, updatedAt: at, count: lines.length };
+    return { id: randomBytes(6).toString("hex"), title: autoTitle(lines), named: false, createdAt: at, updatedAt: at, count: lines.length, last: lastLineOf(lines) };
   }
 
   // Records from before the talk book have one `talk` array: it becomes the
@@ -33,10 +34,19 @@ export function createTalkBook({ store, now = () => new Date() }) {
     return { talks: [talk], openTalk: talk.id };
   }
 
+  // Summaries saved before `last` existed get it from their lines, once.
+  async function withLast(id, talks, openTalk) {
+    if (talks.every((talk) => talk.last !== undefined)) return talks;
+    const filled = await Promise.all(talks.map(async (talk) => (talk.last !== undefined ? talk : { ...talk, last: lastLineOf(await linesOf(id, talk.id)) })));
+    await saveIndex(id, filled, openTalk);
+    return filled;
+  }
+
   async function indexOf(id) {
     const record = await store.loadAgent(id);
     if (record.talks === undefined) return migrate(id, record.talk);
-    return { talks: record.talks, openTalk: record.openTalk ?? null };
+    const openTalk = record.openTalk ?? null;
+    return { talks: await withLast(id, record.talks, openTalk), openTalk };
   }
 
   const saveIndex = (id, talks, openTalk) => store.saveDraft(id, { talks, openTalk });
@@ -102,7 +112,17 @@ export function createTalkBook({ store, now = () => new Date() }) {
       const stamped = lines.map((line) => ({ at, ...line }));
       const kept = [...(chosen ? await linesOf(id, talk.id) : []), ...stamped].slice(-TALK_KEEP);
       await store.writeText(id, linesFile(talk.id), JSON.stringify(kept));
-      return put(id, talks, { ...talk, title: talk.named ? talk.title : autoTitle(kept), count: kept.length, updatedAt: stamp() });
+      return put(id, talks, { ...talk, title: talk.named ? talk.title : autoTitle(kept), count: kept.length, last: lastLineOf(kept), updatedAt: stamp() });
+    },
+
+    // Reopens a past talk: it becomes the open one, so the next message
+    // without a talkId carries it on. Its date and place in the list stay
+    // until something is said. → summary + { lines }.
+    async open(id, talkId) {
+      const { talks } = await indexOf(id);
+      const talk = summaryIn(talks, id, talkId);
+      await saveIndex(id, talks, talkId);
+      return { ...talk, lines: await linesOf(id, talkId) };
     },
 
     // "" gives the automatic title back.

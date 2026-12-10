@@ -1,6 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { autoTitle, cleanTitle, findIn } from "./talkTitle.mjs";
+import { autoTitle, cleanTitle, findIn, LAST_MAX, lastLineOf } from "./talkTitle.mjs";
+
+test("lastLineOf: the last non-empty line on one line, cut to LAST_MAX; nothing said is null", () => {
+  const lines = [{ who: "you", text: "Hi" }, { who: "agent", text: " Take\n the  job. ", used: [] }, { who: "you", text: " " }];
+  assert.deepEqual(lastLineOf(lines), { who: "agent", text: "Take the job." });
+  const long = lastLineOf([{ who: "agent", text: "x".repeat(LAST_MAX + 5) }]);
+  assert.equal(long.text.length, LAST_MAX);
+  assert.ok(long.text.endsWith("…"));
+  assert.equal(lastLineOf([]), null);
+});
 
 test("autoTitle: the first thing you said, cut to five words; nothing yet is Today", () => {
   assert.equal(autoTitle([{ who: "agent", text: "Hi" }, { who: "you", text: " Should I take the job offer now? " }]), "Should I take the job…");

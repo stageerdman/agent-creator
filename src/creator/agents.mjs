@@ -220,6 +220,7 @@ export function createAgents({
     listTalks: book.list,
     searchTalks: book.search,
     readTalk: book.read,
+    openTalk: book.open,
     startTalk: book.start,
     renameTalk: book.rename,
     removeTalk: book.remove,
