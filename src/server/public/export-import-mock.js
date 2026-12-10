@@ -94,7 +94,8 @@ export function mountImport({ doc = document, button, host, hide = [], samples =
     nodes.push(actions, result);
     show(nodes, main);
     if (createDna) {
-      face = reduced ? createDna(cv, { name: s.name, files: asFiles(s.files) }) : createDna(cv, { name: s.name, files: [] });
+      const seed = s.look && s.look.seed;   // the face the agent shows after import; the name only as fallback
+      face = createDna(cv, { seed, name: s.name, files: reduced ? asFiles(s.files) : [] });
       if (!reduced) face.setFiles(asFiles(s.files));
       last = 0; if (raf) raf(loop);
     }

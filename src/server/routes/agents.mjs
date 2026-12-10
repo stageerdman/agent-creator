@@ -89,8 +89,15 @@ export function agentRoutes(agents) {
       sendJson(res, 200, await agents.leave(params.id, await readJson(req))),
 
     // The agent's icon, worked out fresh from what is stored (look.mjs iconOf):
-    // → { seed, bornAt, dna }. The seed never changes, so neither does the shape.
+    // → { seed, bornAt, dna }. The seed changes only by the user's "New icon".
     "GET /api/agents/:id/icon": async (_req, res, { params }) => sendJson(res, 200, await agents.icon(params.id)),
+
+    // Home → "New icon": no body (a fresh seed) or its Undo { seed } (the
+    // earlier one back). → { look, previous }.
+    "POST /api/agents/:id/icon/regenerate": async (req, res, { params }) => {
+      const { seed } = (await readJson(req)) ?? {};
+      sendJson(res, 200, await agents.reseedIcon(params.id, { seed }));
+    },
 
     // The Keep button.
     "POST /api/agents/:id/save": async (_req, res, { params }) => sendJson(res, 200, await agents.keep(params.id)),

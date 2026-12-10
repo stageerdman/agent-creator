@@ -2,7 +2,7 @@
  *
  *   import { createDna } from '/fireflies-dna.js';
  *   const logo = createDna(canvas, { seed: agent.look.seed, name, files: agent.dna });   // files: [{ id, name, sizeBytes, addedAt, topic }]
- *   (seed picks the face; without one the name does, as before)
+ *   (seed picks the face; without one the name does, as before; still: true for small spots, see DOT_FLOOR)
  *   logo.draw(performance.now(), dtSeconds, reduceMotion);          // once per frame; returns true while still changing
  *   logo.notice();                                                   // hover or focus: all dots flash once
  *   logo.setFiles(nextFiles);                                        // new files land one by one, removed ones go at once
@@ -141,7 +141,12 @@ function spriteOf(hex) {
 const topicFromName = name => { const i = name.indexOf('/'); return i > 0 ? name.slice(0, i).trim().toLowerCase() : 'other'; };
 const STILL = '#D8F26A';   // the one calm dot of an agent with no files yet
 
-export function createDna(canvas, { seed, name = '', files = [] } = {}) {
+/* still: the small-spot version (spec §3): lit at rest (.75), no blink, no drift, hover does nothing; new dots
+   just turn on, 60 ms apart; every dot drawn at least DOT_FLOOR css px across, so a 28 px icon stays legible. */
+export const DOT_FLOOR = 5;
+const REST = .75, CALM = .60;
+
+export function createDna(canvas, { seed, name = '', files = [], still: isStill = false } = {}) {
   const ctx = canvas.getContext('2d');
   const face = seed ?? name;           // old callers pass only a name and keep their face
   const look = makeLook(face), start = hueStart(face);
@@ -227,9 +232,11 @@ export function createDna(canvas, { seed, name = '', files = [] } = {}) {
   /* One frame. t: performance.now(); dt: seconds since the last frame. Returns true while something
      still moves, so a Reduce Motion page can stop drawing once the logo is still. */
   function draw(t, dt, reduced) {
+    reduced = reduced || isStill;
     tick(t, reduced);
-    if (!list.length) {   // no files yet: one dim, steady dot. Calm, no blink.
-      if (!still) { paint([{ x: MID, y: MID, s: 2 * MIN_R, a: .35, img: spriteOf(STILL) }]); still = true; }
+    const floor = isStill ? DOT_FLOOR * BOX / (canvas.clientWidth || BOX) : 0;
+    if (!list.length) {   // no files yet: one steady spark. Calm, no blink.
+      if (!still) { paint([{ x: MID, y: MID, s: Math.max(2 * MIN_R, floor), a: CALM, img: spriteOf(STILL) }]); still = true; }
       return false;
     }
     const ease = reduced ? 1 : Math.min(1, dt * 6);
@@ -250,8 +257,10 @@ export function createDna(canvas, { seed, name = '', files = [] } = {}) {
       d.rs = d.rs == null ? p.r : d.rs + (p.r - d.rs) * ease;
       const age = t - d.litAt;
       let ux = p.ux, uy = p.uy, a, s;
-      if (reduced) {
-        a = age < 1200 ? 1 : .75; s = 2 * d.rs;   // a new dot simply turns on, lit for a moment
+      if (isStill) {
+        a = REST; s = Math.max(2 * d.rs, floor);   // a new dot simply turns on, then nothing moves
+      } else if (reduced) {
+        a = age < 1200 ? 1 : REST; s = 2 * d.rs;   // a new dot simply turns on, lit for a moment
         if (age < 1200) busy = true;
       } else {
         if (age < 300) { const m = 1.25 - .25 * easeOut(age / 300); ux *= m; uy *= m; }   // lands from just outside, in 300 ms
@@ -268,7 +277,7 @@ export function createDna(canvas, { seed, name = '', files = [] } = {}) {
 
   /* Hover or focus: all dots flash once together. Never under Reduce Motion, never twice in 700 ms. */
   function notice(reduced = false) {
-    const t = clock(); if (reduced || t - lastNotice < 700) return;
+    const t = clock(); if (reduced || isStill || t - lastNotice < 700) return;
     lastNotice = t; for (const d of allDots()) if (d.litAt != null && t - d.litAt > 300) d.flashT = t;
   }
 

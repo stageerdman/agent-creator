@@ -13,7 +13,7 @@ import { createTurnLanes } from "./turnLanes.mjs";
 import { createLogger } from "../log/logger.mjs";
 import { createTalk } from "./agentTalk.mjs";
 import { createTalkBook } from "./talks/talkBook.mjs";
-import { iconOf } from "./look.mjs";
+import { iconOf, reseededLook } from "./look.mjs";
 import { createSourceMemory } from "./sourceText/memory.mjs";
 import { createKnowledgeBase } from "./knowledge/knowledgeBase.mjs";
 import { createEmbedder } from "./knowledge/embedder.mjs";
@@ -34,6 +34,7 @@ import { SKETCHER_TOOLS } from "./sketcher/sketcherTools.mjs";
 import { createFolderAccess } from "./folderAccess/folderAccess.mjs";
 import { join } from "node:path";
 import { homedir } from "node:os";
+import { randomBytes } from "node:crypto";
 
 const log = createLogger("creator");
 
@@ -312,6 +313,17 @@ export function createAgents({
     async icon(id) {
       const { look, files, createdAt, updatedAt } = await store.loadAgent(id);
       return iconOf(look, dnaOf(files, createdAt || updatedAt));
+    },
+
+    // Home → "New icon" (a fresh seed), or its Undo with { seed } (the earlier
+    // one back). → { look, previous }. The agent's text is not touched.
+    async reseedIcon(id, { seed } = {}) {
+      const { look } = await store.loadAgent(id);
+      const next = reseededLook(look, id, { nonce: randomBytes(4).toString("hex"), seed });
+      if (!next) throw new BadInput("`seed` must be a short piece of text.");
+      await store.saveDraft(id, { look: next.look });
+      log.info("reseedIcon", seed === undefined ? "new icon" : "icon undone", { id, seed: next.look.seed });
+      return next;
     },
 
     remove: (id) => store.deleteAgent(id),

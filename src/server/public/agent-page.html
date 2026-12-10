@@ -305,7 +305,7 @@ mq.addEventListener('change', e => { reduced = e.matches; busy = true; });
 let logo = null, cur = null;
 function face(a, again = false) {
   const cv = document.getElementById('logo'); cv.hidden = false; cur = a;
-  logo = createDna(cv, { name: nameOf(a), files: faceFiles(a, demo != null) });   // M3: the same face as on /new (learned files only)
+  logo = createDna(cv, { seed: a.look && a.look.seed, name: nameOf(a), files: faceFiles(a, demo != null) });   // M3: the same face as on /new (learned files only)
   window.dnaLogos = [{ id: a.id, name: nameOf(a), logo }];   // read-only, for checks
   busy = true;
   if (again) return;

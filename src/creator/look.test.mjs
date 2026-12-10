@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bornLook, newLook, settledLook } from "./look.mjs";
+import { bornLook, MAX_SEED, newLook, reseededLook, settledLook } from "./look.mjs";
 
 const draft = (name) => ({ name, status: "draft" });
 
@@ -49,4 +49,21 @@ test("only the first finish stamps bornAt", () => {
   const again = bornLook(first.look, "2026-12-11T00:00:00.000Z");
   assert.equal(again.born, false);
   assert.equal(again.look.bornAt, "2026-12-10T00:00:00.000Z");
+});
+
+test("New icon: a fresh seed of the agent's own, bornAt and traits untouched, the old seed handed back", () => {
+  const look = { seed: "p7:x", traits: { warmth: 1 }, bornAt: "2026-12-10T00:00:00.000Z" };
+  assert.deepEqual(reseededLook(look, "x", { nonce: "a1b2" }), {
+    look: { seed: "p7:x:a1b2", traits: { warmth: 1 }, bornAt: "2026-12-10T00:00:00.000Z" }, previous: "p7:x",
+  });
+});
+
+test("New icon's Undo puts the earlier seed back, even a name seed from before P7", () => {
+  const look = { seed: "p7:x:a1b2", traits: {}, bornAt: null };
+  assert.deepEqual(reseededLook(look, "x", { seed: "Marcus" }), { look: { seed: "Marcus", traits: {}, bornAt: null }, previous: "p7:x:a1b2" });
+});
+
+test("a seed that is empty, not a string or too long is refused", () => {
+  const look = newLook("x");
+  for (const seed of ["", "  ", 7, null, "s".repeat(MAX_SEED + 1)]) assert.equal(reseededLook(look, "x", { seed }), null);
 });

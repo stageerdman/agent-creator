@@ -9,6 +9,7 @@ import { renderMarkdown } from './markdown.js';
 import { mountFolderCard } from './folder-card.js';
 import { askCard } from './ask-card.js';
 import { mountAgentChat } from './agent-chat.js';
+import { mountIcon } from './agent-icon.js';   // P7: the agent's still face, 28 px, before its name in the talk
 import { agentHref, nameArrives, nameTyped, oneMoment, lightOnce, keepUnsent, takeUnsent } from './new-agent.js';
 
 export const SIT_MS = FLY_MS - 180;   // 600: the mark answers this long after the first flyer leaves
@@ -221,7 +222,7 @@ export function mountLeftSide({ doc = document, reduced = false, store = localSt
   const handle = $('#handle'), chev = handle.querySelector('.chev');
   const panel = $('#sketcher'), log = $('#sketcher-log');
   const form = $('#sketcher-form'), box = $('#sketcher-box');
-  let id = null, name = '', mark = null, prev = { shown: 0, live: 0 }, applied = [], files = [];
+  let id = null, name = '', me = null, talkIcon = null, mark = null, prev = { shown: 0, live: 0 }, applied = [], files = [];
   let known = new Map(), flown = new Set(), flyers = [], timers = [], raf = 0, lastT = 0;
   let glows = new Map(), sorters = [], lastLeave = -1e9, sorted = { count: 0, last: [] }, tookSeen = 0;   // the sorting
   let open = false, changedWhileOpen = false, heldWhole = false, wasKept = false, grow = 1, handleAt = 0, blinkAt = -1e9, blinks = 0, pollT = 0;
@@ -249,8 +250,9 @@ export function mountLeftSide({ doc = document, reduced = false, store = localSt
   function setMark(list, fresh) {
     const changed = list.length !== applied.length;
     applied = list;
-    if (fresh || !mark) mark = createDna(markEl, { name, files: list });
+    if (fresh || !mark) mark = createDna(markEl, { seed: me && me.look && me.look.seed, name, files: list });
     else mark.setFiles(list);
+    if (talkIcon) talkIcon.update(me, list);
     if (changed && open) changedWhileOpen = true;
     grow = markGrow(dotsOf(list), gatheredFiles(files).P);
     markEl.style.transition = reduced || fresh ? 'none' : '';
@@ -266,6 +268,7 @@ export function mountLeftSide({ doc = document, reduced = false, store = localSt
   function onDna(a, { still = false } = {}) {
     const next = a.dna || [];
     if (a.id !== id) return start(a, still);
+    me = a;
     if (kept(store, a)) { wasKept = true; store['left.kept.' + id] = '1'; }
     const nm = nameOf(a);
     if (nm !== name) {
@@ -291,6 +294,7 @@ export function mountLeftSide({ doc = document, reduced = false, store = localSt
      so the next turn's refresh sees no change and nothing lights for words the person typed. */
   function renamed(a) {
     if (!a || a.id !== id) return;
+    me = { ...me, ...a };
     nameTyped(store, id, nameOf(a));
     const nm = nameOf(a); if (nm === name) return;
     name = nm; setMark(applied, true); if (open) box.placeholder = placeholderNow();
@@ -300,7 +304,8 @@ export function mountLeftSide({ doc = document, reduced = false, store = localSt
 
   function start(a, still) {
     timers.forEach(h => win.clearTimeout(h)); timers = []; flyers = []; sorters = []; glows = new Map();
-    id = a.id; name = nameOf(a); files = a.dna || [];
+    id = a.id; name = nameOf(a); files = a.dna || []; me = a;
+    if (talkIcon) { talkIcon.destroy(); talkIcon = null; }
     heldWhole = false; wasKept = kept(store, a); turns = []; drop(); moment.end();
     if (wasKept) store['left.kept.' + id] = '1';
     nameArrives(store, id, { after: name, atStart: true });   // an agent that loads named never lights later
@@ -558,6 +563,7 @@ export function mountLeftSide({ doc = document, reduced = false, store = localSt
     const built = keep ? startedLine : null;
     if (built) { log.prepend(built.el); built.set('Agent built', at, true); }
     $('#sketcher-title').textContent = name;
+    if (!talkIcon) { talkIcon = mountIcon(null, me, { size: 28, files: applied, doc }); $('#sketcher-title').before(talkIcon.el); }
     const lbl = handle.querySelector('.label'); if (lbl) lbl.textContent = name;
     box.setAttribute('aria-label', `Message to ${name}`);
     chat = mountAgentChat({ doc, fetch: win.fetch.bind(win), log, form, box, id, name: () => name, talk,

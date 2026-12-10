@@ -94,9 +94,26 @@ test('the menu key (no pointer place) opens it at the card', () => {
   assert.equal(doc.querySelector('.menu').style.left, '64px'); assert.equal(doc.querySelector('.menu').style.top, '234px');
 });
 
+test('with onNewIcon: New icon first and focused, then Delete; Up and Down move between them', () => {
+  const doc = tinyDoc(), list = doc.createElement('nav'), card = doc.createElement('a'); card.className = 'row';
+  list.append(card); doc.body.append(list);
+  const win = { addEventListener() {}, removeEventListener() {} }, iconed = [], deleted = [];
+  mountCardMenu({ doc, win, list, onDelete: c => deleted.push(c), onNewIcon: c => iconed.push(c) });
+  list.dispatch('contextmenu', { target: card, clientX: 10, clientY: 10 });
+  const items = doc.querySelectorAll('[role="menuitem"]');
+  assert.deepEqual(items.map(b => b.textContent), ['New icon', 'Delete']);
+  assert.equal(doc.activeElement, items[0]);
+  doc.key('ArrowDown'); assert.equal(doc.activeElement, items[1]);
+  doc.key('ArrowDown'); assert.equal(doc.activeElement, items[0], 'wraps');
+  doc.key('ArrowUp'); assert.equal(doc.activeElement, items[1]);
+  items[0].click();
+  assert.deepEqual(iconed, [card]); assert.deepEqual(deleted, []);
+  assert.equal(doc.querySelector('.menu'), null);
+});
+
 test('Home: the menu is mounted on the list (never in demo), Delete opens the one sheet, the card leaves softly', () => {
   const HOME = readFileSync(new URL('./agent-home.html', import.meta.url), 'utf8');
-  assert.match(HOME, /if \(demo == null && !failed\) mountCardMenu\(\{ list: \$\('#list'\), onDelete: askDelete \}\);/);
+  assert.match(HOME, /if \(demo == null && !failed\) mountCardMenu\(\{ list: \$\('#list'\), onDelete: askDelete, onNewIcon: newIcon \}\);/);
   assert.match(HOME, /sheet = openDeleteSheet\(\{/);
   assert.doesNotMatch(HOME, /method: 'DELETE'/, 'the delete call lives only in delete-agent.js');
   assert.match(HOME, /onDeleted: \(\) => \{ sheet = null; \$\('#q'\)\.focus\(\); leave\(r\); \}/);
