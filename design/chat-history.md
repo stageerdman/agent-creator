@@ -70,14 +70,17 @@ The rail is shown only while the Chat tab is selected (it belongs to Chat, not t
 
 ```
 ┌──────────────────────────────────┐        ┌──────────────────────────────────┐
-│        Profile  DNA  [Chat]      │  tap   │ Past talks              New talk │
-│ ● The landlord call ▾   New talk │  ───▶  │ [ Search past talks            ] │
-│                                  │        │ ● The landlord call        08:10 │
-│  …you said you'd call them Fri.  │        │   It went half well.             │
-│               It went half well. │        │   Salary talk              07:52 │
-│  [ Talk to Rex                 ] │        │   Rex: Start with the n…         │
+│        Profile  DNA  [Chat]      │  tap   │        Profile  DNA  [Chat]      │
+│ ● The landlord call ▾   New talk │  ───▶  │ ● The landlord call ▴   New talk │
+│                                  │        │ [ Search past talks            ] │
+│  …you said you'd call them Fri.  │        │ ● The landlord call        08:10 │
+│               It went half well. │        │   It went half well.             │
+│  [ Talk to Rex                 ] │        │   Salary talk              07:52 │
 └──────────────────────────────────┘        └──────────────────────────────────┘
 ```
+
+- **C1:** the open list has **no head row of its own**. The sticky switch line stays on top as its head (title or
+  `Past talks`, now with `▴`) and carries the single `New talk`. One `New talk` on screen, always.
 
 - The **switch line** sits at the top of `#chat`, `position: sticky; top: 0`, solid page colour, 44 px tall.
   Left: the dot + the on-screen talk's title + `▾` (one button, `aria-expanded`). Right: `New talk`.
@@ -103,7 +106,8 @@ The rail is shown only while the Chat tab is selected (it belongs to Chat, not t
 | Menu `⋯` | Appears on hover and on keyboard focus of the row; always visible on touch | — | 24 px button, `aria-label="More for [title]"` |
 
 - Row: `<li><button class="talk-row" aria-current="true|false">` with the menu button as a sibling. Padding 8 px 10 px,
-  radius 8. Hover: `rgba(232,239,224,.06)` background. On-screen row: `rgba(232,239,224,.10)` background plus the dot.
+  radius 8. Hover: `rgba(232,239,224,.06)` background. On-screen row: **the dot only** (no selected background; C5,
+  ⚑ E1: one marker). `aria-current="true"` stays for screen readers.
 - Dot column is 14 px wide on every row so titles stay aligned whether the dot is there or not.
 - **Only talks with words are listed** (`count > 0`). An empty talk never has a row, and no row ever reads `Today`.
 - Order: `list()` order (newest `updatedAt` first). **Opening never reorders** (H2). Sending moves that row to the top
@@ -144,8 +148,10 @@ Two items, nothing else:
    the oldest (for the build lines).
 3. Draw the talk **already at its end** before paint (set `scrollTop` before the pane is un-hidden), box focused.
    **0 ms, no fade, no scroll animation, no greeting.** The dot is already on its row in the same frame.
-4. If the open talk has no words (`a.talk` empty) but the list has talks: show the empty talk; the most recent talk is
-   the top row, one tap away (H6). Nothing is chosen for the user.
+4. **C4:** if the open talk has no words (`a.talk` empty) but the list has talks: land in the **newest talk with
+   words** (`talks[0]`, fetched with `GET /talks/:talkId`), drawn as step 3 (end, box focused), `shownId = talks[0].id`.
+   **No write to the server**: the server's `open` moves only when the user sends. An empty new talk appears only when
+   the user asks for one (§5). (H1: a new talk is asked for, never given by default on return.)
 
 ## 5. Start a new talk (M3, H4)
 
@@ -154,12 +160,13 @@ Two items, nothing else:
 1. The pane clears **instantly** (no fade), the box is focused, placeholder `Talk to [Name]`. Client state:
    `shownId = null`. **No request is made, no row is added.** The dot leaves the list (nothing on screen has a row).
    The talk just left keeps its row at the top: the way back is the first thing the eye meets (H6).
-2. Pressing it again while already in an empty new talk does nothing (no dead action, no second empty talk).
+2. **C2:** while in an empty new talk (`shownId === null`, nothing sent yet), **`New talk` is hidden**
+   (`visibility: hidden`, so nothing shifts) and ⌘N does nothing. It shows again after the first send. No dead
+   control, no second empty talk.
 3. **First send** in it: `POST /talks` (returns the new — or reused empty — talk's summary) → `shownId = summary.id` →
    `POST /talk { message, talkId: shownId }`. Both happen on Enter; the user sees their bubble at once as today.
-4. When `GET /talks` comes back after `done`, the new row is born at the top: the **dot lands on it (180 ms, ease-out,
-   from where the dot last was, or fades in at the row if it had none)**, then the **title fades in over 200 ms**, starting
-   when the dot lands. Reuse the `--land` fade from `creation-screen.js` (same rule as the `/new` file list, `3de324d`).
+4. When `GET /talks` comes back after `done`, the new row is born at the top: the **dot appears at the row** (it does not
+   travel; C7), then the **title fades in over 200 ms**. Reuse the `--land` fade from `creation-screen.js` (same rule as the `/new` file list, `3de324d`).
    The last line shows with the title.
 5. If the title later changes on its own (greeting skipped, §9) the title text cross-fades **once, 300 ms**, never again
    for that talk, and never over a hand-given title (`named`).
@@ -172,8 +179,7 @@ Two items, nothing else:
 3. The dot **slides** from the old row to the new one: `translateY`, **180 ms ease-out**. If either row is out of the
    rail's view, it simply appears at the new row.
 4. The box keeps focus on a click (so typing just works); on keyboard Enter, focus stays in the list (see §8).
-5. Placeholder: **`Carry on with [Name]`** when the on-screen talk is not the newest (not the list's first row).
-   In the newest talk it stays `Talk to [Name]` (`talkPlaceholder`). (⚑ E2 stays with Eraser.)
+5. Placeholder: always **`Talk to [Name]`** (`talkPlaceholder`), in every talk (C3, ⚑ E2 cut: one word per action).
 6. **Sending** in it: `POST /talk { message, talkId: shownId }` (W-5: always the on-screen id). The server makes it the
    open talk and moves it to the top (`put`); its row jumps to the top instantly, the dot stays on it.
 7. **Just looking, then leaving**: nothing changed. Next visit lands in the last talk *sent in* (Q-3 decided: matches H1
@@ -247,8 +253,8 @@ All endpoints exist on `main` (Uncle Bob, `9d75d13`). **Merge `main` into the bu
   no server change needed unless a talk has only agent lines (then the title is `Today`: render it as the day of
   `createdAt`, client-side, e.g. `12 Nov`). Recorded so nobody adds a branch for it later.
 
-**Client-only (Rauno):** `dayOf()`, the `First words` rule, `shownId`, the matched-line lookup, the
-`Carry on with [Name]` rule (`shownId !== talks[0].id`).
+**Client-only (Rauno):** `dayOf()`, the `First words` rule, `shownId`, the matched-line lookup, the land-on-newest-
+with-words rule (§4.4), the land-on-Chat rule (§14 C8).
 
 ## 10. States
 
@@ -256,7 +262,7 @@ All endpoints exist on `main` (Uncle Bob, `9d75d13`). **Merge `main` into the bu
 |---|---|
 | **Loading the list** (only until `GET /talks` answers; it's awaited with `/build`) | The rail head and search field; no rows, no spinner. The talk itself is already there (M1). |
 | **List failed** | One quiet line in the rail: `Past talks couldn't load.` with `Try again` (a text button, `--fly`). The talk still works. |
-| **Empty: no talk with words yet** (fresh after Finish without trying it) | Rail head with `New talk` hidden (you are already in a new talk), search hidden, one quiet line: `Your talks with [Name] will be kept here.` Narrow: no switch line at all. |
+| **Empty: no talk with words yet** (fresh after Finish without trying it) | **No rail at all** on wide, no switch line on narrow (C6). You are in an empty new talk (§5, C2). The rail appears with the first row (M3). |
 | **One talk** | Its row, with the dot and `First words · [date]`. Search hidden until there are **2** talks (nothing to search between). |
 | **Opening a talk failed** | The pane stays on the current talk; under the list: `That talk couldn't open.` (12 px `--fail`, gone on the next action). A 404 (deleted elsewhere) refreshes the list instead. |
 | **Sending failed** | As today (`#talk-err`, words back in the box). |
@@ -271,7 +277,7 @@ All endpoints exist on `main` (Uncle Bob, `9d75d13`). **Merge `main` into the bu
 | M2 open | log opacity 0→1 | 150 ms ease-out | instant |
 | M2 open | dot `translateY` | 180 ms ease-out | snaps |
 | M2 from search | `mark.hit` underline fades | 1.2 s, once | shown 1.2 s, then removed, no fade |
-| M3 new row | dot lands, then title opacity 0→1 | 180 ms + 200 ms (title starts when dot lands) | row and title appear at once |
+| M3 new row | dot appears at the row, then title opacity 0→1 | 0 ms + 200 ms | row and title appear at once |
 | M3 title improves | title text cross-fade | 300 ms, once per talk | instant |
 | M4 first talk | nothing | — | — |
 | New talk, send reorder, delete, rename, list open/close on narrow | nothing | instant | — |
@@ -300,8 +306,14 @@ No sound. No halo. The dot never breathes.
    lands in the box; the last exchange is in view; `GET /talks` order on the server is unchanged after reload.
 4. After looking at a past row and reloading: the page lands in the talk last sent in.
 5. Send in a past talk: its row is first; the request body carried that talk's `talkId`.
-6. `New talk` / ⌘N: no request, no new row, the previous talk is the top row. After the first send: exactly one new row on
-   top; its title's opacity is 0 until the dot has landed. No row anywhere reads `Today`.
+6. `New talk` / ⌘N: no request, no new row, the previous talk is the top row, `New talk` is hidden (C2) and ⌘N again
+   does nothing. After the first send: exactly one new row on top, the dot on it, its title fading in; `New talk` is
+   back. No row anywhere reads `Today`.
+14. Open an agent whose open talk is empty but has older talks: the newest talk with words is on screen at its end, and
+    the server's `open` is unchanged (C4).
+15. From Home, open a finished agent with a talk with words: the page opens on Chat. A draft, demo or never-talked
+    agent opens on Profile; an explicit Profile link still lands on Profile (C8).
+16. At 800 px with the list open: exactly one `New talk` on screen (C1). No on-screen row has a selected background (C5).
 7. Search `breath`: hits show the matched line with the word in bold; opening one shows the matched line in view with
    `mark.hit`, gone by 1.5 s. A miss shows `Nothing in past talks says "breath"`.
 8. The oldest row reads `First words · [date]`; `Agent built` shows only in that talk.
@@ -312,13 +324,15 @@ No sound. No halo. The dot never breathes.
 13. Start an answer, open another talk before it ends: the answer appears in its own talk when reopened, never in the
     other one.
 
-## 14. Open for the captain (not decided here)
+## 14. Decided by the captain, and what is still open
 
-- **Q-7 · Landing on Chat.** The agent page still opens on Profile; H1 costs one tap a day. Out of this spec's scope; it
-  changes the agent page's first tab.
+- **C8 · Land on Chat (Q-7, R1 = Yes, Columbo 2026-12-10).** A **finished** agent with **at least one talk with words**
+  opens its page on **Chat** on the plain "open agent" path (Home card). Draft, demo and never-talked agents open on
+  Profile. Guards: empty talks don't count; the Profile tab stays one click away and looks the same; explicit Profile
+  links (e.g. edit) still land on Profile. Build owner: Rauno. Assumption to check in the first real-use walk.
 - **⌘N/⌘F in the Mac app menu.** Assumed free on the agent page (the app has no ⌘N there that I found). If the Mac
   menu binds them, the menu should call the same actions.
 - **Words for §6** (Merlin's list): `Past talks` (kept), `New talk` (kept), `Search past talks` (kept), and new:
-  `Carry on with [Name]`, `Nothing in past talks says "[q]"`, `First words · [date]` (reused), `Rename`,
-  `Delete talk…`, `Earlier lines aren't kept`, `Past talks couldn't load.`, `That talk couldn't open.`,
-  `Your talks with [Name] will be kept here.` Columbo to add them.
+  `Nothing in past talks says "[q]"`, `First words · [date]` (reused), `Rename`, `Delete talk…`,
+  `Earlier lines aren't kept`, `Past talks couldn't load.`, `That talk couldn't open.`. (Cut: `Carry on with [Name]`
+  (C3), `Your talks with [Name] will be kept here.` (C6).)

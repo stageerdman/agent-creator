@@ -129,15 +129,21 @@ never overwrites a hand title).
 
 | # | Done | Checked where |
 |---|---|---|
-| C1 | ☐ | |
-| C2 | ☐ | |
-| C3 | ☐ | |
-| C4 | ☐ | |
-| C5 | ☐ | |
-| C6 | ☐ | |
-| C7 | ☐ | |
-| C8 (R1 = Yes, in §14) | ☐ | |
+Fixes applied by the captain (Columbo) at integration, word for word from §4, so the
+build team reads one file. Checked against the spec text:
+
+| # | Done | Checked where |
+|---|---|---|
+| C1 | ☑ | §2 Narrow: open-state sketch redrawn, the switch line is the sheet's only head, one `New talk` |
+| C2 | ☑ | §5.2: `New talk` hidden (`visibility: hidden`) and ⌘N inert in an empty new talk; §10 Empty points to it; check 6 |
+| C3 | ☑ | §6.5 always `Talk to [Name]`; §9 client rule removed; §14 words list |
+| C4 | ☑ | §4.4 lands in `talks[0]`, no server write; check 14 |
+| C5 | ☑ | §3 row: dot only, `.10` background gone, `aria-current` kept; check 16 |
+| C6 | ☑ | §10 Empty: no rail, no switch line, promise line cut |
+| C7 | ☑ | §5.4 and §11: dot appears at the row, no travel; title fades 200 ms |
+| C8 (R1 = Yes, in §14) | ☑ | §14 C8 with its guards; check 15 |
 
 ## 7. Sign-off
 
-Not yet. Waiting for C1–C8 in `design/chat-history.md`.
+**Ready for Rauno** (round 2, 2026-12-10). G1 = 2, G2 = 2 wide / 3 narrow, G3 = 2 with one
+button never dead, G4 = 3. One marker for "on screen", one placeholder for the box.
