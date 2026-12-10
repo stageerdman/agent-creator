@@ -85,3 +85,14 @@ export class BadInput extends Error {
     this.kind = "bad-input";
   }
 }
+
+// An agent file (agentFile/) that can't be imported: not a zip, an unsafe
+// path, no manifest, a newer major version. One plain reason in the message.
+export class BadAgentFile extends BadInput {
+  constructor(reason, cause) {
+    super(`This agent file can't be opened: ${reason}.`);
+    this.name = "BadAgentFile";
+    this.reason = reason;
+    if (cause) this.cause = cause;
+  }
+}
