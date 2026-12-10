@@ -642,6 +642,17 @@ screen (it's just "Agent Creator"); never "Library".
 user's label **Knowledge** replaces **What [Name] knows**, which becomes
 its microcopy.
 
+**Added by AGENT-FILE** (P6 in the app, words agreed with Jony 2026-12-10):
+headings `Share [Name]` · `Travels` · `Stays here` · `Import an agent file`;
+rows `Name` · `Face` · `Soul` · `Instructions` · `Knowledge · text from [n]
+files` (or `Knowledge · text only`) · `Skills` / `Original files` ·
+`Capability map` · `Quality report` · `Talks`; microcopy `Only you see
+these. They stay on this Mac.` · `Made [file].agent · [size]` · `Couldn’t
+export. Try again.` · `You already have an agent called [Name].` ·
+`This agent file can’t be opened. It may be damaged or not an agent file.` ·
+`This agent file was made by a newer version of the app.`; acts `Export` ·
+`Close` · `Add to agents` · `Keep both` · `Cancel` · `Back`.
+
 **Removed by the cut review** (`cuts-eraser.md`), never to be shown:
 `Couldn't be read` (now part of **Set aside**) · `Imported from [file]` ·
 `Change face…` · `See what [Name] knows` · `Add more on this`.

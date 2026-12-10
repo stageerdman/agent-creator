@@ -4,8 +4,7 @@ Goal: one agent travels as one file, `<name>.agent` (a zip), exactly as
 Agent File v1 in `Reports/agent-file-format-research.md` §5–6 says. Export an
 agent; import a file back as a new local agent: valid, name clash, broken.
 
-Owner: Uncle Bob (backend). The page (Share / Import panels) still runs on
-`export-import-mock.js`; wiring it to these routes is the next item.
+Owner: Uncle Bob (backend), Rauno (the Share / Import panels in the app).
 
 ## Pieces (one job each) — `src/creator/agentFile/`
 
@@ -44,4 +43,4 @@ Routes (`src/server/routes/agentFile.mjs`):
 
 ## Status
 - [x] Phases 1–6 done. Backend shipped: `GET /api/agents/:id/export` → `<slug>.agent` zip; `POST /api/agents/import` (raw body, `?clash=keep-both`) → 200 / 409 `{ clash }` / 400. Tests: `src/creator/agentFile/*.test.mjs`, `src/server/agentFile.test.mjs`.
-- Next (not in this item): wire the Home card menu's Export / Import (`export-import-mock.js`) to these routes.
+- [x] In the app (Rauno): `POST /api/agents/import/preview` reads a file without writing; `POST /api/agents/:id/export-save` opens the Mac Save dialog in the app (a browser downloads `/export`). Share panel (`share-view.js`): Travels / Stays here, Export → `Made X.agent · size`, cancel shows nothing, failure one plain line. Import (`agent-file-view.js`): one quiet line at the end of the Home list → file picker → preview (face, name, soul, Travels) → Add to agents; clash → Keep both / Cancel; broken or newer → one reason + Back. `export-import-mock.js` removed. Tests: `share-view.test.mjs`, `agent-file-view.test.mjs`.
