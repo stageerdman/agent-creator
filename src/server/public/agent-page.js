@@ -106,11 +106,13 @@ export async function mountAgentPage({ doc = document, fetch = window.fetch.bind
       onSaved: n => { a.draft = { ...a.draft, name: n }; doc.title = n + ' · Agent Creator'; desc.set({ empty: invite(n) }); if (del) del.rename(); onRename(a); } });
   }
   const edit = $('#edit'); edit.href = editHref(id); edit.hidden = demo;
-  // Share (FULL-UX 3.1-3.3, P6 export): only a created agent, in demo too. A mock: no file, no request.
-  // Skills travels only when there are some (E6): read once here, not awaited; a demo row has none.
+  // Share (FULL-UX 3.1-3.3, P6 export): only a created agent, never in demo (no server behind it).
+  // Skills travels only when there are some (E6): read once here, not awaited.
   let shareSkills = [];
-  if (canTalk(a) && !demo) getJson(fetch, base + '/skills', { skills: [] }).then(r => { shareSkills = (r && r.skills) || []; });
-  if (canTalk(a) && $('#share')) mountShare({ doc, link: $('#share'), header: $('header'), views: $('#views'), a, name: () => nameOf(a), skills: () => shareSkills, reduced });
+  if (canTalk(a) && !demo && $('#share')) {
+    getJson(fetch, base + '/skills', { skills: [] }).then(r => { shareSkills = (r && r.skills) || []; });
+    mountShare({ doc, fetch, link: $('#share'), header: $('header'), views: $('#views'), a, name: () => nameOf(a), skills: () => shareSkills, reduced });
+  }
 
   // Profile: the three words, from the real capability map (P12). Not awaited: a build can take a while.
   // 1.5: each line moves between rows, kept on this Mac (localStorage 'levels.<id>'); in demo nothing is kept.

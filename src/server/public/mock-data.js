@@ -44,17 +44,6 @@ export const demoFetch = a => async url => String(url).endsWith('/capabilities')
   ? { ok: true, status: 200, json: async () => ({ map: demoMap(a), stale: false }) }
   : { ok: false, status: 404, json: async () => null };
 
-/* Import (3.4): three sample agent files. clashName: the first agent already here, so one sample clashes. */
-export function importSamples(clashName = 'Marcus') {
-  return [
-    { id: 'valid', file: 'Wren Calloway.agent', name: 'Wren Calloway', soul: 'A patient film editor who cuts for feeling first.',
-      files: [{ name: 'cutting-notes.md', sizeBytes: 48200 }, { name: 'interviews/wren-1.txt', sizeBytes: 120400 }, { name: 'talks/masterclass.mp4', sizeBytes: 812000000 }, { name: 'books/in-the-blink.pdf', sizeBytes: 3400000 }] },
-    { id: 'clash', file: clashName + '.agent', name: clashName, soul: 'Another copy of an agent you already have.',
-      files: [{ name: 'notes 1.md', sizeBytes: 22000 }, { name: 'books 1.pdf', sizeBytes: 2100000 }] },
-    { id: 'broken', file: 'old-export.agent', broken: true },
-  ];
-}
-
 /* Past talks (4.2): sample talks, newest first. Each { id, title, when, lines: [{ who: 'you'|'it', text }] }. */
 const TALKS = [
   ['The job offer', 'Thu', ['I got the offer. Should I take it?', 'What would you regret more in a year: saying yes, or saying no?',

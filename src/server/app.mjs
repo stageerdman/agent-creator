@@ -32,7 +32,7 @@ import { createLogger, newTraceId } from "../log/logger.mjs";
 const log = createLogger("server");
 const PUBLIC = new URL("./public/", import.meta.url);
 // Every script the page imports; a module missing here 404s and the page stays blank.
-const PAGE_MODULES = ["agent-list", "firefly-gather", "firefly-orbit", "fireflies-dna", "agent-icon", "file-intake", "creation-screen", "left-side", "new-agent", "markdown", "agent-page", "quality-view", "capability-view", "level-menu", "inline-field", "file-row", "dna-view", "run-view", "run-model", "run-flies", "breath", "run-card", "run-notify", "post-stream", "home-button", "settings", "settings-corner", "settings-tabs", "consumption", "mock-data", "know-view", "face-view", "icon-mock","share-view", "one-panel", "delete-agent", "stuck-rule", "card-menu", "export-import-mock", "ask-card", "agent-chat", "talk-list", "talk-history", "folder-card", "folders-section"];
+const PAGE_MODULES = ["agent-list", "firefly-gather", "firefly-orbit", "fireflies-dna", "agent-icon", "file-intake", "creation-screen", "left-side", "new-agent", "markdown", "agent-page", "quality-view", "capability-view", "level-menu", "inline-field", "file-row", "dna-view", "run-view", "run-model", "run-flies", "breath", "run-card", "run-notify", "post-stream", "home-button", "settings", "settings-corner", "settings-tabs", "consumption", "mock-data", "know-view", "face-view", "icon-mock","share-view", "one-panel", "delete-agent", "stuck-rule", "card-menu", "agent-file-view", "ask-card", "agent-chat", "talk-list", "talk-history", "folder-card", "folders-section"];
 
 function staticFile(name, contentType) {
   return async (_req, res) => {
