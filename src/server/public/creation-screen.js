@@ -35,7 +35,8 @@ export const FADE_IN = 300;       // ms a new firefly takes to appear
 export const CLUSTER_H = 56;      // px, a closed cluster's height
 export const ROW = 28;            // px between ordered spots when a cluster is open
 export const FLIGHT = 640;        // ms one firefly's flight takes
-export const STAGGER = 30;        // ms between one firefly's start and the next (capped)
+export const STAGGER = 70;        // ms between one firefly's start and the next, so landings read one by one
+export const STAGGER_CAP = 12;    // fireflies after this many leave together with the 12th
 export const DRAG_END = 150;      // ms after the last dragover that a Finder drag counts as gone
 export const SAVE_AFTER = 800;    // ms of quiet typing before a popup saves
 export const NOTE_FOR = 6000;     // ms a confirmation line (with Undo) stays
@@ -239,6 +240,10 @@ export function clusterSpot(path, i, n, seed = '', { w = 316, h = CLUSTER_H } = 
 /* A file's ordered spot when its cluster is open: one under another, its name beside it. */
 export const orderedSpot = i => ({ x: 7, y: i * ROW + ROW / 2 });
 
+/* When firefly i leaves on a tap, and when it lands: its file name fades in only then. */
+export const flightDelay = i => Math.min(i, STAGGER_CAP) * STAGGER;
+export const landAt = i => flightDelay(i) + FLIGHT;
+
 /* The flight from one spot to another: points on a gentle arc (a quadratic curve bowed sideways),
    so a firefly travels a real path rather than sliding straight. */
 export function flightPath(from, to, steps = 10) {
@@ -427,12 +432,14 @@ export function mountCreation({ doc = document, reduced = false, onDna = null, o
     return r;
   }
   /* A tap: every firefly flies along its own arc to its ordered spot (or back into the cluster),
-     eased and a little staggered. Reduced motion: they snap there, no flight. */
+     eased and staggered; opening, each file name fades in only when its own firefly lands (--land).
+     Closing, the names go at once. Reduced motion: they snap there, no flight, names at once. */
   function toggle(s, want) {
-    const { sec, belt, flies } = parts(s);
+    const { sec, belt, flies, names } = parts(s);
     const on = want ?? !isOpen(s);
     if (on === isOpen(s)) return;
     const from = spots(s, !on), to = spots(s, on);
+    if (on) [...names.children].forEach((r, i) => r.style.setProperty('--land', (reduced ? 0 : landAt(i)) + 'ms'));
     belt.setAttribute('aria-expanded', String(on)); sec.classList.toggle('open', on); setHeight(s, on);
     [...flies.children].forEach((d, i) => {
       place(d, to[i]);
@@ -440,7 +447,7 @@ export function mountCreation({ doc = document, reduced = false, onDna = null, o
       if (reduced || !d.animate) return;
       d.getAnimations?.().forEach(a => a.id === 'flight' && a.cancel());
       const a = d.animate(flightPath(from[i], to[i]).map(p => ({ transform: `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)` })),
-        { duration: FLIGHT, delay: Math.min(i, 20) * STAGGER, easing: 'cubic-bezier(.45,.05,.25,1)', fill: 'backwards' });
+        { duration: FLIGHT, delay: flightDelay(i), easing: 'cubic-bezier(.45,.05,.25,1)', fill: 'backwards' });
       a.id = 'flight';
     });
   }

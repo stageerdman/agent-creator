@@ -85,7 +85,7 @@
   @keyframes shine { 0%, 100% { opacity: 0; } 5% { opacity: .35; } 10% { opacity: 0; } }
   #menu .row { position: absolute; left: 0; right: 0; height: 28px; box-sizing: border-box; padding-left: 22px; display: flex; align-items: center; gap: 8px;
     visibility: hidden; opacity: 0; transition: opacity 160ms ease, visibility 0s linear 160ms; }
-  #menu section.open .row { visibility: visible; opacity: 1; transition: opacity 240ms ease 240ms, visibility 0s; }
+  #menu section.open .row { visibility: visible; opacity: 1; transition: opacity 200ms ease var(--land, 0ms), visibility 0s linear var(--land, 0ms); }
   #menu .fname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
   #menu .row.removed .fname { color: #FF6B5E; }
   #menu .rm { pointer-events: auto; min-height: 28px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: rgba(232,239,224,.6); font: inherit; font-size: 12px; cursor: pointer; }

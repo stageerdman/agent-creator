@@ -186,6 +186,31 @@ test("a flight starts and ends where it should and bows off the straight line", 
   assert.deepEqual(flightPath(from, to), path, "the same every time");
 });
 
+/* ---------- the list: each name waits for its own firefly to land ---------- */
+
+test("fireflies leave one by one and each lands a flight later", () => {
+  const { FLIGHT, STAGGER, STAGGER_CAP, flightDelay, landAt } = screen;
+  assert.equal(flightDelay(0), 0, "the first leaves at once");
+  assert.equal(landAt(0), FLIGHT, "and its name shows when it lands, not before");
+  for (let i = 1; i <= STAGGER_CAP; i++) {
+    assert.equal(flightDelay(i) - flightDelay(i - 1), STAGGER, "each leaves a beat after the last");
+    assert.equal(landAt(i), flightDelay(i) + FLIGHT);
+  }
+  assert.ok(STAGGER >= 50, "landings far enough apart to read one by one, not all at once");
+  assert.equal(landAt(500), landAt(STAGGER_CAP), "a long list never makes the last name wait for long");
+  assert.ok(landAt(STAGGER_CAP) <= 1600, "the whole list is in within ~1.5 s");
+});
+
+test("an open row fades its name in after its own landing time; a closed one goes at once", async () => {
+  const page = await (await fetch(base + "/new")).text();
+  const open = page.match(/#menu section\.open \.row \{([^}]*)\}/);
+  assert.ok(open, "the open-row rule is there");
+  assert.match(open[1], /opacity \d+ms ease var\(--land/, "the name waits for --land");
+  assert.match(open[1], /visibility 0s linear var\(--land/, "and is not visible before it");
+  const src = await (await fetch(base + "/creation-screen.js")).text();
+  assert.match(src, /setProperty\('--land', \(reduced \? 0 : landAt\(i\)\)/, "toggle sets each row's --land; Reduce Motion: none");
+});
+
 /* ---------- fix 7: rename in place ---------- */
 
 test("a rename keeps what was typed, tidied; nothing typed keeps the old name", () => {
