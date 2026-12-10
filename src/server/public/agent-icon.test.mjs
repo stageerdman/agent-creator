@@ -1,7 +1,29 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { tinyDoc } from './tiny-dom.test-helper.mjs';
-import { mountIcon } from './agent-icon.js';
+import { mountIcon, regenerateIcon } from './agent-icon.js';
+
+test('wired in: Home rows at 40, the talk header at 28, every face from the seed, the module served', async () => {
+  const { readFileSync } = await import('node:fs');
+  const read = f => readFileSync(new URL(f, import.meta.url), 'utf8');
+  const HOME = read('./agent-home.html'), LEFT = read('./left-side.js');
+  assert.match(HOME, /mountIcon\(row, a, \{ size: 40, files: faceFiles\(a, demo != null\) \}\)/);
+  assert.doesNotMatch(HOME, /requestAnimationFrame\(frame\)/, 'no frame loop on Home at rest');
+  assert.match(HOME, /regenerateIcon\(r\.a\.id, got\.previous\)/, 'Undo puts the old face back');
+  assert.match(LEFT, /mountIcon\(null, me, \{ size: 28/);
+  assert.match(LEFT, /createDna\(markEl, \{ seed: me && me\.look && me\.look\.seed/);
+  assert.match(read('./agent-page.html'), /createDna\(cv, \{ seed: a\.look && a\.look\.seed/);
+  assert.match(read('../app.mjs'), /"agent-icon"/);
+});
+
+test('regenerateIcon posts to the agent; with a seed it puts that face back; a failure throws', async () => {
+  const calls = [];
+  const fetch = async (url, o) => { calls.push([url, o.method, JSON.parse(o.body)]); return { ok: true, json: async () => ({ look: { seed: 'n' }, previous: 'p7:a1' }) }; };
+  assert.deepEqual(await regenerateIcon('a1', null, { fetch }), { look: { seed: 'n' }, previous: 'p7:a1' });
+  await regenerateIcon('a1', 'p7:a1', { fetch });
+  assert.deepEqual(calls, [['/api/agents/a1/icon/regenerate', 'POST', {}], ['/api/agents/a1/icon/regenerate', 'POST', { seed: 'p7:a1' }]]);
+  await assert.rejects(regenerateIcon('a1', null, { fetch: async () => ({ ok: false, status: 404 }) }));
+});
 
 // A tiny DOM whose canvases count their drawings (drawImage calls) and are laid out at their css size.
 function setup() {
@@ -101,12 +123,11 @@ test('destroy removes it and stops drawing', () => {
   assert.equal(doc.body.children.length, 0);
 });
 
-test('not laid out yet: the first drawing waits one frame', () => {
+test('not in the page yet: still drawn in the first frame, at its own size', () => {
   const { doc, paints, raf, frames } = setup();
   const make = doc.createElement;
   doc.createElement = t => { const e = make(t); if (t === 'canvas') e.clientWidth = 0; return e; };
-  mountIcon(null, agent(), { doc, raf });
-  assert.equal(paints.n, 0); assert.equal(frames.length, 1);
-  frames.shift()();
-  assert.equal(paints.n, 1);
+  const i = mountIcon(null, agent(), { size: 40, doc, raf });
+  assert.equal(paints.n, 1); assert.equal(frames.length, 0);
+  assert.equal(i.el.children[0].width, 40 * Math.min(2, globalThis.devicePixelRatio || 1));
 });

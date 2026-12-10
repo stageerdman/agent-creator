@@ -88,7 +88,10 @@
   }
   .menu button:hover, .menu button:focus { outline: none; background: rgba(230, 238, 232, .12); }
   .row:focus-visible { outline-offset: 0; border-radius: 14px; }
-  .row canvas { width: 56px; height: 56px; display: block; }
+  .row .agent-icon { justify-self: center; }   /* the still face, 40 px, centred in the 56 px column */
+  /* After New icon: one quiet line with Undo, low in the window; it goes by itself. */
+  .undo { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); margin: 0; font-size: 13px; color: var(--quiet); white-space: nowrap; }
+  .undo .act { margin-left: 6px; padding: 0; min-height: 0; color: var(--fly); }
   .row .text { min-width: 0; }
   .row .name, .row .desc { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .row .name { font-size: 17px; font-weight: 500; letter-spacing: .01em; line-height: 1.3; }
@@ -176,6 +179,7 @@
 import { gatherToRing, isGathering } from './firefly-gather.js';
 import { ageLabel, sortAgents, filterAgents, nameOf, descOf, openHref, runWord } from './agent-list.js';
 import { createDna } from './fireflies-dna.js';
+import { mountIcon, regenerateIcon } from './agent-icon.js';   // P7: the still face, 40 px
 import { faceFiles } from './left-side.js';   // E3: the same face as on its page and on /new
 import { mountCorner } from './settings-corner.js';
 import { mountImport } from './export-import-mock.js';   // P6 import (mock), FULL-UX 3.4-3.5
@@ -184,10 +188,9 @@ import { mountCardMenu } from './card-menu.js';      // right-click a card: Dele
 import { openDeleteSheet } from './delete-agent.js'; // the one delete sheet, as on DNA
 
 const $ = s => document.querySelector(s);
-const clock = () => performance.now();
 const mq = matchMedia('(prefers-reduced-motion: reduce)');
 let reduced = mq.matches;
-const onMq = e => { reduced = e.matches; rows.forEach(r => { r.busy = true; }); };
+const onMq = e => { reduced = e.matches; };
 mq.addEventListener ? mq.addEventListener('change', onMq) : mq.addListener(onMq);
 
 // Keyboard users get the clear search ring once they press Tab; a pointer puts it back to soft.
@@ -208,23 +211,20 @@ function build() {
   rows = agents.map(a => {
     const li = document.createElement('li'), row = document.createElement('a');
     row.className = 'row'; row.href = pageOf(a);
-    const cv = document.createElement('canvas'); cv.setAttribute('aria-hidden', 'true');
     const text = document.createElement('span'); text.className = 'text';
     const n = document.createElement('span'); n.className = 'name'; n.textContent = nameOf(a); n.title = nameOf(a);
     text.appendChild(n);
     const d = document.createElement('span');
     const age = document.createElement('span'); age.className = 'age'; age.title = fullDate(a.createdAt);
-    row.append(cv, text, age); li.appendChild(row); ol.appendChild(li);
-    const r = { a, li, cv, age, text, d, c: createDna(cv, { name: nameOf(a), files: faceFiles(a, demo != null) }), seen: false, busy: true };
+    li.appendChild(row); ol.appendChild(li);
+    const icon = mountIcon(row, a, { size: 40, files: faceFiles(a, demo != null) });
+    row.append(text, age);
+    const r = { a, li, icon, age, text, d };
     slot(r);
-    const notice = () => { r.c.notice(reduced); r.busy = true; };
-    row.addEventListener('pointerenter', notice);
-    row.addEventListener('focus', notice);
     return r;
   });
-  window.dnaLogos = rows.map(r => ({ id: r.a.id, name: nameOf(r.a), logo: r.c }));   // read-only, for checks
+  window.dnaLogos = rows.map(r => ({ id: r.a.id, name: nameOf(r.a), get logo() { return r.icon.logo; } }));   // read-only, for checks
   ages();
-  rows.forEach(r => seer.observe(r.li));
 }
 /* F1.3: the description slot says the run's one word while it isn't idle or done, else the description. */
 function slot(r) {
@@ -278,7 +278,6 @@ function askDelete(card) {
 // Gone on the server: out of the list at once, then its space closes softly (instantly under Reduce Motion).
 function leave(r) {
   agents = agents.filter(a => a !== r.a); rows = rows.filter(x => x !== r);
-  seer.unobserve(r.li);
   window.dnaLogos = window.dnaLogos.filter(l => l.id !== r.a.id);
   const li = r.li; let gone = false;
   const done = () => { if (gone) return; gone = true; li.remove(); render(); };
@@ -287,6 +286,30 @@ function leave(r) {
   li.classList.add('leaving'); li.style.height = '0px';
   li.addEventListener('transitionend', e => { if (e.propertyName === 'height') done(); });
   setTimeout(done, 320);
+}
+/* ---------- Right-click a card → New icon: a fresh face at once, and one Undo line that puts the old one back ---------- */
+let undoLine = null, undoTimer = 0;
+function face(r, look) { r.a.look = look; r.icon.update(r.a, faceFiles(r.a, false)); }
+function dropUndo() { clearTimeout(undoTimer); if (undoLine) undoLine.remove(); undoLine = null; }
+async function newIcon(card) {
+  const r = rows.find(x => x.li.firstChild === card); if (!r) return;
+  dropUndo();
+  let got;
+  try { got = await regenerateIcon(r.a.id); } catch { return say('Couldn’t make a new icon. Try again.'); }
+  face(r, got.look);
+  const undo = document.createElement('button'); undo.type = 'button'; undo.className = 'act'; undo.textContent = 'Undo';
+  undo.addEventListener('click', async () => {
+    dropUndo();
+    try { face(r, (await regenerateIcon(r.a.id, got.previous)).look); } catch { say('Couldn’t put the old icon back. Try again.'); }
+    card.focus();
+  });
+  say('New icon for ' + nameOf(r.a), undo);
+}
+function say(words, button) {
+  undoLine = document.createElement('p'); undoLine.className = 'undo'; undoLine.setAttribute('role', 'status');
+  undoLine.append(words); if (button) undoLine.append(' ·', button);
+  document.body.append(undoLine);
+  undoTimer = setTimeout(dropUndo, 8000);
 }
 // Typing in the search means looking for an agent: the sheet steps aside, focus stays in the search.
 $('#q').addEventListener('input', () => { if (sheet) { sheet.close(); $('#q').focus(); } });
@@ -310,25 +333,13 @@ async function load() {
   // Import: one quiet line at the end of the list, the only way in. One sample clashes with the first agent here.
   const imp = $('#import'); imp.hidden = false;
   // Right-click a card: Delete. Never in demo (demo writes nothing).
-  if (demo == null && !failed) mountCardMenu({ list: $('#list'), onDelete: askDelete });
+  if (demo == null && !failed) mountCardMenu({ list: $('#list'), onDelete: askDelete, onNewIcon: newIcon });
   importer = mountImport({ button: imp, host: $('#list'), hide: [$('#rows'), $('#quiet')], createDna, reduced,
     samples: importSamples(agents.length ? nameOf(agents[0]) : 'Marcus') });
   // Typing in the search means looking for an agent: Import steps aside so the rows can answer.
   $('#q').addEventListener('input', () => { if (importer.isOpen()) importer.close({ focus: false }); });
 }
 
-// Only rows on screen are drawn, so 50 agents cost what 8 do.
-const seer = new IntersectionObserver(es => es.forEach(e => {
-  const r = rows.find(x => x.li === e.target); if (r) r.seen = e.isIntersecting;
-}), { root: $('#list') });
-
-// Each logo is the Fireflies DNA cluster (fireflies-dna.js). Under Reduce Motion a logo stops drawing once its dots have landed.
-let last = clock();
-function frame(t) {
-  const dt = Math.min(.05, (t - last) / 1000); last = t;
-  for (const r of rows) if (r.seen && !r.li.hidden && (!reduced || r.busy)) r.busy = r.c.draw(t, dt, reduced);
-  requestAnimationFrame(frame);
-}
 
 /* ---------- The plus: a call; the home gathers into the ring, /new goes on from it (one-flow §4) ---------- */
 const plus = $('#plus');
@@ -351,7 +362,6 @@ mountCorner({ btn: $('#settings'), q: $('#q'), reduced: () => reduced });
 
 /* ---------- Start ---------- */
 load();
-requestAnimationFrame(t => { last = t; frame(t); });
 </script>
 </body>
 </html>
