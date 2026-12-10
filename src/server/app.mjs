@@ -22,6 +22,7 @@ import { talkRoutes } from "./routes/talks.mjs";
 import { usageRoutes } from "./routes/usage.mjs";
 import { workflowRoutes } from "./routes/workflows.mjs";
 import { buildRoutes } from "./routes/build.mjs";
+import { agentFileRoutes } from "./routes/agentFile.mjs";
 import { createUsageBook, meterEngine } from "../usage/index.mjs";
 import { createAgents, createAgentStore } from "../creator/index.mjs";
 import { summary } from "../creator/agents.mjs";
@@ -83,6 +84,7 @@ export function createApp(engine, { store = createAgentStore(), embedder, transc
     ...macShellRoutes(shell),
     ...workflowRoutes(agents),
     ...buildRoutes(agents),
+    ...agentFileRoutes(agents),
   };
 
   return createServer(async (req, res) => {

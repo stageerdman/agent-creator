@@ -28,6 +28,8 @@ import { createTranscriber } from "./sourceText/transcribe.mjs";
 import { createWorkflowRunner, firstPhase } from "./workflows/run.mjs";
 import { createPhases } from "./workflows/phases.mjs";
 import { createBuild } from "./build/build.mjs";
+import { createExporter } from "./agentFile/exportAgent.mjs";
+import { createImporter } from "./agentFile/importAgent.mjs";
 import { AI_FIXES, decide, isBuilt } from "./workflows/gate.mjs";
 import { createClaudeReader, READ_WITH_CLAUDE } from "./workflows/readWithClaude.mjs";
 import { BadInput, NotBuilt } from "./errors.mjs";
@@ -244,6 +246,10 @@ export function createAgents({
     // Call after any change that may bring new Knowledge copies (chat, a
     // drop, putSource). → [{ type: "embedded" | "embed-failed", file, reason? }].
     embedKnowledge: knowledge.embedFiles,
+    // The agent file (P6, agentFile/): exportAgent(id) → { fileName, bytes };
+    // importAgent(bytes, { clash }) → { clash } | { agent, reembedded, skippedSkills }.
+    ...createExporter({ store }),
+    ...createImporter({ store, embedder, now }),
 
     // Reuses an untouched empty agent, so hidden empty ones never pile up (R8).
     async create() {
