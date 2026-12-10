@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tinyDoc } from './tiny-dom.test-helper.mjs';
 import { mountShare } from './share-view.js';
-import { mountIdentity } from './identity-view.js';
+import { mountFace } from './face-view.js';
 import { travels, mockSize, formatSize, STAYS, wouldBeMade } from './export-import-mock.js';
 
 const agent = { id: 'x', draft: { name: 'Ada', status: 'saved' },
@@ -60,15 +60,15 @@ test('Export shows the would-be line and flashes the Travels dots once; Esc clos
   assert.equal(doc.querySelector('#share-panel'), null); assert.equal(views.hidden, false); assert.equal(doc.activeElement, link);
 });
 
-test('E2: Share and Identity never stack; opening one closes the other and the views stay hidden', () => {
+test('E2: Share and the face panel never stack; opening one closes the other and the views stay hidden', () => {
   const { doc, link, views } = setup();
-  const face = doc.createElement('canvas'), header = doc.querySelector('header'); header.append(face);
+  const face = doc.createElement('div'), header = doc.querySelector('header'); header.append(face);
   const dna = () => ({ draw() { return false; }, notice() {}, setFiles() {} });
-  mountIdentity({ doc, face, header, views, name: () => 'Ada', createDna: dna, raf: null, later: () => {} });
+  mountFace({ doc, win: null, face, header, views, agent: () => agent, createDna: dna, raf: null, later: () => 0, stop: () => {} });
   link.click(); face.click();
-  assert.equal(doc.querySelector('#share-panel'), null); assert.ok(doc.querySelector('#identity')); assert.equal(views.hidden, true);
+  assert.equal(doc.querySelector('#share-panel'), null); assert.ok(doc.querySelector('#face-panel')); assert.equal(views.hidden, true);
   link.click();
-  assert.equal(doc.querySelector('#identity'), null); assert.ok(doc.querySelector('#share-panel')); assert.equal(views.hidden, true);
+  assert.equal(doc.querySelector('#face-panel'), null); assert.ok(doc.querySelector('#share-panel')); assert.equal(views.hidden, true);
   doc.key('Escape'); assert.equal(views.hidden, false);
 });
 

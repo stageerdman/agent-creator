@@ -112,6 +112,34 @@ test('photo first; a broken photo falls back to the icon', () => {
   assert.equal(i.el.children[0].tagName, 'CANVAS', 'stays on the icon for this page view');
 });
 
+test('a new photo url gets its own chance after a broken one', () => {
+  const { doc, raf } = setup();
+  const i = mountIcon(doc.body, agent({ photo: '/p.jpg?v=1' }), { doc, raf });
+  i.el.children[0].dispatch('error');
+  i.update(agent({ photo: '/p.jpg?v=2' }));
+  assert.equal(i.el.children[0].tagName, 'IMG');
+});
+
+// A window that holds its listeners, so the test can say 'agent:face' and see who still hears it.
+function tinyWin() {
+  const ls = new Set();
+  return { addEventListener: (t, f) => { if (t === 'agent:face') ls.add(f); }, removeEventListener: (t, f) => ls.delete(f),
+    say: detail => { for (const f of [...ls]) f({ detail }); }, get heard() { return ls.size; } };
+}
+
+test('follows the face panel: its own agent only, photo then seed; destroy stops listening', () => {
+  const { doc, raf } = setup(); const win = tinyWin();
+  const i = mountIcon(doc.body, agent(), { doc, raf, win });
+  win.say({ id: 'other', photo: '/x.jpg', seed: null });
+  assert.equal(i.el.children[0].tagName, 'CANVAS', 'another agent: nothing changes');
+  win.say({ id: 'a1', photo: '/api/agents/a1/face?v=1', seed: 'p7:a1' });
+  assert.equal(i.el.children[0].tagName, 'IMG');
+  win.say({ id: 'a1', photo: null, seed: 'p7:a1:0badf00d' });
+  assert.equal(i.el.children[0].tagName, 'CANVAS');
+  i.destroy();
+  assert.equal(win.heard, 0);
+});
+
 test('destroy removes it and stops drawing', () => {
   const { doc, raf, frames, flush } = setup();
   const a = agent({ dna: [file('x')] });

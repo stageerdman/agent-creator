@@ -17,7 +17,8 @@ const now = () => (globalThis.performance ? performance.now() : Date.now());
 
 /* host: where the icon goes (null: caller places el). files: the learned files to draw (faceFiles(a)); default a.dna.
    raf: the frame scheduler (tests pass their own). */
-export function mountIcon(host, agent, { size = 28, files, doc = document, raf = globalThis.requestAnimationFrame } = {}) {
+/* win: where the face panel says 'agent:face' ({ id, photo, seed }); this icon follows its own agent's changes. */
+export function mountIcon(host, agent, { size = 28, files, doc = document, raf = globalThis.requestAnimationFrame, win = globalThis } = {}) {
   const el = doc.createElement('span');
   el.className = 'agent-icon'; el.setAttribute('aria-hidden', 'true');
   Object.assign(el.style, { width: size + 'px', height: size + 'px', borderRadius: '50%', overflow: 'hidden', flex: 'none', display: 'inline-block', background: '#0B1410' });
@@ -55,17 +56,27 @@ export function mountIcon(host, agent, { size = 28, files, doc = document, raf =
   if (host) host.append(el);
   show(files);
 
+  /* A new copy of the agent (and its learned files). Same seed: the new dots turn on; a new seed: a new face. */
+  function update(next, nextFiles) {
+    const hadPhoto = wantsPhoto(a) && a.photo;
+    if ((next && next.photo) !== (a && a.photo)) photoFailed = false;   // a new photo gets its own chance to load
+    a = next;
+    if (wantsPhoto(a)) { if (a.photo !== hadPhoto) showPhoto(); return; }
+    const s = (a && a.look && a.look.seed) ?? null;
+    if (!logo || s !== seed) return showIcon(nextFiles);
+    logo.setFiles(filesOf(a, nextFiles)); draw();
+  }
+  const onFace = e => {
+    const d = e && e.detail;
+    if (gone || !d || !a || d.id !== a.id) return;
+    update({ ...a, photo: d.photo || null, look: { ...(a.look || {}), seed: d.seed ?? (a.look && a.look.seed) } }, files);
+  };
+  if (win && win.addEventListener) win.addEventListener('agent:face', onFace);
+
   return {
     el,
-    /* A new copy of the agent (and its learned files). Same seed: the new dots turn on; a new seed: a new face. */
-    update(next, nextFiles) {
-      const hadPhoto = wantsPhoto(a) && a.photo; a = next;
-      if (wantsPhoto(a)) { if (a.photo !== hadPhoto) showPhoto(); return; }
-      const s = (a && a.look && a.look.seed) ?? null;
-      if (!logo || s !== seed) return showIcon(nextFiles);
-      logo.setFiles(filesOf(a, nextFiles)); draw();
-    },
-    destroy() { gone = true; el.remove(); },
+    update,
+    destroy() { gone = true; el.remove(); if (win && win.removeEventListener) win.removeEventListener('agent:face', onFace); },
     get logo() { return logo; },   // read-only, for checks
   };
 }

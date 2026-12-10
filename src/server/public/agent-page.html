@@ -187,16 +187,38 @@
   #dna > .part.delete { margin-top: 40px; }
   .act.danger { color: #F2A08C; } .act.danger:hover { color: #FFB8A6; }
   .panel .note.err { color: #F2A08C; }
-  /* Identity 2.1-2.3: the face opens its own look. */
-  #logo.can-open { cursor: pointer; border-radius: 50%; }
-  #logo, .look canvas { transition: filter 200ms ease-out, transform 200ms ease-out, opacity 100ms ease-out; }
-  @media (prefers-reduced-motion: reduce) { #logo, .look canvas { transition: none; } }
-  .looks { display: flex; gap: 12px; flex-wrap: wrap; }
-  .look { width: 64px; height: 64px; padding: 0; border: 1px solid var(--line); border-radius: 12px; background: none; cursor: pointer; }
+  /* P11 face (Reports/character-photo-spec.md S1-S27): the big face is a photo or the fireflies, never both; it opens its panel. */
+  #face { width: 112px; height: 112px; margin: 0 auto 16px; border-radius: 50%; }
+  #face .logo { margin: 0; }
+  #face.can-open { cursor: pointer; }
+  #photo { display: block; width: 112px; height: 112px; border-radius: 50%; object-fit: cover; }
+  .look canvas { transition: filter 200ms ease-out, transform 200ms ease-out, opacity 100ms ease-out; }
+  @media (prefers-reduced-motion: reduce) { .look canvas { transition: none; } }
+  #face-panel .stage { position: relative; width: 240px; height: 240px; margin: 8px auto 0; display: grid; place-items: center; border-radius: 50%; outline-offset: 4px; touch-action: none; }
+  #face-panel .stage-face { width: 176px; height: 176px; border-radius: 50%; display: block; object-fit: cover; box-shadow: 0 0 0 1px transparent; transition: box-shadow 180ms ease-out, opacity 180ms ease-out; }
+  #face-panel .stage.ready .stage-face { box-shadow: 0 0 0 1px rgba(216,242,106,.5); }
+  #face-panel .stage.ready img.stage-face { opacity: .7; }
+  #face-panel .crop { width: 240px; height: 240px; display: block; cursor: grab; }
+  #face-panel .status { margin: 10px 0 0; text-align: center; font-size: 13px; color: var(--quiet); }
+  #face-panel .status.err { color: #F2A08C; }
+  #face-panel .crop-bar { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 14px; }
+  #face-panel .crop-bar input { width: 160px; accent-color: var(--fly); min-height: 24px; }
+  #face-panel .preview-face { width: 28px; height: 28px; }
+  #face-panel .preview-name { font-size: 15px; color: var(--text); }
+  #face-panel .sources { margin-top: 18px; text-align: center; }
+  #face-panel .micro { margin: 2px 0 0; font-size: 13px; color: var(--quiet); }
+  #face-panel .make { margin-top: 18px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  #face-panel .sitting { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  #face-panel .sitting .micro { font-size: 12px; }
+  #face-panel > .act { display: block; margin: 18px auto 0; }
+  #face-panel .actions { justify-content: center; }
+  #face-panel .actions.end { justify-content: flex-end; }
+  @media (max-width: 479.98px) { #face-panel .stage-face { width: 144px; height: 144px; } }
+  @media (prefers-reduced-motion: reduce) { #face-panel .stage-face { transition: none; } #face-panel .stage.ready img.stage-face { opacity: 1; } }
+  .looks { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+  .look { width: 64px; height: 64px; padding: 0; border: 2px solid transparent; border-radius: 50%; background: none; cursor: pointer; }
   .look[aria-pressed="true"] { border-color: var(--fly); }
-  .look canvas { width: 62px; height: 62px; display: block; }
-  .traits { display: grid; grid-template-columns: 90px 1fr; gap: 6px 14px; align-items: center; margin-top: 18px; font-size: 13px; color: var(--quiet); }
-  .traits input { accent-color: var(--fly); min-height: 24px; }
+  .look canvas { width: 60px; height: 60px; display: block; border-radius: 50%; }
   /* Share 3.1-3.3: what travels, what stays. */
   #share { right: 104px; }
   .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--fly); flex: none; }
@@ -273,7 +295,7 @@
 <a class="top" id="share" href="#" hidden>Share</a>
 <a class="top" id="edit" href="/new" hidden>Sketcher</a>
 <main>
-  <header aria-live="polite"><canvas class="logo" id="logo" aria-hidden="true" hidden></canvas><h1 id="name"></h1><p id="desc"></p><section class="run" aria-label="Run" hidden></section></header>
+  <header aria-live="polite"><div id="face" hidden><canvas class="logo" id="logo" aria-hidden="true"></canvas><img id="photo" alt="" draggable="false" decoding="async" hidden></div><h1 id="name"></h1><p id="desc"></p><section class="run" aria-label="Run" hidden></section></header>
   <div id="views" hidden>
     <div class="switch" role="tablist" aria-label="View">
       <button id="tab-profile" role="tab" aria-controls="profile" aria-selected="true">Profile</button>
@@ -296,25 +318,32 @@ import { nameOf, isDraft, designHref } from '/agent-list.js';
 import { createDna } from '/fireflies-dna.js';
 import { faceFiles } from '/left-side.js';
 import { mountAgentPage } from '/agent-page.js';
-import { mountIdentity } from '/identity-view.js';
+import { mountFace, swallowDrops } from '/face-view.js';
 const mq = matchMedia('(prefers-reduced-motion: reduce)');
 let reduced = mq.matches, busy = true;
 mq.addEventListener('change', e => { reduced = e.matches; busy = true; });
 // The agent's face: the same Fireflies DNA cluster as its row on the home, just bigger.
 // A rename draws it again, at rest (all lit, no gathering): one loop, the newest face.
 let logo = null, cur = null;
+// P11 S1/S2: a photo when there is one; the fireflies otherwise, or when the photo fails to load. Never both.
+const box = document.getElementById('face'), cv = document.getElementById('logo'), photo = document.getElementById('photo');
+photo.addEventListener('error', () => { photo.hidden = true; cv.hidden = false; busy = true; });
 function face(a, again = false) {
-  const cv = document.getElementById('logo'); cv.hidden = false; cur = a;
+  box.hidden = false; cur = a;
   logo = createDna(cv, { seed: a.look && a.look.seed, name: nameOf(a), files: faceFiles(a, demo != null) });   // M3: the same face as on /new (learned files only)
   window.dnaLogos = [{ id: a.id, name: nameOf(a), logo }];   // read-only, for checks
+  if (a.photo) { if (photo.getAttribute('src') !== a.photo) photo.src = a.photo; photo.hidden = false; cv.hidden = true; }
+  else { photo.hidden = true; photo.removeAttribute('src'); cv.hidden = false; }
   busy = true;
   if (again) return;
-  cv.addEventListener('pointerenter', () => { logo.notice(reduced); busy = true; });
-  // FULL-UX 2.1-2.4: the face opens its own look (Identity). A pick redraws it with that seed, lit at rest.
-  mountIdentity({ face: cv, header: cv.parentNode, views: document.getElementById('views'), reduced,
-    name: () => nameOf(cur), files: faceFiles(a, demo != null), createDna,
-    onPick: seed => { logo = createDna(cv, { name: seed, files: faceFiles(cur, demo != null) }); window.dnaLogos[0].logo = logo; busy = true; },
-    onChanged: () => { logo.notice(reduced); busy = true; } });
+  box.addEventListener('pointerenter', () => { logo.notice(reduced); busy = true; });
+  // P11: the face opens its own panel (photo or a firefly sitting). The demo has no face API: it stays a picture.
+  if (demo == null) {
+    mountFace({ face: box, header: box.parentNode, views: document.getElementById('views'), reduced,
+      agent: () => cur, files: () => faceFiles(cur, false), createDna,
+      onChange: next => face(next, true) });
+    swallowDrops(document);   // S9: a stray drop never opens the file in a new tab
+  }
   let last = performance.now();
   const frame = t => { const dt = Math.min(.05, (t - last) / 1000); last = t; if (!reduced || busy) busy = logo.draw(t, dt, reduced); requestAnimationFrame(frame); };
   requestAnimationFrame(t => { last = t; frame(t); });
@@ -329,7 +358,7 @@ try {
   if (demo != null) { const r = await fetch('/mock/home/' + encodeURIComponent(demo)); a = r.ok ? (await r.json()).find(x => x.id === id) : null; }
   else { const r = await fetch('/api/agents/' + encodeURIComponent(id)); a = r.ok ? await r.json() : null; }
   if (a && demo == null && isDraft(a)) location.replace(designHref(a.id));   // a draft only ever opens in agent design
-  else if (a) { face(a); await mountAgentPage({ a, demo: demo != null, reduced: mq.matches, tab, onRename: x => face(x, true) }); document.getElementById('views').hidden = false;
+  else if (a) { face(a); await mountAgentPage({ a, demo: demo != null, reduced: mq.matches, tab, onRename: x => face({ ...x, photo: cur.photo, look: { ...(x.look || {}), ...(cur.look || {}) } }, true) }); document.getElementById('views').hidden = false;
     // one-card-build §4 / C8: a page that opens on Chat shows its end, the box focused (now that the views show).
     if (!document.getElementById('chat').hidden && !document.getElementById('talk').hidden && !document.getElementById('talk-form').hidden) {
       const se = document.scrollingElement; se.scrollTop = se.scrollHeight; document.getElementById('talk-box').focus(); } }

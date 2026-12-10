@@ -44,14 +44,6 @@ export const demoFetch = a => async url => String(url).endsWith('/capabilities')
   ? { ok: true, status: 200, json: async () => ({ map: demoMap(a), stale: false }) }
   : { ok: false, status: 404, json: async () => null };
 
-/* Identity (2.3): four looks for the face. Each 0..1, 0.5 = the agent as it is. */
-export const TRAITS = [
-  { key: 'warmth', label: 'Warmth' },
-  { key: 'edge', label: 'Edge' },
-  { key: 'calm', label: 'Calm' },
-  { key: 'curiosity', label: 'Curiosity' },
-];
-
 /* Import (3.4): three sample agent files. clashName: the first agent already here, so one sample clashes. */
 export function importSamples(clashName = 'Marcus') {
   return [

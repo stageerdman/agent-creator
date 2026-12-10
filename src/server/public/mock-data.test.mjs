@@ -1,7 +1,7 @@
 // mock-data.js: the fake data behind every preview screen, in one place.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { previewMark, demoMap, TRAITS, importSamples, pastTalks } from './mock-data.js';
+import { previewMark, demoMap, importSamples, pastTalks } from './mock-data.js';
 import { tinyDoc } from './tiny-dom.test-helper.mjs';
 
 test('0 previewMark: a hollow ring hidden from screen readers and "Preview · words"', () => {
@@ -21,8 +21,7 @@ test('1.2 demoMap: specific lines for a named agent, a fallback for the rest, ti
   assert.equal(demoMap({ draft: { name: 'Maya' }, dna: [] }), null);
 });
 
-test('mock seeds: four traits, three import samples (valid, clash on the first name, broken), 8-15 past talks', () => {
-  assert.deepEqual(TRAITS.map(t => t.label), ['Warmth', 'Edge', 'Calm', 'Curiosity']);
+test('mock seeds: three import samples (valid, clash on the first name, broken), 8-15 past talks', () => {
   const s = importSamples('Marcus');
   assert.deepEqual(s.map(x => x.id), ['valid', 'clash', 'broken']);
   assert.equal(s[0].files.length, 4); assert.equal(s[1].name, 'Marcus'); assert.ok(s[2].broken);
