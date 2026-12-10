@@ -84,7 +84,7 @@ export function createApp(engine, { store = createAgentStore(), embedder, transc
     ...macShellRoutes(shell),
     ...workflowRoutes(agents),
     ...buildRoutes(agents),
-    ...agentFileRoutes(agents),
+    ...agentFileRoutes(agents, shell),
   };
 
   return createServer(async (req, res) => {

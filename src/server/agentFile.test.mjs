@@ -40,4 +40,39 @@ test("export downloads a .agent zip; import answers 409 on a clash, 200 with kee
   assert.equal(kept.body.agent.draft.name, "Grace (2)");
   assert.equal((await importFile(Buffer.from("junk"))).status, 400);
   assert.equal((await fetch(`${base}/api/agents/nope00000000/export`)).status, 404);
+
+  // Preview reads, never writes: the clash shows, no third agent appears.
+  const before = (await store.listAgents()).length;
+  const preview = await fetch(`${base}/api/agents/import/preview`, { method: "POST", body: bytes });
+  assert.equal(preview.status, 200);
+  const seen = await preview.json();
+  assert.equal(seen.name, "Grace");
+  assert.deepEqual(seen.sources, []);
+  assert.equal(seen.skills, 0);
+  assert.equal(seen.photo, null);
+  assert.deepEqual(seen.clash, { name: "Grace", existingId: id });
+  assert.equal((await store.listAgents()).length, before);
+  assert.equal((await fetch(`${base}/api/agents/import/preview`, { method: "POST", body: "junk" })).status, 400);
+
+  // Outside the Mac app the page downloads the file itself.
+  assert.deepEqual(await (await fetch(`${base}/api/agents/${id}/export-save`, { method: "POST" })).json(), { app: false });
+});
+
+test("in the Mac app export-save asks where with the Save dialog and writes the file there", async () => {
+  const saved = [];
+  const answers = [{ code: 0, stdout: "/Users/me/Downloads/grace.agent\n", stderr: "" }, { code: 1, stdout: "", stderr: "User canceled. (-128)" }];
+  const run = async (args) => { assert.equal(args.at(-1), "grace.agent"); return answers.shift(); };
+  const appServer = createApp(engine, { store, embedder: createFakeEmbedder(), shell: { inApp: true, run, save: async (path, bytes) => saved.push([path, bytes.length]) } }).listen(0);
+  try {
+    const { id } = (await store.listAgents()).find((a) => a.draft.name === "Grace");
+    const url = `http://localhost:${appServer.address().port}/api/agents/${id}/export-save`;
+    const made = await (await fetch(url, { method: "POST" })).json();
+    assert.equal(made.name, "grace.agent");
+    assert.equal(saved.length, 1);
+    assert.equal(saved[0][1], made.size);
+    assert.deepEqual(await (await fetch(url, { method: "POST" })).json(), { cancelled: true });
+    assert.equal(saved.length, 1);
+  } finally {
+    appServer.close();
+  }
 });

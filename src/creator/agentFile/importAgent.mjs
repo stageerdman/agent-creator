@@ -9,12 +9,20 @@ import { BadInput } from "../errors.mjs";
 import { createLogger } from "../../log/logger.mjs";
 import { createFace } from "../face/face.mjs";
 import { importKnowledge } from "./importKnowledge.mjs";
+import { readChunks } from "./knowledgePack.mjs";
 import { findClash, freeName } from "./nameClash.mjs";
 import { openAgentFile } from "./openAgentFile.mjs";
 import { unpackSkill } from "./skillPack.mjs";
 
 const log = createLogger("agentFile");
 export const CLASH_CHOICES = ["keep-both"];
+
+// A JPEG or PNG face → a data: URL the page can show before import; anything else → null.
+function dataUrlOf(bytes) {
+  if (!bytes || bytes.length < 4) return null;
+  const type = bytes[0] === 0xff && bytes[1] === 0xd8 ? "image/jpeg" : bytes.readUInt32BE(0) === 0x89504e47 ? "image/png" : null;
+  return type && `data:${type};base64,${bytes.toString("base64")}`;
+}
 
 // The file's face, kept as the agent's photo when the face module's own check
 // takes it (512×512 JPEG). Any other picture is left out: the firefly icon
@@ -85,5 +93,19 @@ export function createImporter({ store, embedder, now = () => new Date() }) {
     return { agent: summary(await store.loadAgent(id)), ...result };
   }
 
-  return { importAgent };
+  // What the file would add, read without writing anything (the Import panel shows it first).
+  // → { name, description, look, photo (data: URL or null), sources: [file name], skills: count, clash? }.
+  async function previewAgent(bytes) {
+    const file = openAgentFile(bytes);
+    const { manifest } = file;
+    const existing = findClash(await store.listAgents(), manifest);
+    const chunksText = manifest.knowledge && file.text(manifest.knowledge.chunks);
+    const sources = chunksText ? [...new Set(readChunks(chunksText).map((chunk) => chunk.source))] : [];
+    return {
+      name: manifest.name, description: manifest.description, look: manifest.look, photo: dataUrlOf(file.bytes(manifest.face)),
+      sources, skills: manifest.skills.length, ...(existing && { clash: { name: manifest.name, existingId: existing.id } }),
+    };
+  }
+
+  return { importAgent, previewAgent };
 }
