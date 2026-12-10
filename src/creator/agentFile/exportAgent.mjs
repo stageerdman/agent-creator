@@ -4,6 +4,8 @@
 
 import { describe } from "../agentSummary.mjs";
 import { FACE_FILE } from "../face/face.mjs";
+import { INDEX } from "../knowledge/knowledgeBase.mjs";
+import { KNOWLEDGE_FILE } from "../knowledge/merge.mjs";
 import { agentIdentity } from "../talkPrompt.mjs";
 import { createLogger } from "../../log/logger.mjs";
 import { fileIdOf } from "./fileId.mjs";
@@ -22,8 +24,8 @@ const UNTITLED = "Untitled";
 const photoOf = async (store, record) => (record.face?.v ? store.readBytes(record.id, FACE_FILE) : null);
 
 async function knowledgeOf(store, id) {
-  const index = await store.readText(id, "knowledge/index.json");
-  return packKnowledge(index ? JSON.parse(index) : null, await store.readText(id, "knowledge.md"));
+  const index = await store.readText(id, INDEX);
+  return packKnowledge(index ? JSON.parse(index) : null, await store.readText(id, KNOWLEDGE_FILE));
 }
 
 const skillsOf = async (store, record) =>

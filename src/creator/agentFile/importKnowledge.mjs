@@ -3,12 +3,11 @@
 // Knowledge file per chunk source with its plain-text copy, and the
 // workflow's fingerprint, so the agent counts as built and talks with it at once.
 
+import { INDEX } from "../knowledge/knowledgeBase.mjs";
+import { KNOWLEDGE_FILE } from "../knowledge/merge.mjs";
 import { sourceCopyOf } from "../sourceText/memory.mjs";
 import { feedFingerprint } from "../workflows/gate.mjs";
 import { unpackKnowledge } from "./knowledgePack.mjs";
-
-const INDEX = "knowledge/index.json";
-const KNOWLEDGE_TEXT = "knowledge.md";
 
 // chunks: [{ source, text }] → Map<source, its texts joined>, in first-seen order.
 function copiesOf(chunks) {
@@ -29,7 +28,7 @@ export async function importKnowledge({ store, embedder, now }, id, file) {
   if (!chunks.length) return { chunks: 0, reembedded: false };
   const index = { model: embedder.model, dims: embedder.dims, chunks: chunks.map(({ source, text, vector }) => ({ file: source, text, vector })) };
   await store.writeText(id, INDEX, JSON.stringify(index));
-  await store.writeText(id, KNOWLEDGE_TEXT, file.text(part.text) ?? chunks.map((chunk) => chunk.text).join("\n\n"));
+  await store.writeText(id, KNOWLEDGE_FILE, file.text(part.text) ?? chunks.map((chunk) => chunk.text).join("\n\n"));
   const addedAt = now().toISOString();
   const files = [];
   for (const [source, copy] of copiesOf(chunks)) {

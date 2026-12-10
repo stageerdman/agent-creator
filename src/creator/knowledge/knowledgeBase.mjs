@@ -11,7 +11,7 @@ import { chunkText } from "./chunk.mjs";
 import { emptyIndex, search, withFile, withoutFiles } from "./vectorIndex.mjs";
 
 const log = createLogger("knowledgeBase");
-const INDEX = "knowledge/index.json";
+export const INDEX = "knowledge/index.json";
 const PROOF_K = 5;
 // A file alone in the index is always among the top k; it must also be
 // close. A line of a chunk scores ~0.5–0.9 against it, unrelated text < 0.2.
