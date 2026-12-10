@@ -75,3 +75,22 @@ test("an agent with no files is calm: one still dot, nothing to animate", () => 
   assert.equal(logo.draw(performance.now(), .016, false), false);
   assert.equal(logo.info().placed, 0);
 });
+
+test("hueStart: old name seeds start at 0, p7: seeds start at a seed-picked slot", () => {
+  for (const old of ["Sales coach", "", undefined, "P7:upper is not new"]) assert.equal(dna.hueStart(old), 0);
+  const starts = new Set(Array.from({ length: 40 }, (_, i) => dna.hueStart(`p7:agent-${i}`)));
+  assert.ok(starts.size > 3, `only ${starts.size} starts`);
+  for (const s of starts) assert.ok(Number.isInteger(s) && s >= 0 && s < 7);
+  assert.equal(dna.hueStart("p7:abc"), dna.hueStart("p7:abc"));
+});
+
+const firstColor = opts => createDna(fakeCanvas(), { ...opts, files: [{ id: "f", sizeBytes: 1, addedAt: 0, topic: "t" }] }).info().dots[0].color;
+
+test("createDna: the seed picks the face; without one the name does, as before", () => {
+  const byName = createDna(fakeCanvas(), { name: "Sales coach" }).info();
+  assert.deepEqual(createDna(fakeCanvas(), { seed: "Sales coach", name: "Other" }).info(), byName);
+  assert.equal(firstColor({ name: "Sales coach" }), dna.topicColor(0));
+  const seed = Array.from({ length: 40 }, (_, i) => `p7:x${i}`).find(s => dna.hueStart(s) > 0);
+  assert.equal(firstColor({ seed, name: "Sales coach" }), dna.topicColor(dna.hueStart(seed)));
+  assert.equal(createDna(fakeCanvas(), { seed }).info().period, Math.round(makeLook(seed).period * 1000));
+});

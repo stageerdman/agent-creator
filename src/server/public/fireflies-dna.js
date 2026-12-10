@@ -1,7 +1,8 @@
 /* fireflies-dna.js: every agent's logo. One cluster of fireflies, drawn from the agent's files.
  *
  *   import { createDna } from '/fireflies-dna.js';
- *   const logo = createDna(canvas, { name, files: agent.dna });   // files: [{ id, name, sizeBytes, addedAt, topic }]
+ *   const logo = createDna(canvas, { seed: agent.look.seed, name, files: agent.dna });   // files: [{ id, name, sizeBytes, addedAt, topic }]
+ *   (seed picks the face; without one the name does, as before)
  *   logo.draw(performance.now(), dtSeconds, reduceMotion);          // once per frame; returns true while still changing
  *   logo.notice();                                                   // hover or focus: all dots flash once
  *   logo.setFiles(nextFiles);                                        // new files land one by one, removed ones go at once
@@ -45,6 +46,9 @@ export function topicColor(k) {
   const h = 110 + 170 * (.06 + .88 * fr), blue = Math.max(0, 1 - Math.abs(h - 235) / 45);
   return hslHex(h, 85, Math.min(80, 66 + 6 * blue));
 }
+/* Where a seed starts on the topic hues: new (p7:) agents start at a seed-picked slot so two agents from one
+ * course don't share colours; old name-seeded agents start at 0 and keep the colours people know. */
+export const hueStart = seed => String(seed).startsWith('p7:') ? hash(String(seed)) % FIRST_SLOTS.length : 0;
 function hslHex(h, s, l) {
   s /= 100; l /= 100; const a = s * Math.min(l, 1 - l);
   const f = n => { const k = (n + h / 30) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); };
@@ -137,12 +141,13 @@ function spriteOf(hex) {
 const topicFromName = name => { const i = name.indexOf('/'); return i > 0 ? name.slice(0, i).trim().toLowerCase() : 'other'; };
 const STILL = '#D8F26A';   // the one calm dot of an agent with no files yet
 
-export function createDna(canvas, { name = '', files = [] } = {}) {
+export function createDna(canvas, { seed, name = '', files = [] } = {}) {
   const ctx = canvas.getContext('2d');
-  const look = makeLook(name);
+  const face = seed ?? name;           // old callers pass only a name and keep their face
+  const look = makeLook(face), start = hueStart(face);
   look.time = 1 - .4 / look.period;     // the first file blinks 400 ms in, so a fresh look is seen lit
   const topicSlot = new Map();
-  const colorOf = topic => { if (!topicSlot.has(topic)) topicSlot.set(topic, topicSlot.size); return topicColor(topicSlot.get(topic)); };
+  const colorOf = topic => { if (!topicSlot.has(topic)) topicSlot.set(topic, topicSlot.size); return topicColor(start + topicSlot.get(topic)); };
   let list = [], queue = [], cur = null, nextStart = -1e9, layout = layoutOf([], look), shown = layout.scale;
   let lastNotice = -1e9, still = false;
 
