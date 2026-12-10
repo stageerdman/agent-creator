@@ -298,6 +298,23 @@ test("icon: an agent from before P7 keeps its name's face, born when it was buil
   assert.equal((await json("GET", `/api/agents/${id}/icon`)).seed, "Marcus", "settled once, never again");
 });
 
+test("icon: New icon gives a fresh seed of the agent's own, its Undo puts the old one back, bornAt stays", async () => {
+  const id = await newAgent();
+  await json("PUT", `/api/agents/${id}/draft`, { name: "Sales coach" });
+  const fresh = await json("POST", `/api/agents/${id}/icon/regenerate`);
+  assert.equal(fresh.previous, `p7:${id}`);
+  assert.match(fresh.look.seed, new RegExp(`^p7:${id}:[0-9a-f]{8}$`));
+  assert.equal(fresh.look.bornAt, null);
+  assert.notEqual((await json("POST", `/api/agents/${id}/icon/regenerate`)).look.seed, fresh.look.seed, "each press is a new face");
+  const page = await json("GET", `/api/agents/${id}`);
+  assert.equal(page.draft.name, "Sales coach", "the agent's words are not touched");
+  const undone = await json("POST", `/api/agents/${id}/icon/regenerate`, { seed: `p7:${id}` });
+  assert.equal(undone.look.seed, `p7:${id}`);
+  assert.equal((await json("GET", "/api/agents")).find((row) => row.id === id).look.seed, `p7:${id}`, "Home sees the old face again");
+  assert.equal((await call("POST", `/api/agents/${id}/icon/regenerate`, { seed: "" })).status, 400);
+  assert.equal((await call("POST", "/api/agents/0123456789ab/icon/regenerate")).status, 404);
+});
+
 test("Keep sets saved; a later hand edit sets it back to draft", async () => {
   const id = await newAgent();
   await json("PUT", `/api/agents/${id}/draft`, { name: "Kept one" });

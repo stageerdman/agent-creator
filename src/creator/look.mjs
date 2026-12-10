@@ -29,6 +29,16 @@ export function bornLook(look, at) {
   return { look: { ...look, bornAt: at }, born: true };
 }
 
+// Home → "New icon": a fresh seed of the agent's own ("p7:<id>:<nonce>");
+// with `seed` (its Undo) the earlier one comes back. `bornAt` never moves.
+// → { look, previous }. A seed that is not a short string is refused (null).
+export const MAX_SEED = 200;
+export function reseededLook(look, id, { nonce, seed } = {}) {
+  const next = seed === undefined ? `${NEW_SEED_PREFIX}${id}:${nonce}` : seed;
+  if (typeof next !== "string" || !next.trim() || next.length > MAX_SEED) return null;
+  return { look: { ...look, seed: next }, previous: look.seed };
+}
+
 // What the icon is drawn from, worked out fresh from the stored record:
 // the seed, whether it is born, and the learned files (`dna`, files.mjs dnaOf).
 export const iconOf = (look, dna) => ({ seed: look.seed, bornAt: look.bornAt, dna });
