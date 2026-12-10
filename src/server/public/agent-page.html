@@ -210,6 +210,62 @@
   .result { margin: 10px 0 0; color: var(--text); }
   #talk-log .glow { animation: know-lit 600ms ease-out both; }
   @media (prefers-reduced-motion: reduce) { #talk-log .glow { animation: none; } }
+  /* P9 past talks (design/chat-history.md, talk-history.js / talk-list.js). Wide: a rail on the left. Narrow: a switch line
+     on top whose sheet replaces the talk. No talk with words yet: neither (C6). */
+  #chat.no-past .talk-switch-line, #chat.no-past .talk-list-host { display: none; }
+  .talk-list { box-sizing: border-box; }
+  .talk-head { display: flex; align-items: center; justify-content: space-between; margin: 0 0 8px; }
+  .talk-head h2 { margin: 0; }
+  @media (min-width: 1120px) {
+    .talk-switch-line { display: none; }
+    .talk-list { position: fixed; left: 20px; top: 72px; bottom: 20px; width: 240px; overflow-y: auto; padding: 0 4px 0 0; background: var(--field); }
+  }
+  @media (max-width: 1119.98px) {
+    .talk-switch-line { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; height: 44px; background: var(--field); }
+    .talk-head { display: none; }   /* C1: the switch line is the sheet's head */
+    #chat:not(.listing) .talk-list-host { display: none; }
+    #chat.listing #talk { display: none; }
+    .talk-row { min-height: 44px; }
+  }
+  .talk-switch { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 32px; font: 14px var(--font); color: var(--text); background: none; border: 0; padding: 0; cursor: pointer; }
+  .talk-switch.quiet { color: var(--quiet); }
+  .talk-switch-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .talk-caret { color: var(--quiet); font-size: 12px; }
+  .talk-find { position: relative; display: flex; align-items: center; margin: 0 0 8px; }
+  .talk-find input { box-sizing: border-box; width: 100%; height: 32px; font: 13px var(--font); color: var(--text); background: var(--field);
+    border: 1px solid var(--line); border-radius: 9px; padding: 0 36px 0 10px; }
+  .talk-find input:focus { outline: none; border-color: rgba(216,242,106,.5); }
+  .talk-find input::placeholder { color: var(--quiet); }
+  .talk-key { position: absolute; right: 10px; font-size: 12px; color: var(--quiet); pointer-events: none; }
+  .talk-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .talk-rows { list-style: none; margin: 0; padding: 0; }
+  .talk-rows li { position: relative; }
+  .talk-row { box-sizing: border-box; display: grid; grid-template-columns: 14px 1fr auto; align-items: baseline; column-gap: 0; width: 100%; min-height: 40px;
+    padding: 8px 32px 8px 10px; border: 0; border-radius: 8px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+  .talk-row:hover { background: rgba(232,239,224,.06); }
+  .talk-dot { align-self: center; grid-row: 1; } .talk-dot .dot { display: block; }
+  .talk-title { font-size: 14px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .talk-day { margin-left: 8px; font-size: 12px; color: var(--quiet); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .talk-last { grid-column: 2 / 4; font-size: 13px; color: var(--quiet); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .talk-last b { color: var(--text); font-weight: 600; }
+  .talk-more { position: absolute; right: 4px; top: 8px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: none;
+    color: var(--quiet); font: 14px/1 var(--font); cursor: pointer; opacity: 0; }
+  .talk-rows li:hover .talk-more, .talk-rows li:focus-within .talk-more { opacity: 1; }
+  .talk-more:hover { color: var(--text); }
+  @media (hover: none) { .talk-more { opacity: 1; } }
+  .talk-rows .talk-menu { left: auto; right: 0; top: 34px; }
+  .talk-rename { display: block; padding: 8px 10px 8px 24px; font-size: 14px; }
+  .talk-confirm { margin: 8px 0 12px; padding: 0 10px; }
+  .talk-confirm h2 { font-size: 14px; }
+  .act.danger { color: var(--fail); }
+  .talk-note { margin: 8px 10px; font-size: 13px; color: var(--quiet); }
+  .talk-list .talk-err { margin: 8px 10px; font-size: 12px; color: var(--fail); }
+  #talk-log .talk-cut { margin: 14px 0 0; font-size: 12px; color: var(--quiet); text-align: center; }
+  .talk-title.born { animation: fade 200ms ease-out both; }
+  .talk-title.retitled { animation: fade 300ms ease-out both; }
+  #talk-log mark.hit { background: none; color: inherit; text-decoration: underline 2px var(--fly); text-underline-offset: 3px; animation: hit-out 1.2s ease-out 0s both; }
+  @keyframes hit-out { 0%, 70% { text-decoration-color: var(--fly); } 100% { text-decoration-color: transparent; } }
+  @media (prefers-reduced-motion: reduce) { .talk-title.born, .talk-title.retitled, #talk-log mark.hit { animation: none; } }
 </style>
 </head>
 <body>
@@ -265,7 +321,7 @@ function face(a, again = false) {
 }
 const id = decodeURIComponent(location.pathname.split('/').pop() || '');
 const demo = new URLSearchParams(location.search).get('demo');
-const tab = new URLSearchParams(location.search).get('tab') || 'profile';
+const tab = new URLSearchParams(location.search).get('tab');   // none: Profile, or Chat once it has talked (C8)
 const back = document.querySelector('.back'); if (demo != null) back.href = '/?demo=' + encodeURIComponent(demo);
 const show = (name, desc) => { document.getElementById('name').textContent = name; document.getElementById('desc').textContent = desc; };
 try {
@@ -274,9 +330,9 @@ try {
   else { const r = await fetch('/api/agents/' + encodeURIComponent(id)); a = r.ok ? await r.json() : null; }
   if (a && demo == null && isDraft(a)) location.replace(designHref(a.id));   // a draft only ever opens in agent design
   else if (a) { face(a); await mountAgentPage({ a, demo: demo != null, reduced: mq.matches, tab, onRename: x => face(x, true) }); document.getElementById('views').hidden = false;
-    // one-card-build §4: ?tab=chat (after Finish) opens Chat at its end, the box focused.
-    if (tab === 'chat' && !document.getElementById('talk').hidden && !document.getElementById('talk-form').hidden) {
-      const log = document.getElementById('talk-log'); log.scrollTop = log.scrollHeight; document.getElementById('talk-box').focus(); } }
+    // one-card-build §4 / C8: a page that opens on Chat shows its end, the box focused (now that the views show).
+    if (!document.getElementById('chat').hidden && !document.getElementById('talk').hidden && !document.getElementById('talk-form').hidden) {
+      const se = document.scrollingElement; se.scrollTop = se.scrollHeight; document.getElementById('talk-box').focus(); } }
   else show('This agent isn’t here', 'It may have been removed.');
 } catch (e) { console.error('agent page:', e); show('Couldn’t open this agent', 'Go back and try again.'); }
 </script>

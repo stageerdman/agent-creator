@@ -27,10 +27,13 @@ export function mergeByTime(events = [], talk = []) {
  * waitText(): the wait line's words ('…' on the agent page, '[Name]…' on /new); agentClass: the reply's class.
  * onUsedFile(name): a used file is a link calling it (agent page → DNA row); without it, plain text. */
 export function mountAgentChat({ doc = document, fetch, log, form, box, err, id, name = () => '', talk = [], events = [],
-  reduced = false, agentClass = 'agent', waitText = () => '…', onAnswer = () => {}, onUsedFile = null, from }) {
+  reduced = false, agentClass = 'agent', waitText = () => '…', onAnswer = () => {}, onUsedFile = null, from,
+  talkId = null, getTalkId = null, answered: wasAnswered }) {
   const el = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const near = node => { if (node && typeof node.scrollIntoView === 'function') node.scrollIntoView({ block: 'nearest' }); };
-  let answered = hasAnswered(talk);
+  // C3: a new talk with an agent that has answered before still says 'Talk to [Name]…'.
+  let answered = wasAnswered === undefined ? hasAnswered(talk) : !!wasAnswered;
+  let dead = false;   // destroyed (another talk opened): a late answer must not touch this box
 
   // Under an answer: what it used, then Where from (only when it has passages). Nothing else.
   const footer = (d, used, sources) => {
@@ -86,18 +89,23 @@ export function mountAgentChat({ doc = document, fetch, log, form, box, err, id,
     let text = '';
     const show = t => { text = t; body.replaceChildren(renderMarkdown(doc, t)); reply.classList.remove('wait'); };
     try {
-      const { say, used, sources } = await streamTalk({ fetch, id, message, from, signal: ctrl && ctrl.signal, onText: show });
+      // A new talk gets its id on the first send (POST /talks), so an empty one is never kept.
+      if (!talkId && getTalkId) talkId = await getTalkId();
+      const got = await streamTalk({ fetch, id, message, from, talkId: talkId || undefined, signal: ctrl && ctrl.signal, onText: show });
+      const { say, used, sources } = got;
+      if (got.talkId) talkId = got.talkId;
       show(say); footer(reply, used, sources);
       const first = !answered;
-      if (first) { answered = true; box.placeholder = talkPlaceholder(name(), true); }
-      onAnswer({ say, first });
+      if (first) { answered = true; if (!dead) box.placeholder = talkPlaceholder(name(), true); }
+      onAnswer({ say, first, talkId });
     } catch {
       // Stopped with words on screen: the partial answer stays. Else the words go back in the box, so Enter tries again.
       const stopped = ctrl && ctrl.signal.aborted;
       if (stopped && text) reply.classList.remove('wait');
-      else { mine.remove(); reply.remove(); if (!box.value) box.value = message; if (err && !stopped) err.hidden = false; }
+      else if (!dead) { mine.remove(); reply.remove(); if (!box.value) box.value = message; if (err && !stopped) err.hidden = false; }
     }
-    busy = false; ctrl = null; near(reply); if (box.focus) box.focus();
+    busy = false; ctrl = null; if (dead) return;
+    near(reply); if (box.focus) box.focus();
   };
   box.addEventListener('keydown', onKey);
   form.addEventListener('submit', onSubmit);
@@ -108,6 +116,8 @@ export function mountAgentChat({ doc = document, fetch, log, form, box, err, id,
     running: () => busy,
     /* Esc while it answers: stop that answer. → true when there was one. */
     stop() { if (!ctrl) return false; ctrl.abort(); return true; },
-    destroy() { box.removeEventListener('keydown', onKey); form.removeEventListener('submit', onSubmit); },
+    talkId: () => talkId,
+    destroy() { dead = true; box.removeEventListener('keydown', onKey); box.removeEventListener('focus', breathe);
+      box.removeEventListener('input', calm); box.removeEventListener('blur', calm); box.removeEventListener('input', hideErr); form.removeEventListener('submit', onSubmit); },
   };
 }

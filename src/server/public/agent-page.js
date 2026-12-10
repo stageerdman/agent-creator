@@ -11,6 +11,8 @@ import { knowHost } from './know-view.js';
 import { demoFetch, previewMark } from './mock-data.js';
 import { mountShare } from './share-view.js';
 import { mountAgentChat } from './agent-chat.js';
+import { mountTalkHistory } from './talk-history.js';
+import { withWords } from './talk-list.js';
 import { mountDelete } from './delete-agent.js';
 import { watchStuck } from './stuck-rule.js';
 
@@ -64,31 +66,31 @@ export function chatEvents(a, build) {
 
 /* G4/F14/P8. One turn: POST /api/agents/:id/talk, read delta / done / error. → { say, used, sources }. Throws. */
 /* `from` tags the turn for token usage: 'test-ground' or (server default) 'conversations'. signal: stop it (Esc). */
-export async function streamTalk({ fetch, id, message, from, signal, onText = () => {} }) {
-  const init = { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ message, from }) };
+export async function streamTalk({ fetch, id, message, from, talkId, signal, onText = () => {} }) {
+  const init = { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(talkId ? { message, talkId, from } : { message, from }) };
   if (signal) init.signal = signal;
   const r = await fetch(`/api/agents/${encodeURIComponent(id)}/talk`, init);
   if (!r.ok || !r.body) throw new Error(`talk: status ${r.status}`);
   const rd = r.body.getReader(), dec = new TextDecoder();
-  let buf = '', text = '', used = [], sources = [];
+  let buf = '', text = '', used = [], sources = [], said = talkId || null;
   for (;;) {
     const { value, done } = await rd.read(); if (done) break;
     const out = parseEvents(buf + dec.decode(value, { stream: true })); buf = out.rest;
     for (const { event, data } of out.events) {
       if (event === 'delta' && data && data.text) onText(text += data.text);
-      else if (event === 'done' && data) { if (data.say && data.say !== text) onText(text = data.say); used = Array.isArray(data.used) ? data.used : []; sources = Array.isArray(data.sources) ? data.sources : []; }
+      else if (event === 'done' && data) { if (data.say && data.say !== text) onText(text = data.say); used = Array.isArray(data.used) ? data.used : []; sources = Array.isArray(data.sources) ? data.sources : []; if (data.talkId) said = data.talkId; }
       else if (event === 'error') throw new Error(`talk: ${(data && data.error) || 'error'}`);
     }
   }
   if (!text) throw new Error('talk: empty answer');
-  return { say: text, used, sources };
+  return { say: text, used, sources, talkId: said };
 }
 
 /* ------------------------------------------------------------------ the page ---- */
 const getJson = async (fetch, url, fallback) => { try { const r = await fetch(url); return r.ok ? await r.json() : fallback; } catch { return fallback; } };
 
 /* Fills the page for agent a. demo: a home mock row (no server behind it). */
-export async function mountAgentPage({ doc = document, fetch = window.fetch.bind(window), a, demo = false, reduced = false, store = localStorage, tab = 'profile', onRename = () => {}, go = url => location.assign(url) }) {
+export async function mountAgentPage({ doc = document, fetch = window.fetch.bind(window), a, demo = false, reduced = false, store = localStorage, tab = null, onRename = () => {}, go = url => location.assign(url) }) {
   const $ = s => doc.querySelector(s), el = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   let del = null;
   const id = a.id, base = `/api/agents/${encodeURIComponent(id)}`;
@@ -155,8 +157,8 @@ export async function mountAgentPage({ doc = document, fetch = window.fetch.bind
   // Phase 3: the first time DNA opens, its parts rise in one after the other (CSS #dna.enter); never again.
   const tabs = [$('#tab-profile'), $('#tab-dna'), $('#tab-chat')], panes = [$('#profile'), $('#dna'), $('#chat')];
   const log = $('#talk-log'), box = $('#talk-box');
-  let picks = 0, entered = false, chatReady = !(canTalk(a) && !demo);
-  const toEnd = () => { log.scrollTop = log.scrollHeight; };
+  let picks = 0, entered = false, chatReady = !(canTalk(a) && !demo), hist = null;
+  const toEnd = () => { if (hist) hist.toEnd(); else { const se = doc.scrollingElement; if (se) se.scrollTop = se.scrollHeight; } };
   const pick = (i, { focusBox = false } = {}) => {
     tabs.forEach((t, k) => { const on = k === i; t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1; panes[k].hidden = !on; });
     const dna = panes[1];
@@ -190,9 +192,12 @@ export async function mountAgentPage({ doc = document, fetch = window.fetch.bind
     mountAgentChat({ doc, fetch, log, form, box, id, name: () => nameOf(a), talk: a.talk || [], reduced }).destroy();
     return;
   }
-  const build = await getJson(fetch, base + '/build', null);
-  mountAgentChat({ doc, fetch, log, form, box, err: $('#talk-err'), id, name: () => nameOf(a), talk: a.talk || [],
-    events: chatEvents(a, build), reduced, onUsedFile: showUsed });
+  // P9: past talks (design/chat-history.md). The rail / switch line around the same chat.
+  const [build, past] = await Promise.all([getJson(fetch, base + '/build', null), getJson(fetch, base + '/talks', null)]);
+  hist = mountTalkHistory({ doc, fetch, id, name: () => nameOf(a), chat: panes[2], log, form, box, err: $('#talk-err'),
+    talk: a.talk || [], past, events: chatEvents(a, build), reduced, onUsedFile: showUsed, isChat: () => !panes[2].hidden });
+  await hist.ready;
   chatReady = true;
-  if (first === 2) { toEnd(); box.focus(); }
+  // C8: the plain open path (no ?tab) lands a finished agent that has talked on Chat.
+  if (first === 2 || (tab == null && withWords(past && past.talks).length)) { pick(2); box.focus(); }
 }
