@@ -94,3 +94,53 @@ test("createDna: the seed picks the face; without one the name does, as before",
   assert.equal(firstColor({ seed, name: "Sales coach" }), dna.topicColor(dna.hueStart(seed)));
   assert.equal(createDna(fakeCanvas(), { seed }).info().period, Math.round(makeLook(seed).period * 1000));
 });
+
+// A canvas that keeps what each frame drew: [{ a, x, y, s }] per drawImage.
+const recCanvas = (css) => {
+  const frames = []; let frame = [];
+  const ctx = { globalAlpha: 1, setTransform() {}, clearRect() { frame = []; frames.push(frame); }, drawImage(_img, x, y, s) { frame.push({ a: ctx.globalAlpha, x: x + s / 2, y: y + s / 2, s }); } };
+  return { canvas: { width: 0, height: 0, clientWidth: css, getContext: () => ctx }, frames };
+};
+const files3 = [0, 1, 2].map(i => ({ id: `f${i}`, name: `f${i}`, sizeBytes: 2 * MB, addedAt: i * 1000, topic: `t${i}` }));
+
+test("still: lit at rest (.75), no blink or drift, two frames apart are the same picture, nothing left to draw", () => {
+  const { canvas, frames } = recCanvas(40);
+  const logo = createDna(canvas, { seed: "p7:abc", files: files3, still: true });
+  assert.equal(logo.draw(1000, .016, false), false, "still at once: no frame loop needed");
+  logo.draw(3000, 2, false);
+  assert.deepEqual(frames[1], frames[0]);
+  assert.ok(frames[0].every(d => d.a === .75));
+  logo.notice();
+  logo.draw(3100, .1, false);
+  assert.deepEqual(frames[2], frames[0], "hover does nothing to a still icon");
+});
+
+test("still: every dot is at least 5 css px across, at 28 px too", () => {
+  const { canvas, frames } = recCanvas(28);
+  const many = Array.from({ length: 60 }, (_, i) => ({ id: `f${i}`, sizeBytes: 1, addedAt: i, topic: "t" }));
+  createDna(canvas, { seed: "p7:abc", files: many, still: true }).draw(0, 0, false);
+  assert.ok(frames[0].every(d => d.s * 28 / 56 >= 5 - 1e-9));
+});
+
+test("still: 28, 40 px are the same picture, only scaled", () => {
+  const at = css => { const r = recCanvas(css); createDna(r.canvas, { seed: "p7:abc", files: files3, still: true }).draw(0, 0, false); return r.frames[0].map(d => [d.x, d.y]); };
+  assert.deepEqual(at(28), at(40), "the box is the same; the canvas zooms it");
+});
+
+test("still: new files turn on one by one, then it stops", () => {
+  const { canvas } = recCanvas(40);
+  const logo = createDna(canvas, { seed: "p7:abc", files: files3.slice(0, 1), still: true });
+  logo.setFiles(files3);
+  const t = performance.now();
+  assert.equal(logo.draw(t, .016, false), true, "still turning on");
+  assert.equal(logo.draw(t + 5000, .016, false), false);
+  assert.equal(logo.info().placed, 6);
+});
+
+test("the calm dot of an agent with no files is lit at .60", () => {
+  const { canvas, frames } = recCanvas(28);
+  createDna(canvas, { seed: "p7:abc", still: true }).draw(0, 0, false);
+  assert.equal(frames[0].length, 1);
+  assert.equal(frames[0][0].a, .6);
+  assert.ok(frames[0][0].s * 28 / 56 >= 5 - 1e-9);
+});
