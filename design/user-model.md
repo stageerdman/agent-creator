@@ -15,6 +15,7 @@ These are people on a Mac who turn a folder of their own material (notes, docs, 
 - They drop a whole folder, sometimes a huge one (10k+ files), and wait for the screen to calm down.
 - They open the belt list once to check, then leave it.
 - They remove a few files and move a few to Knowledge or into a new skill.
+- In Talk, most visits are "carry on where I left off"; fewer are "go back for that one answer", found by eye (title, day, last line) before search (Reports/chat-history-behaviours.md, design/chat-history.md).
 
 ## Assumptions (guesses; check with real use)
 - Users read "dim / bright / red" without a legend. To check: watch the first 3 users and see whether they ask what the colours mean.
@@ -23,6 +24,7 @@ These are people on a Mac who turn a folder of their own material (notes, docs, 
 - Three words (Good at / Medium / Not trained for) say enough about an agent without numbers. To check: ask users what their agent is good at after seeing the Profile.
 - A quiet "Used · …" line is enough to trust an answer. To check: see whether anyone asks where an answer came from.
 - Settings is visited rarely, with intent: to tune the Sketcher's Instructions. They leave a second after typing and expect the edit kept (Reports/settings-behaviours.md). An invisible top-right button that glows as the pointer nears is findable. To check: see whether first users find Settings without being told.
+- Chat history (2026-12-10): the last line under each title tells look-alike talks apart, so day headings aren't needed; a single steady dot reads as "the one I'm in"; landing in the talk last sent in (not last looked at) feels right. To check: first 3 users, ask them to find "the talk about X" from 10+ talks, and watch whether anyone expects to land in a talk they only looked at.
 - "Removed from Agent, not from your Mac" is enough to stop people worrying that files get deleted from disk.
 - Runs (2026-12-01, Three to Thrive Findability): right after a drop people look at the agent's name, so the run line sits under it on every page. "Resume" reads as "go on, keep what's done". A breathing dot reads as "alive". People rarely watch a long run; they leave and glance back, and some quit the app to stop it when they can't find Stop. To check: Roadmap F5, five first users with the four questions.
 - Sketcher tools (2026-11-30, SKETCHER-CAPABILITIES DESIGN.md): people decide a folder card in a second or two; the Finder pick is the yes, so no Allow button. They look for "what can it see" next to the agent's other parts (menu → Folders), not in Settings. Hollow rings read as "can't use yet" without a legend. To check: first 3 users, ask "which files can't it read?" after a grant, and "where would you take access back?".
