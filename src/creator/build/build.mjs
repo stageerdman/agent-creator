@@ -8,9 +8,10 @@
 //   category { category, state: reading | building | done | stopped }
 //   plan / file / step: the workflow's own events (workflows/phases.mjs)
 //   problems { category, problems }: the gate stopped the Build there
-//   done {}: every category built
+//   done { born }: every category built; born on the first finish only
 
 import { Stopped } from "../errors.mjs";
+import { bornLook } from "../look.mjs";
 import { createSingleFlight } from "../singleFlight.mjs";
 import { createCutTracker, isAbort } from "../workflows/cut.mjs";
 import { gateKind, isBuilt, isWorkflowBuilt, needsReading, problemsOf, workflowFiles } from "../workflows/gate.mjs";
@@ -69,8 +70,9 @@ export function createBuild({ store, phases, clock = () => new Date(), seenOf = 
 
   const stamp = () => clock().toISOString();
   // `times`: { startedAt, endedAt? } of this run, kept with every state.
-  const save = (id, state, times, category = null) =>
-    store.saveDraft(id, { build: { state, category, ...times, updatedAt: stamp() } });
+  // `also`: other fields saved in the same write (the look at the first finish).
+  const save = (id, state, times, category = null, also = {}) =>
+    store.saveDraft(id, { ...also, build: { state, category, ...times, updatedAt: stamp() } });
 
   async function buildAll(id, { tell, signal, traceId, times }) {
     await save(id, "running", times);
@@ -94,8 +96,16 @@ export function createBuild({ store, phases, clock = () => new Date(), seenOf = 
       }
       tell("category", { category, state: "done" });
     }
-    await save(id, "done", { ...times, endedAt: stamp() });
-    tell("done", {});
+    await finish(id, times, tell);
+  }
+
+  // The first finish gives the agent its icon (look.bornAt); `born` tells the
+  // screen to play the birth only then (Reports/agent-icon-spec.md §6.1).
+  async function finish(id, times, tell) {
+    const endedAt = stamp();
+    const { look, born } = bornLook((await store.loadAgent(id)).look, endedAt);
+    await save(id, "done", { ...times, endedAt }, null, { look });
+    tell("done", { born });
   }
 
   // The Build owns its abort: a watcher leaving never stops it, only stop() does.

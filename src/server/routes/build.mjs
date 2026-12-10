@@ -12,7 +12,7 @@ export function buildRoutes(agents) {
     // SSE, every event tagged with its `category` (instructions | knowledge | skills):
     //   category { category, state: reading | building | done | stopped }
     //   plan { category, files, toDo, alreadyText } · file { category, path, step, … } · step { category, name }
-    //   problems { category, problems } (the Build stops there) · done {} · error { kind, message, cut? }
+    //   problems { category, problems } (the Build stops there) · done { born } (true on the first finish only) · error { kind, message, cut? }
     // Pressing Build again while it runs joins it; after Stop it resumes (done files are skipped).
     "POST /api/agents/:id/build": async (_req, res, { params, traceId }) => {
       await agents.get(params.id); // 404 before the stream opens

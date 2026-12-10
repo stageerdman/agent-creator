@@ -122,6 +122,22 @@ test("a finished Build keeps when it started and ended; built some other way has
   assert.deepEqual(await build.status(empty), { state: "built" }, "nothing to build: no times");
 });
 
+test("the first finish gives the icon its bornAt and says born; a rebuild keeps it and says not born", async () => {
+  const id = await agentWith([file("k.md", ["rag"])]);
+  const { build } = makeBuild();
+  const first = collect();
+  await build.run(id, first);
+  const { look, build: saved } = await store.loadAgent(id);
+  assert.deepEqual(first.events.at(-1), { type: "done", born: true });
+  assert.equal(look.bornAt, saved.endedAt, "born when the Build ended");
+  assert.equal(look.seed, `p7:${id}`);
+
+  const again = collect();
+  await build.run(id, again);
+  assert.deepEqual(again.events.at(-1), { type: "done", born: false });
+  assert.equal((await store.loadAgent(id)).look.bornAt, look.bornAt, "written once");
+});
+
 test("G18: an original changed on disk since its read makes a built agent not built; only Build reads it again", async () => {
   let onDisk = "5:1";
   const id = await agentWith([file("k.md", ["rag"])]);

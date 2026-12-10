@@ -13,7 +13,7 @@ import { createTurnLanes } from "./turnLanes.mjs";
 import { createLogger } from "../log/logger.mjs";
 import { createTalk } from "./agentTalk.mjs";
 import { createTalkBook } from "./talks/talkBook.mjs";
-import { cleanLook } from "./look.mjs";
+import { iconOf } from "./look.mjs";
 import { createSourceMemory } from "./sourceText/memory.mjs";
 import { createKnowledgeBase } from "./knowledge/knowledgeBase.mjs";
 import { createEmbedder } from "./knowledge/embedder.mjs";
@@ -50,18 +50,18 @@ export function shortDescription({ persona = "", instructions = "" } = {}) {
 // `isDraft` tells the app to open it in agent design (draft.mjs isDraft).
 // The description shown everywhere: the hand-written line, else the automatic one.
 export const describe = (draft) => (draft.description ?? "").trim() || shortDescription(draft);
-export function summary({ id, draft, files, createdAt, updatedAt }) {
+// `look` is what its icon is drawn from: { seed, traits, bornAt } (look.mjs).
+export function summary({ id, draft, files, look, createdAt, updatedAt }) {
   const born = createdAt || updatedAt;
   return {
     id, isDraft: isDraft(draft), draft: { name: draft.name, status: draft.status, description: describe(draft) },
-    createdAt: born, updatedAt, dna: dnaOf(files, born),
+    createdAt: born, updatedAt, dna: dnaOf(files, born), look,
   };
 }
 // `description` is worked out (describe); `descriptionAuto` is the fallback on
 // its own, and `draft.description` stays the hand-written line (may be "").
-// `look` is the chosen face (look.mjs), null until one is picked.
 // `savedAt` is when Create/Finish first kept it, absent before.
-const view = ({ id, draft, sessionId, files = [], chat = [], talk = [], look = null, createdAt, updatedAt, savedAt }) =>
+const view = ({ id, draft, sessionId, files = [], chat = [], talk = [], look, createdAt, updatedAt, savedAt }) =>
   ({
     id, isDraft: isDraft(draft), draft: { ...draft, description: draft.description ?? "" }, sessionId, files, chat, talk, look, ...(savedAt && { savedAt }),
     description: describe(draft), descriptionAuto: shortDescription(draft), dna: dnaOf(files, createdAt || updatedAt),
@@ -308,8 +308,11 @@ export function createAgents({
       return (await store.markSaved(id)).draft;
     },
 
-    // The Identity panel's pick, kept with the agent. Never changes the draft. → the look.
-    setLook: async (id, look) => (await store.saveDraft(id, { look: cleanLook(look) })).look,
+    // What the agent's icon is drawn from, worked out fresh (look.mjs iconOf).
+    async icon(id) {
+      const { look, files, createdAt, updatedAt } = await store.loadAgent(id);
+      return iconOf(look, dnaOf(files, createdAt || updatedAt));
+    },
 
     remove: (id) => store.deleteAgent(id),
   };

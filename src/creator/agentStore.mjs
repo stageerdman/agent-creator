@@ -3,7 +3,7 @@
 // can later keep the agent's materials next to it.
 //
 // Record: { id, draft, sessionId, promptId?, handEdited, handLines?, files?, skills?, chat?, talk?, talks?, openTalk?, look?, createdAt, updatedAt, savedAt? }.
-// `look` is the face the Identity panel chose: { seed, traits } (look.mjs).
+// `look` is what the icon is drawn from: { seed, traits, bornAt } (look.mjs).
 // `talks`/`openTalk` index the talks with the kept agent (talks/talkBook.mjs);
 // their lines live in `talks/<talkId>.json`.
 // `promptId` is the Sketcher prompt its session began under (sketcher/sketcherSettings.mjs).
@@ -20,6 +20,7 @@ import { homedir } from "node:os";
 import { dirname, isAbsolute, join } from "node:path";
 import { emptyDraft, markKept } from "./draft.mjs";
 import { AgentNotFound, BadInput } from "./errors.mjs";
+import { newLook, settledLook } from "./look.mjs";
 import { createLogger } from "../log/logger.mjs";
 
 const log = createLogger("agentStore");
@@ -41,14 +42,14 @@ export function createAgentStore({ home = defaultHome(), now = () => new Date() 
 
   // A text file of the agent's own ("system-prompt.md", "skills/<id>/SKILL.md").
   async function textFileOf(id, rel) {
-    await loadAgent(id); // unknown or odd id → AgentNotFound
+    await readRecord(id); // unknown or odd id → AgentNotFound
     if (typeof rel !== "string" || !rel || isAbsolute(rel) || rel.split(/[\\/]/).some((part) => part === ".." || part === "")) {
       throw new BadInput(`Not a file inside the agent: ${JSON.stringify(rel)}.`);
     }
     return join(agentsDir, id, rel);
   }
 
-  async function loadAgent(id) {
+  async function readRecord(id) {
     if (!ID_PATTERN.test(id)) throw new AgentNotFound(id);
     try {
       return JSON.parse(await readFile(fileOf(id), "utf8"));
@@ -56,6 +57,16 @@ export function createAgentStore({ home = defaultHome(), now = () => new Date() 
       if (error.code === "ENOENT") throw new AgentNotFound(id);
       throw new Error(`Couldn't read agent ${id}: ${error.message}`, { cause: error });
     }
+  }
+
+  // An agent from before P7 gets its icon seed on its first load, written back
+  // once (look.mjs settledLook). Not a user change: `updatedAt` stays.
+  async function loadAgent(id) {
+    const record = await readRecord(id);
+    const look = settledLook(record);
+    if (look === record.look) return record;
+    log.info("loadAgent", "icon seed settled", { id, seed: look.seed });
+    return write({ ...record, look });
   }
 
   async function update(id, changes) {
@@ -70,7 +81,7 @@ export function createAgentStore({ home = defaultHome(), now = () => new Date() 
     async createAgent() {
       const stamp = now().toISOString();
       const id = randomBytes(6).toString("hex");
-      return write({ id, draft: emptyDraft(), sessionId: null, handEdited: [], createdAt: stamp, updatedAt: stamp });
+      return write({ id, draft: emptyDraft(), sessionId: null, handEdited: [], look: newLook(id), createdAt: stamp, updatedAt: stamp });
     },
 
     loadAgent,
@@ -123,7 +134,7 @@ export function createAgentStore({ home = defaultHome(), now = () => new Date() 
     // Removes the agent's whole folder. Only our own folder: the user's
     // files are listed by path in the record, never copied in, so they stay.
     async deleteAgent(id) {
-      await loadAgent(id); // unknown or odd id → AgentNotFound, never a path to follow
+      await readRecord(id); // unknown or odd id → AgentNotFound, never a path to follow
       await rm(join(agentsDir, id), { recursive: true, force: true });
     },
 

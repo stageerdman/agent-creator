@@ -1,6 +1,6 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { askAgent, checkCli } from "../engine/index.mjs";
@@ -268,16 +268,34 @@ test("talks: start, pick, rename, search and delete talks; the page shows the op
   assert.equal((await call("POST", `/api/agents/${id}/talk`, { message: "hi", talkId: 7 })).status, 400);
 });
 
-test("look: the chosen face and traits are kept with the agent; a bad look is 400 and keeps the old one", async () => {
+test("icon: a new agent's seed is p7: + id, kept through a rename, sent with the page, the list and /icon", async () => {
   const id = await newAgent();
-  assert.equal((await json("GET", `/api/agents/${id}`)).look, null);
-  const look = { seed: "Marcus-2", traits: { warmth: 0.8, edge: 0.2, calm: 0.5, curiosity: 1 } };
-  assert.deepEqual(await json("PUT", `/api/agents/${id}/look`, look), look);
-  assert.equal((await call("PUT", `/api/agents/${id}/look`, { seed: "x", traits: { warmth: 2 } })).status, 400);
-  const saved = await json("GET", `/api/agents/${id}`);
-  assert.deepEqual(saved.look, look);
-  assert.equal(saved.draft.status, "draft", "a look never touches the draft");
-  assert.equal((await call("PUT", "/api/agents/0123456789ab/look", look)).status, 404);
+  const look = { seed: `p7:${id}`, traits: {}, bornAt: null };
+  assert.deepEqual((await json("GET", `/api/agents/${id}`)).look, look);
+  await json("PUT", `/api/agents/${id}/draft`, { name: "Sales coach" });
+  await json("PUT", `/api/agents/${id}/draft`, { name: "Renamed" });
+  assert.deepEqual((await json("GET", `/api/agents/${id}`)).look, look, "a rename never reshapes");
+  assert.deepEqual((await json("GET", "/api/agents")).find((row) => row.id === id).look, look);
+  assert.deepEqual(await json("GET", `/api/agents/${id}/icon`), { seed: `p7:${id}`, bornAt: null, dna: [] });
+  assert.equal((await call("GET", "/api/agents/0123456789ab/icon")).status, 404);
+});
+
+test("icon: an agent from before P7 keeps its name's face, born when it was built, written back once", async () => {
+  const id = "0000000000aa";
+  const endedAt = "2026-11-01T10:00:00.000Z";
+  const old = {
+    id, draft: { name: " Marcus ", status: "saved" }, sessionId: null, handEdited: [], look: { seed: "Marcus-2", traits: { warmth: 0.8 } },
+    build: { state: "done", endedAt }, createdAt: endedAt, updatedAt: endedAt,
+  };
+  await mkdir(join(home, "agents", id), { recursive: true });
+  await writeFile(join(home, "agents", id, "agent.json"), JSON.stringify(old));
+  const look = { seed: "Marcus", traits: { warmth: 0.8 }, bornAt: endedAt };
+  assert.deepEqual((await json("GET", `/api/agents/${id}`)).look, look);
+  const stored = JSON.parse(await readFile(join(home, "agents", id, "agent.json"), "utf8"));
+  assert.deepEqual(stored.look, look, "written back to the agent file");
+  assert.equal(stored.updatedAt, endedAt, "a migration is not a user change");
+  await json("PUT", `/api/agents/${id}/draft`, { name: "Max" });
+  assert.equal((await json("GET", `/api/agents/${id}/icon`)).seed, "Marcus", "settled once, never again");
 });
 
 test("Keep sets saved; a later hand edit sets it back to draft", async () => {
@@ -310,7 +328,7 @@ test("GET /api/agents items carry createdAt for the home's age and order", async
   await json("PUT", `/api/agents/${id}/draft`, { name: "Dated" });
   const row = (await json("GET", "/api/agents")).find((a) => a.id === id);
   assert.ok(row.createdAt && !Number.isNaN(Date.parse(row.createdAt)));
-  assert.deepEqual(Object.keys(row).sort(), ["createdAt", "dna", "draft", "id", "isDraft", "run", "updatedAt"]);
+  assert.deepEqual(Object.keys(row).sort(), ["createdAt", "dna", "draft", "id", "isDraft", "look", "run", "updatedAt"]);
   assert.equal(row.run, null, "F1.3: no run, no state word");
   assert.deepEqual(row.dna, []);
   await json("POST", `/api/agents/${id}/files`, { files: [{ path: "notes/a.md", size: 7 }] });

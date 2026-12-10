@@ -88,9 +88,9 @@ export function agentRoutes(agents) {
     "POST /api/agents/:id/leave": async (req, res, { params }) =>
       sendJson(res, 200, await agents.leave(params.id, await readJson(req))),
 
-    // The Identity panel's pick. Body { seed, traits: { key: 0..1 } } → the look kept.
-    "PUT /api/agents/:id/look": async (req, res, { params }) =>
-      sendJson(res, 200, await agents.setLook(params.id, await readJson(req))),
+    // The agent's icon, worked out fresh from what is stored (look.mjs iconOf):
+    // → { seed, bornAt, dna }. The seed never changes, so neither does the shape.
+    "GET /api/agents/:id/icon": async (_req, res, { params }) => sendJson(res, 200, await agents.icon(params.id)),
 
     // The Keep button.
     "POST /api/agents/:id/save": async (_req, res, { params }) => sendJson(res, 200, await agents.keep(params.id)),
