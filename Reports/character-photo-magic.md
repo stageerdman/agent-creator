@@ -142,8 +142,8 @@ Each row names the behaviour it serves. Times are for full motion; §4 has Reduc
 | | |
 |---|---|
 | **Trigger** | A line the user wrote into the persona (`by: 'hand'`) exists. First DNA-tab view after they wrote it |
-| **What happens** | It's a **full star, the same as the others**: not hollow, not smaller (a lesser look would say "your idea counts less"). It has no lines, because it came from no file. It sits where its own words mean something: its text goes through the same meaning fingerprint and the same fixed projection as the files, so a hand-written idea about decisions lands near the decision files. Pointing at it shows its name and `Written by you` (already shipped in `dna-view.js`). On its first view it turns on once, off → on |
-| **How long** | 300 ms, once. Then steady forever |
+| **What happens** | It's a **full star, the same as the others**: not hollow, not smaller (a lesser look would say "your idea counts less"). It has no lines, because it came from no file. It sits where its own words mean something: its text goes through the same meaning fingerprint and the same fixed projection as the files, so a hand-written idea about decisions lands near the decision files. Pointing at it shows its name and `Written by you` (already shipped in `dna-view.js`). ~~On its first view it turns on once, off → on~~ *Cut (Eraser E10, spec S29i): no star ever animates; it is simply on.* |
+| **How long** | Steady from the first frame |
 | **Why it helps** | C12 users "look for their idea in the agent". Finding it near related material, as a full star, tells them it's part of the agent's character, honestly unsourced. No lines and `Written by you` keep W-3 honest |
 | **Weight · builds** | Light: one embedding of a short line on this Mac. **Uncle Bob** (place it), **Rauno**. If the spike fails (no meaning map), hand stars sit with the others at the centre, still with no lines |
 
@@ -166,7 +166,7 @@ Each row names the behaviour it serves. Times are for full motion; §4 has Reduc
 | M3 Keeping a sitting | Grow from centre; travel | Dots turn on in spiral order within 400 ms; instant swap |
 | M4 Tracing | Shared 120 ms rise, then hold | Files turn lit in the same frame; no rise curve. Everything is still and lit anyway |
 | M5 New light | New dots land | New dots turn on, one by one, ≤ 600 ms, no movement |
-| M6 Your star | Off → on 300 ms | Simply on |
+| M6 Your star | Simply on (turn-on cut, E10) | Simply on |
 
 Keyboard and screen readers: every star is focusable, with the accessible name `[idea] · [n] files` or
 `[idea] · Written by you`. The face spots keep the accessible name `[Name]` (it's a face, not a status).

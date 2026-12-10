@@ -3,6 +3,15 @@
 # Every open line names one owner (H9, requirements audit 2026-11-27,
 # re-checked by Eraser 2026-11-28). Closed lines keep their history.
 
+- [ ] P11 FACE REV 2 (Rauno, 2026-12-10, noted by Jony): the spec
+      `Reports/character-photo-spec.md` now carries Eraser's E1–E11. The built
+      `face-view.js` already does E1, E2, E5, E6, E7 and hides the big face
+      (E3/E4). Still to build: S8b/E8 (switching tabs in `agent-page.js`
+      `pick()` must close the face panel, cancelling an open crop), S8a's
+      grow/shrink motion (today an instant hide), S29h/S29i in the
+      constellation (P11.4), and S40a's traits leftovers (Uncle Bob, P11.5:
+      look.mjs, smoke-app.mjs:78, comments, tests, prototype rebuild).
+
 - [ ] SETTINGS-PAGE (Rauno, 2026-11-29, noted by Jony): main already has
       `GET/PUT /api/sketcher/instructions` + `GET /api/sketcher/tools`
       (69bb7e6), but `design/settings-page.md` §2 "API" still names
