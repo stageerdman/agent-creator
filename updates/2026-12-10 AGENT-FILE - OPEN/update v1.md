@@ -37,6 +37,7 @@ Routes (`src/server/routes/agentFile.mjs`):
 
 ## Decisions
 - The file's `id` (UUID) is derived from the local agent id (`fileIdOf`), or the `fileId` an imported agent kept; a re-import of the same UUID is a clash too. A keep-both copy gets its own.
+- Face: the kept photo travels as `face.jpg` (512×512 JPEG, what face/face.mjs keeps), named by `manifest.face.file`; import keeps it only through `setPhoto`'s check, else leaves it out. A firefly icon travels as `look.seed` only (no drawn PNG yet — differs from spec §5, which asks for an always-present face.png).
 - A skill's own name travels in SKILL.md frontmatter `metadata.display-name` (the standard's free map); `name` stays the folder slug.
 - Imported knowledge needs file records to be searchable (retrieve() only trusts `files` with feed `rag`, `embed: "ok"`). Import writes one record per chunk `source` name, never a user path.
 - Never exported: `files` paths, `chat`, `talks`, `sessionId`, `handEdited`, `build`, originals.

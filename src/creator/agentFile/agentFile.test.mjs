@@ -9,7 +9,9 @@ import { createFakeEmbedder } from "../knowledge/fakeEmbedder.mjs";
 import { createKnowledgeBase } from "../knowledge/knowledgeBase.mjs";
 import { createSourceMemory, sourceCopyOf } from "../sourceText/memory.mjs";
 import { isBuilt } from "../workflows/gate.mjs";
-import { createExporter, FACE } from "./exportAgent.mjs";
+import { createFace, FACE_FILE } from "../face/face.mjs";
+import { fakeJpeg } from "../face/fakeJpeg.mjs";
+import { createExporter } from "./exportAgent.mjs";
 import { fileIdOf } from "./fileId.mjs";
 import { createImporter } from "./importAgent.mjs";
 import { writeZip } from "./zipWrite.mjs";
@@ -17,7 +19,7 @@ import { writeZip } from "./zipWrite.mjs";
 let tick = Date.parse("2026-12-10T10:00:00Z");
 const now = () => new Date((tick += 1000));
 const BREAD = "notes/bread.md";
-const PNG =Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+const PHOTO = fakeJpeg({ exif: false });
 
 // A fresh app home: its own store, embedder and the use cases on top.
 async function appWith(embedder = createFakeEmbedder()) {
@@ -36,7 +38,7 @@ async function seedAgent({ store, knowledge }, name = "Ada") {
   await store.writeText(id, "system-prompt.md", "You are Ada, a patient baker.");
   await store.writeText(id, "skills/s1/SKILL.md", "Let the dough rise twice.");
   await store.writeText(id, sourceCopyOf(BREAD), "Sourdough needs a starter fed with flour and water every day.");
-  await store.keepOriginal(id, FACE, PNG);
+  await createFace({ store }).setPhoto(id, PHOTO);
   await knowledge.embedFiles(id);
   return store.loadAgent(id);
 }
@@ -60,7 +62,8 @@ test("an exported agent imports into another app whole, searchable and built", a
   assert.deepEqual(await skillsOf(to.store, copy), [{ name: "Proof dough", body: "Let the dough rise twice." }]);
   assert.equal(copy.look.seed, original.look.seed);
   assert.equal(fileIdOf(copy), fileIdOf(original));
-  assert.deepEqual(await to.store.readBytes(copy.id, FACE), PNG);
+  assert.equal(copy.face.v, original.face.v, "the same photo");
+  assert.deepEqual(await to.store.readBytes(copy.id, FACE_FILE), PHOTO);
   assert.ok(isBuilt(copy.id, copy), "talks at once, no rebuild");
   const [best] = await to.knowledge.retrieve(copy.id, "how often is the starter fed");
   assert.match(best.text, /Sourdough/);

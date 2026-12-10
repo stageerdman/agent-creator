@@ -3,6 +3,7 @@
 // skills. Read-only: exporting never changes the agent.
 
 import { describe } from "../agentSummary.mjs";
+import { FACE_FILE } from "../face/face.mjs";
 import { agentIdentity } from "../talkPrompt.mjs";
 import { createLogger } from "../../log/logger.mjs";
 import { fileIdOf } from "./fileId.mjs";
@@ -14,8 +15,11 @@ import { writeZip } from "./zipWrite.mjs";
 
 const log = createLogger("agentFile");
 export const EXTENSION = ".agent";
-export const FACE = "face.png";
 const UNTITLED = "Untitled";
+
+// The kept photo (face/face.mjs), as the file's face; null for a firefly icon,
+// which travels as `look.seed` and is drawn again on import.
+const photoOf = async (store, record) => (record.face?.v ? store.readBytes(record.id, FACE_FILE) : null);
 
 async function knowledgeOf(store, id) {
   const index = await store.readText(id, "knowledge/index.json");
@@ -31,17 +35,17 @@ export function createExporter({ store }) {
     const record = await store.loadAgent(id);
     const name = record.draft.name.trim() || UNTITLED;
     const instructions = agentIdentity({ systemPrompt: await store.readText(id, "system-prompt.md"), draft: record.draft });
-    const face = await store.readBytes(id, FACE);
+    const face = await photoOf(store, record);
     const knowledge = await knowledgeOf(store, id);
     const skills = await skillsOf(store, record);
     const manifest = buildManifest({
       fileId: fileIdOf(record), name, description: describe(record.draft), createdAt: record.createdAt, updatedAt: record.updatedAt, look: record.look,
-      face: face && { file: FACE, kind: "photo" }, knowledge: knowledge?.manifest, skills: skills.map((skill) => skill.folder),
+      face: face && { file: FACE_FILE, kind: "photo" }, knowledge: knowledge?.manifest, skills: skills.map((skill) => skill.folder),
     });
     const bytes = writeZip([
       { name: MANIFEST, bytes: JSON.stringify(manifest, null, 2) },
       { name: INSTRUCTIONS, bytes: instructions },
-      ...(face ? [{ name: FACE, bytes: face }] : []),
+      ...(face ? [{ name: FACE_FILE, bytes: face }] : []),
       ...(knowledge?.files ?? []),
       ...skills.map((skill) => skill.file),
     ]);

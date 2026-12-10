@@ -7,7 +7,7 @@ import { randomBytes } from "node:crypto";
 import { summary } from "../agentSummary.mjs";
 import { BadInput } from "../errors.mjs";
 import { createLogger } from "../../log/logger.mjs";
-import { FACE } from "./exportAgent.mjs";
+import { createFace } from "../face/face.mjs";
 import { importKnowledge } from "./importKnowledge.mjs";
 import { findClash, freeName } from "./nameClash.mjs";
 import { openAgentFile } from "./openAgentFile.mjs";
@@ -15,8 +15,21 @@ import { unpackSkill } from "./skillPack.mjs";
 
 const log = createLogger("agentFile");
 export const CLASH_CHOICES = ["keep-both"];
-const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
-const isPng = (bytes) => Boolean(bytes) && bytes.subarray(0, 4).equals(PNG_SIGNATURE);
+
+// The file's face, kept as the agent's photo when the face module's own check
+// takes it (512×512 JPEG). Any other picture is left out: the firefly icon
+// from `look.seed` shows instead, and the import still succeeds.
+async function importFace(faces, id, bytes, traceId) {
+  if (!bytes) return false;
+  try {
+    await faces.setPhoto(id, bytes, { traceId });
+    return true;
+  } catch (error) {
+    if (!(error instanceof BadInput)) throw error;
+    log.info("importFace", "face left out", { traceId, id, reason: error.message });
+    return false;
+  }
+}
 
 // → { skills: [record], skipped: [folder] }; each body written under its own id.
 async function importSkills(store, id, file, stamp) {
@@ -36,16 +49,17 @@ async function importSkills(store, id, file, stamp) {
 }
 
 export function createImporter({ store, embedder, now = () => new Date() }) {
+  const faces = createFace({ store });
+
   // Everything the file holds goes into the fresh agent `id`. → { reembedded, skippedSkills }.
-  async function fill(id, file, { name, fileId }) {
+  async function fill(id, file, { name, fileId }, traceId) {
     const { manifest } = file;
     const instructions = file.text(manifest.instructions) ?? "";
     await store.writeText(id, "system-prompt.md", instructions);
     const { skills, skipped } = await importSkills(store, id, file, now().toISOString());
     const draft = { name, persona: "", instructions, description: manifest.description, status: "draft" };
     await store.saveDraft(id, { draft, skills, fileId, ...(manifest.look && { look: manifest.look }) });
-    const face = file.bytes(manifest.face);
-    if (isPng(face)) await store.keepOriginal(id, FACE, face);
+    await importFace(faces, id, file.bytes(manifest.face), traceId);
     const knowledge = await importKnowledge({ store, embedder, now }, id, file);
     await store.markSaved(id);
     return { reembedded: knowledge.reembedded, skippedSkills: skipped };
@@ -63,7 +77,7 @@ export function createImporter({ store, embedder, now = () => new Date() }) {
     // A copy kept next to its original is its own agent from now on: no shared file id.
     const as = { name: freeName(manifest.name, records), fileId: existing ? undefined : manifest.fileId ?? undefined };
     const { id } = await store.createAgent();
-    const result = await fill(id, file, as).catch(async (error) => {
+    const result = await fill(id, file, as, traceId).catch(async (error) => {
       await store.deleteAgent(id); // no half-imported agent left on Home
       throw error;
     });
