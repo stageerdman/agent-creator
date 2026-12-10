@@ -270,7 +270,7 @@ test("talks: start, pick, rename, search and delete talks; the page shows the op
 
 test("icon: a new agent's seed is p7: + id, kept through a rename, sent with the page, the list and /icon", async () => {
   const id = await newAgent();
-  const look = { seed: `p7:${id}`, traits: {}, bornAt: null };
+  const look = { seed: `p7:${id}`, firstSeed: `p7:${id}`, traits: {}, bornAt: null };
   assert.deepEqual((await json("GET", `/api/agents/${id}`)).look, look);
   await json("PUT", `/api/agents/${id}/draft`, { name: "Sales coach" });
   await json("PUT", `/api/agents/${id}/draft`, { name: "Renamed" });
@@ -289,7 +289,7 @@ test("icon: an agent from before P7 keeps its name's face, born when it was buil
   };
   await mkdir(join(home, "agents", id), { recursive: true });
   await writeFile(join(home, "agents", id, "agent.json"), JSON.stringify(old));
-  const look = { seed: "Marcus", traits: { warmth: 0.8 }, bornAt: endedAt };
+  const look = { seed: "Marcus", traits: { warmth: 0.8 }, bornAt: endedAt, firstSeed: "Marcus" };
   assert.deepEqual((await json("GET", `/api/agents/${id}`)).look, look);
   const stored = JSON.parse(await readFile(join(home, "agents", id, "agent.json"), "utf8"));
   assert.deepEqual(stored.look, look, "written back to the agent file");
@@ -345,7 +345,7 @@ test("GET /api/agents items carry createdAt for the home's age and order", async
   await json("PUT", `/api/agents/${id}/draft`, { name: "Dated" });
   const row = (await json("GET", "/api/agents")).find((a) => a.id === id);
   assert.ok(row.createdAt && !Number.isNaN(Date.parse(row.createdAt)));
-  assert.deepEqual(Object.keys(row).sort(), ["createdAt", "dna", "draft", "id", "isDraft", "look", "run", "updatedAt"]);
+  assert.deepEqual(Object.keys(row).sort(), ["createdAt", "dna", "draft", "id", "isDraft", "look", "photo", "run", "updatedAt"]);
   assert.equal(row.run, null, "F1.3: no run, no state word");
   assert.deepEqual(row.dna, []);
   await json("POST", `/api/agents/${id}/files`, { files: [{ path: "notes/a.md", size: 7 }] });

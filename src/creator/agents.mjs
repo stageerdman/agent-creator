@@ -14,6 +14,8 @@ import { createLogger } from "../log/logger.mjs";
 import { createTalk } from "./agentTalk.mjs";
 import { createTalkBook } from "./talks/talkBook.mjs";
 import { iconOf, reseededLook } from "./look.mjs";
+import { createFace, photoUrl } from "./face/face.mjs";
+import { ideasOf } from "./soul/soul.mjs";
 import { createSourceMemory } from "./sourceText/memory.mjs";
 import { createKnowledgeBase } from "./knowledge/knowledgeBase.mjs";
 import { createEmbedder } from "./knowledge/embedder.mjs";
@@ -51,20 +53,21 @@ export function shortDescription({ persona = "", instructions = "" } = {}) {
 // `isDraft` tells the app to open it in agent design (draft.mjs isDraft).
 // The description shown everywhere: the hand-written line, else the automatic one.
 export const describe = (draft) => (draft.description ?? "").trim() || shortDescription(draft);
-// `look` is what its icon is drawn from: { seed, traits, bornAt } (look.mjs).
-export function summary({ id, draft, files, look, createdAt, updatedAt }) {
+// `look` is what its icon is drawn from: { seed, firstSeed, traits, bornAt } (look.mjs);
+// `photo` the face shown instead when there is one, else null (face/face.mjs).
+export function summary({ id, draft, files, look, face, createdAt, updatedAt }) {
   const born = createdAt || updatedAt;
   return {
     id, isDraft: isDraft(draft), draft: { name: draft.name, status: draft.status, description: describe(draft) },
-    createdAt: born, updatedAt, dna: dnaOf(files, born), look,
+    createdAt: born, updatedAt, dna: dnaOf(files, born), look, photo: photoUrl(id, face),
   };
 }
 // `description` is worked out (describe); `descriptionAuto` is the fallback on
 // its own, and `draft.description` stays the hand-written line (may be "").
 // `savedAt` is when Create/Finish first kept it, absent before.
-const view = ({ id, draft, sessionId, files = [], chat = [], talk = [], look, createdAt, updatedAt, savedAt }) =>
+const view = ({ id, draft, sessionId, files = [], chat = [], talk = [], look, face, createdAt, updatedAt, savedAt }) =>
   ({
-    id, isDraft: isDraft(draft), draft: { ...draft, description: draft.description ?? "" }, sessionId, files, chat, talk, look, ...(savedAt && { savedAt }),
+    id, isDraft: isDraft(draft), draft: { ...draft, description: draft.description ?? "" }, sessionId, files, chat, talk, look, photo: photoUrl(id, face), ...(savedAt && { savedAt }),
     description: describe(draft), descriptionAuto: shortDescription(draft), dna: dnaOf(files, createdAt || updatedAt),
   });
 
@@ -213,6 +216,17 @@ export function createAgents({
     return (await store.saveDraft(id, { draft, handEdited, handLines })).draft;
   };
 
+  // Home → "New icon" (a fresh seed), or its Undo / a chosen sitting with
+  // { seed }. → { look, previous }. The agent's text and photo are not touched.
+  const reseedIcon = async (id, { seed } = {}) => {
+    const { look } = await store.loadAgent(id);
+    const next = reseededLook(look, id, { nonce: randomBytes(4).toString("hex"), seed });
+    if (!next) throw new BadInput("`seed` must be a short piece of text.");
+    await store.saveDraft(id, { look: next.look });
+    log.info("reseedIcon", seed === undefined ? "new icon" : "seed chosen", { id, seed: next.look.seed });
+    return next;
+  };
+
   return {
     ...material,
     ...texts,
@@ -315,15 +329,15 @@ export function createAgents({
       return iconOf(look, dnaOf(files, createdAt || updatedAt));
     },
 
-    // Home → "New icon" (a fresh seed), or its Undo with { seed } (the earlier
-    // one back). → { look, previous }. The agent's text is not touched.
-    async reseedIcon(id, { seed } = {}) {
-      const { look } = await store.loadAgent(id);
-      const next = reseededLook(look, id, { nonce: randomBytes(4).toString("hex"), seed });
-      if (!next) throw new BadInput("`seed` must be a short piece of text.");
-      await store.saveDraft(id, { look: next.look });
-      log.info("reseedIcon", seed === undefined ? "new icon" : "icon undone", { id, seed: next.look.seed });
-      return next;
+    reseedIcon,
+    ...createFace({ store, reseedIcon }),
+
+    // The soul's stars (soul/soul.mjs) and its file dots. `tagged` turns true
+    // once the persona build tags each idea with its own sources (P11.3).
+    async soul(id) {
+      const { parts } = await texts.getSystemPrompt(id);
+      const { files, createdAt, updatedAt } = await store.loadAgent(id);
+      return { dna: dnaOf(files, createdAt || updatedAt), ideas: ideasOf(parts), tagged: false };
     },
 
     remove: (id) => store.deleteAgent(id),

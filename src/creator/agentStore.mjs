@@ -2,8 +2,8 @@
 // material). One folder per agent, `<home>/agents/<id>/agent.json`, so P3
 // can later keep the agent's materials next to it.
 //
-// Record: { id, draft, sessionId, promptId?, handEdited, handLines?, files?, skills?, chat?, talk?, talks?, openTalk?, look?, createdAt, updatedAt, savedAt? }.
-// `look` is what the icon is drawn from: { seed, traits, bornAt } (look.mjs).
+// Record: { id, draft, sessionId, promptId?, handEdited, handLines?, files?, skills?, chat?, talk?, talks?, openTalk?, look?, face?, createdAt, updatedAt, savedAt? }.
+// `look` is what the icon is drawn from: { seed, firstSeed, traits, bornAt } (look.mjs).
 // `talks`/`openTalk` index the talks with the kept agent (talks/talkBook.mjs);
 // their lines live in `talks/<talkId>.json`.
 // `promptId` is the Sketcher prompt its session began under (sketcher/sketcherSettings.mjs).
@@ -92,8 +92,9 @@ export function createAgentStore({ home = defaultHome(), now = () => new Date() 
     // `instructionsFrom`: { files, lines } the persona build wrote the instructions from.
     // `workflows`: { [name]: feed fingerprint of its last build } (workflows/run.mjs).
     // `build`: { state, category, startedAt, endedAt?, updatedAt } of the last Build (build/build.mjs).
-    saveDraft: (id, { draft, sessionId, promptId, handEdited, handLines, files, skills, chat, talk, talks, openTalk, look, instructionsFrom, workflows, build }) =>
-      update(id, definedOnly({ draft, sessionId, promptId, handEdited, handLines, files, skills, chat, talk, talks, openTalk, look, instructionsFrom, workflows, build })),
+    // `face`: { v } while a photo is kept as face.jpg, null once removed (face/face.mjs).
+    saveDraft: (id, { draft, sessionId, promptId, handEdited, handLines, files, skills, chat, talk, talks, openTalk, look, face, instructionsFrom, workflows, build }) =>
+      update(id, definedOnly({ draft, sessionId, promptId, handEdited, handLines, files, skills, chat, talk, talks, openTalk, look, face, instructionsFrom, workflows, build })),
 
     // A text the agent keeps next to its record; "" when never written.
     async readText(id, rel) {

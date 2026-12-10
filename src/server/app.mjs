@@ -7,6 +7,7 @@ import { readFile } from "node:fs/promises";
 import { BadRequest, sendJson } from "./http.mjs";
 import { matchRoute } from "./router.mjs";
 import { agentRoutes } from "./routes/agents.mjs";
+import { faceRoutes } from "./routes/face.mjs";
 import { askRoute } from "./routes/ask.mjs";
 import { capabilityRoutes } from "./routes/capabilities.mjs";
 import { qualityRoutes } from "./routes/quality.mjs";
@@ -70,6 +71,7 @@ export function createApp(engine, { store = createAgentStore(), embedder, transc
     "POST /api/ask": askRoute(metered),
     ...usageRoutes({ book, agentNames }),
     ...agentRoutes(agents),
+    ...faceRoutes(agents),
     ...talkRoutes(agents),
     ...materialRoutes(agents),
     ...knowledgeRoutes(agents),
