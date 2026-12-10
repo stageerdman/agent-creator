@@ -64,24 +64,24 @@ export function chatEvents(a, build) {
 
 /* G4/F14/P8. One turn: POST /api/agents/:id/talk, read delta / done / error. → { say, used, sources }. Throws. */
 /* `from` tags the turn for token usage: 'test-ground' or (server default) 'conversations'. signal: stop it (Esc). */
-export async function streamTalk({ fetch, id, message, from, signal, onText = () => {} }) {
-  const init = { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ message, from }) };
+export async function streamTalk({ fetch, id, message, from, talkId, signal, onText = () => {} }) {
+  const init = { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(talkId ? { message, talkId, from } : { message, from }) };
   if (signal) init.signal = signal;
   const r = await fetch(`/api/agents/${encodeURIComponent(id)}/talk`, init);
   if (!r.ok || !r.body) throw new Error(`talk: status ${r.status}`);
   const rd = r.body.getReader(), dec = new TextDecoder();
-  let buf = '', text = '', used = [], sources = [];
+  let buf = '', text = '', used = [], sources = [], said = talkId || null;
   for (;;) {
     const { value, done } = await rd.read(); if (done) break;
     const out = parseEvents(buf + dec.decode(value, { stream: true })); buf = out.rest;
     for (const { event, data } of out.events) {
       if (event === 'delta' && data && data.text) onText(text += data.text);
-      else if (event === 'done' && data) { if (data.say && data.say !== text) onText(text = data.say); used = Array.isArray(data.used) ? data.used : []; sources = Array.isArray(data.sources) ? data.sources : []; }
+      else if (event === 'done' && data) { if (data.say && data.say !== text) onText(text = data.say); used = Array.isArray(data.used) ? data.used : []; sources = Array.isArray(data.sources) ? data.sources : []; if (data.talkId) said = data.talkId; }
       else if (event === 'error') throw new Error(`talk: ${(data && data.error) || 'error'}`);
     }
   }
   if (!text) throw new Error('talk: empty answer');
-  return { say: text, used, sources };
+  return { say: text, used, sources, talkId: said };
 }
 
 /* ------------------------------------------------------------------ the page ---- */

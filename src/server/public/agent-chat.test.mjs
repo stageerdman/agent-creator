@@ -36,7 +36,7 @@ test('§1.3 a turn: .you plain, .agent markdown with Used; no Where from without
   assert.equal(s.log.querySelector('.used').textContent, 'Used · k.pdf');
   assert.equal(s.log.querySelector('.used a'), null, 'no onUsedFile: plain text');
   assert.equal(s.log.querySelector('details'), null);
-  assert.deepEqual(seen, [{ say: '**Hi**', first: true }]);
+  assert.deepEqual(seen, [{ say: '**Hi**', first: true, talkId: null }]);
   assert.equal(s.chat.answered(), true);
   assert.equal(s.box.placeholder, 'Talk to Clara');
 });
@@ -60,4 +60,56 @@ test('§1.3 error: lines removed, words back, error shown; addEvent appends a li
   assert.equal(line.el.className, 'event lit');
   assert.equal(line.el.getAttribute('role'), 'note');
   assert.equal(s.chat.stop(), false, 'nothing to stop');
+});
+
+test('chat history: a new talk asks for its id on the first send and sends it; the done talkId is kept', async () => {
+  const bodies = [], seen = [];
+  const fetch = async (url, init) => { bodies.push(JSON.parse(init.body)); return new Response('event: done\ndata: {"say":"ok","talkId":"t9"}\n\n', { status: 200 }); };
+  let asked = 0;
+  const s = setup(fetch, { getTalkId: async () => { asked++; return 't9'; }, onAnswer: x => seen.push(x) });
+  await send(s, 'one');
+  await send(s, 'two');
+  assert.equal(asked, 1, 'asked once');
+  assert.deepEqual(bodies.map(b => b.talkId), ['t9', 't9']);
+  assert.equal(s.chat.talkId(), 't9');
+  assert.equal(seen[0].talkId, 't9');
+});
+
+test('chat history: without a talk id the body has none (the open talk carries on)', async () => {
+  const bodies = [];
+  const s = setup(async (url, init) => { bodies.push(JSON.parse(init.body)); return new Response('event: done\ndata: {"say":"ok","talkId":"t1"}\n\n', { status: 200 }); });
+  await send(s, 'hi');
+  assert.equal('talkId' in bodies[0], false);
+  assert.equal(s.chat.talkId(), 't1');
+});
+
+test('C3: answered overrides the talk, so a new talk says Talk to [Name]', () => {
+  const s = setup(sse(''), { answered: true });
+  assert.equal(s.box.placeholder, 'Talk to Clara');
+  assert.equal(s.chat.answered(), true);
+});
+
+test('chat history: a late answer after destroy does not touch the box, error or focus; onAnswer still hears it', async () => {
+  let release; const seen = [];
+  const s = setup(() => new Promise(r => { release = r; }), { talkId: 't2', onAnswer: x => seen.push(x) });
+  const going = send(s, 'hi');
+  s.chat.destroy();
+  s.box.value = 'next talk words'; s.doc.activeElement = null;
+  release(new Response('event: done\ndata: {"say":"late"}\n\n', { status: 200 }));
+  await going;
+  assert.equal(s.box.value, 'next talk words');
+  assert.equal(s.doc.activeElement, null);
+  assert.deepEqual(seen, [{ say: 'late', first: true, talkId: 't2' }]);
+});
+
+test('chat history: a failed send after destroy leaves the box alone', async () => {
+  let release;
+  const s = setup(() => new Promise(r => { release = r; }));
+  const going = send(s, 'hi');
+  s.chat.destroy();
+  s.box.value = '';
+  release(new Response('', { status: 500 }));
+  await going;
+  assert.equal(s.box.value, '');
+  assert.equal(s.err.hidden, true);
 });
