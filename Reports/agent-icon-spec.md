@@ -277,7 +277,7 @@ full opacity throughout; the overlay is below them in z-order and no spark path 
 
 | State | Creation header `#face` | Left side / chat header / home list |
 |---|---|---|
-| Draft, before finish | hidden (name alone) | not listed yet / the calm dot (§1.4) |
+| Draft, before finish | hidden (name alone) | not listed yet; if a draft row shows, its spot is the empty night circle, no lit dot (not born; the calm dot comes only after a finish, §1.4) |
 | Finish, live, first build, ≥ 1 used file | birth (§6) → still icon | still icon (appears when the list next renders; no animation) |
 | Finish, nothing used | shown, calm dot, no sparks | calm dot |
 | Reopen / rebuild / restart / import | still icon in the first frame | still icon in the first frame |
@@ -386,5 +386,20 @@ Never the real screen. "Lit pixel" = a pixel inside the icon circle whose max(R,
 - **The born flag is `look.bornAt`**, plus `born: true` on the one finish event that set it.
 - **The ⚑ M1 / M2 calls stay Merlin's** (giving fly's 120 ms rise; one shared blink). Eraser kept both.
 
-**Round 1 fixes (E1–E8) applied** by Columbo at integration: §0 (E1, E5, E6/E7 note), §1.3 (E2), §1.4 (E3),
-§2 and §11 (E4), §5 (E6), §4, §7, A22, §10 (E7), A16 (E8), §10 (E1, E2 build rows).
+
+### Round 1 (Eraser's cut review): E1–E8 done, checked by Jony
+
+First applied by Columbo at integration (976b213); Jony re-checked each one against `agent-icon-signoff.md`:
+
+| # | Where in this spec | What it says now |
+|---|---|---|
+| E1 | §0 row 5, §10 row "Cut the Identity panel" | P7.4: agent-page face not a button (no role, tabindex, label, title, `can-open`); `mountIdentity` not mounted; `identity-view.js`, `icon-mock.js`, `characters-mock.js` leave the page and `PAGE_MODULES`; face keeps its large-zoom hover `notice()`; kept sittings may return later as a Feature |
+| E2 | §1.3 callers, §10 row "Import preview" | `export-import-mock.js:97` passes `seed: look.seed`, name only as fallback |
+| E3 | §1.4 | Matches §7: once built, nothing used → creation header shown with the calm dot |
+| E4 | §2 note, §11 | 40, still. No 56 option |
+| E5 | §0 row 6 | Creation-header hover dropped: small spot |
+| E6 | §5, §0 last row | Night circle kept; hairline waits for light mode |
+| E7 | §4, §7, §9 A22, §10 | P7: photo → else icon, `error` → icon, A21. P11: 300 ms crossfade and A22 |
+| E8 | §9 A16 | "Within A1's tolerance" for the Reduce Motion half and the motion-on half |
+
+M1 and M2: kept as Merlin wrote them, no change.
