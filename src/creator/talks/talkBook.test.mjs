@@ -104,3 +104,33 @@ test("a record with the old single talk becomes one talk on first use", async ()
   assert.deepEqual(await book.openLines(id), said("old times"));
   assert.deepEqual((await store.loadAgent(id)).talk, []);
 });
+
+test("each summary carries the last line said; an empty talk has none", async () => {
+  const { book, id } = await setup();
+  assert.equal((await book.start(id)).last, null);
+  const talk = await book.append(id, said("plan my week"));
+  assert.deepEqual(talk.last, { who: "agent", text: "re: plan my week" });
+  assert.deepEqual((await book.list(id)).talks[0].last, talk.last);
+});
+
+test("summaries saved before `last` get it from their lines, once", async () => {
+  const { book, store, id } = await setup();
+  const talk = await book.append(id, said("old"));
+  const { last, ...older } = talk;
+  await store.saveDraft(id, { talks: [older] });
+  assert.deepEqual((await book.list(id)).talks[0].last, last);
+  assert.deepEqual((await store.loadAgent(id)).talks[0].last, last, "kept, not worked out again");
+});
+
+test("open reopens a past talk without moving it; the next message carries it on", async () => {
+  const { book, id } = await setup();
+  const old = await book.append(id, said("one"));
+  await book.start(id);
+  const newer = await book.append(id, said("two"));
+  const opened = await book.open(id, old.id);
+  assert.deepEqual(opened, { ...old, lines: await book.openLines(id) });
+  assert.deepEqual((await book.list(id)).talks.map((t) => t.id), [newer.id, old.id], "its place stays until something is said");
+  assert.equal((await book.append(id, said("again"))).id, old.id);
+  assert.equal((await book.list(id)).talks[0].id, old.id);
+  await assert.rejects(book.open(id, "bbbbbbbbbbbb"), TalkNotFound);
+});

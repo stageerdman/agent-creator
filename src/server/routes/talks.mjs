@@ -1,6 +1,7 @@
 // Talking to the kept agent and its talk history (FULL-UX 4.1-4.3). Thin
 // wrappers over src/creator/agentTalk.mjs and talks/talkBook.mjs. A talk
-// summary is { id, title, named, createdAt, updatedAt, count }; an unknown
+// summary is { id, title, named, createdAt, updatedAt, count, last } (`last`:
+// the last line said, { who, text } cut short, or null); an unknown
 // talk is a 404 (TalkNotFound).
 
 import { BadRequest, readJson, requireMessage, sendJson, streamEvents } from "../http.mjs";
@@ -49,6 +50,11 @@ export function talkRoutes(agents) {
     // → summary + { lines }.
     "GET /api/agents/:id/talks/:talkId": async (_req, res, { params }) =>
       sendJson(res, 200, await agents.readTalk(params.id, params.talkId)),
+
+    // Reopen a past talk → summary + { lines }; the next message without a
+    // talkId carries it on, and the agent page shows it.
+    "POST /api/agents/:id/talks/:talkId/open": async (_req, res, { params }) =>
+      sendJson(res, 200, await agents.openTalk(params.id, params.talkId)),
 
     // Body { title }; "" gives the automatic title back. → the summary.
     "PUT /api/agents/:id/talks/:talkId": async (req, res, { params }) =>
