@@ -88,8 +88,8 @@ This isn't a moment. It's the promise that makes the moment worth anything.
 - **Fixed part + growing part (I7).** Shape, tilt and beat are set once by `look.seed`; a rename never reshapes it.
   New learned files add dots in the next free slots, outward, one by one, with the existing landing; old dots never
   move. Read as "it learned", never "it changed".
-- **Hover:** the one-flash `notice()` only on a single large icon (agent page, creation header). List and left-side
-  rows: no flash, so a moving mouse doesn't make the list flicker (I10).
+- **Hover:** the one-flash `notice()` only on a single large icon (agent page). The creation header is a small
+  32 px spot: still, no hover (spec §0, Eraser E5). List and left-side rows: no flash, so a moving mouse doesn't make the list flicker (I10).
 - **Reduce Motion:** see §6.
 
 ## 5. Moment ② · Their face: a photo takes the spot (P11 · I9 · Q-C · W-D)

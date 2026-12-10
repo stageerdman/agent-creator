@@ -23,9 +23,11 @@ No new visual language. No new on-screen words. No controls.
 | The live blink and drift in the home list, left side and chat header | A list where every row blinks is hard to scan (I1); a moving face in the chat header reads as a status (I2, W-E). Small spots are **still**. |
 | Hover flash (`notice()`) on rows | A moving mouse made the list flicker (I10). Only large icons (≥ 64 px) flash on hover. |
 | Persona, quality, sources, traits as icon inputs | The icon must never look better or worse with a score or reveal private text (W-E, W-F). Persona waits for P11 source tags. |
-| "Draw three more" sittings as a P7 feature | A second way to change the face (I8, Q-I). Stays a mock; not wired, not kept. Eraser decides if it stays at all. |
+| The Identity panel ("Draw three more" sittings, Traits sliders that restyle the face) | A second way to change the face that a reload undoes, showing faces that aren't the agent's (I8, Q-I; Eraser E1). **Cut in P7.4:** the agent-page face is no longer a button (no role, tabindex, label, title or `can-open`); `mountIdentity` is not mounted; `identity-view.js`, `icon-mock.js`, `characters-mock.js` leave the page and `PAGE_MODULES`. The face keeps its hover `notice()` as a large zoom. Kept sittings may come back later as a Feature if people ask. |
+| Hover on the creation header icon (Merlin §4 lists it) | It's a small spot (32 px): still, no hover, like every spot < 64 px (Eraser E5). |
 | An accessible name on the icon, a tooltip, a click target | Every spot already shows the name next to it. The icon is decoration for screen readers (`aria-hidden`), one less tab stop. |
 | A separate light-mode drawing | One rule instead: the icon always sits on its own night circle (§5). |
+| The light-mode hairline and the 300 ms photo crossfade | No light mode and no photo exist in P7, so they'd be code for nothing (Eraser E6, E7). Hairline waits for light mode; crossfade and A22 move to P11. |
 
 ---
 
@@ -117,13 +119,14 @@ logo.blink()    // new: all lit dots flash once together (used only by the birth
 - `makeLook(seed ?? name)` replaces `makeLook(name)`. The function body is unchanged.
 - `colorOf` adds `hueStart(seed)` to the topic index.
 - Every caller passes `seed: a.look.seed`: `agent-home.html:218`, `agent-page.html:252`, `left-side.js:252`,
-  the new icon helper (§2).
+  `export-import-mock.js:97` (Import preview: `seed: look.seed` carried in the file, §1.1; name only as fallback,
+  so the preview is the same face the agent shows after import), and the new icon helper (§2).
 
 ### 1.4 No learned files yet (answers Q-D, I12)
 
-Between draft creation and the first learned file, and for a build where nothing could be used, there is no
-icon spot shown at all in the creation header (the icon isn't born). In every other spot the agent shows the
-existing calm dot (`STILL #D8F26A`) at the centre, with its alpha raised from **.35 to .60** so it reads as a
+Before the build finishes, the creation header shows no icon spot (the icon isn't born, §6). Once a build has
+finished, even one where nothing could be used, the agent is built and has a face: every spot, the creation
+header included, shows the existing calm dot (`STILL #D8F26A`) at the centre, with its alpha raised from **.35 to .60** so it reads as a
 single lit spark ("new"), not a fault ("broken"). No blink, no ring, no "empty" words.
 
 ---
@@ -138,12 +141,12 @@ Design from the smallest size up (I3). The drawing box stays `BOX = 56`; a spot 
 | Chat header (before the agent's name above the talk, `#sketcher-title` and the agent page talk header) | `left-side.js`, `agent-page.html` | **28** | still | none |
 | Creation screen header (before `#name` in `#menu header`, `new-agent.html:377`) | `new-agent.html` | **32** | still (after its birth) | none |
 | Home list row | `agent-home.html` (`.row canvas`) | **40** (was 56) | still | none |
-| Large zooms: agent page logo, Identity panel, home side panel `.who` | existing | 64–72 | alive | `notice()` |
+| Large zooms: agent page logo, home side panel `.who` | existing | 64–72 | alive | `notice()` |
 | The build mark on `/new` (140–240) | `left-side.js` `#mark` | unchanged | unchanged | unchanged |
 
 Why 40 in the list: the list is for finding, not studying; 40 keeps the row calm next to 15 px names and still
-holds 60 dots without merging (checked by A5). If the list's row height needs 56 for other reasons, keep the
-canvas 40 and centre it; do not scale the icon up.
+holds 60 dots without merging (checked by A5). Decided: **40, still** (Eraser E4). If the list's row height
+needs 56 for other reasons, keep the canvas 40 and centre it; do not scale the icon up.
 
 ### 2.1 One helper, every small spot
 
@@ -197,9 +200,10 @@ Each spot shows **one face**:
 - If the image fails to load (`error` event), the spot shows the icon instead, at once, and stays on it for that
   page view.
 - Never both: no badge, no ring of fireflies round the photo, no side-by-side (W-D).
-- Swap (Their face, P11): one **300 ms opacity crossfade** in every mounted spot at once, after the save
-  succeeds; **instant** under Reduce Motion. Remove the photo → the icon comes back pixel-identical (same seed,
-  same files). The large zooms (agent page DNA, constellation) keep showing fireflies with or without a photo.
+- The large zooms (agent page DNA, constellation) keep showing fireflies with or without a photo.
+- **P7 builds the order rule only** (photo → else icon; `error` → icon), checked by A21 with a stub. The swap
+  animation (Their face: 300 ms opacity crossfade in every spot at once, instant under Reduce Motion; removing
+  the photo brings the icon back pixel-identical) is **P11**, with A22.
 - Until P11: `agent.photo` is never set, so every spot shows the icon. No "Add a photo" hint anywhere (I6).
 
 ---
@@ -212,8 +216,8 @@ anyway, with one rule and no second drawing:
 - The icon always sits on its own **night circle**, filled `#0B1410`. On the dark ground it's invisible (same
   colour), so dark mode looks exactly as today. On any light ground it reads as a small night sky with fireflies:
   the additive glows stay bright because they are drawn over night, not over white.
-- In light mode only, the circle gets a hairline: `box-shadow: inset 0 0 0 1px rgba(0,0,0,.08)` so it doesn't
-  bleed into grey surfaces. Nothing else changes.
+- **When light mode ships** (not in P7): the circle gets a hairline, `box-shadow: inset 0 0 0 1px rgba(0,0,0,.08)`,
+  so it doesn't bleed into grey surfaces. Nothing else changes.
 - The photo uses the same circle; its night fill shows only while it loads.
 
 ---
@@ -281,7 +285,7 @@ full opacity throughout; the overlay is below them in z-order and no spark path 
 | File removed | its dots go at once | same |
 | Renamed | unchanged pixels | unchanged pixels |
 | Agent thinking / answering / error / score shown | unchanged pixels | unchanged pixels |
-| Photo set (P11) | photo, 300 ms crossfade (instant in RM) | same, all spots at once |
+| Photo set (P11) | photo (crossfade is P11's) | same, all spots at once |
 | Photo fails to load | icon | icon |
 
 ---
@@ -337,7 +341,8 @@ Never the real screen. "Lit pixel" = a pixel inside the icon circle whose max(R,
   failed file, no spark starts within 8 px of that file's fly.
 - **A15 · Field stays.** Lit field fireflies counted before and 3 s after the birth are equal.
 - **A16 · Ends where it lives.** Under Reduce Motion, the final `#face` frame scaled to 28 equals the left-side
-  icon within A1's tolerance. With motion on, the frame at 3 s equals the same.
+  icon within A1's tolerance. With motion on, the frame at 3 s (blink over by 2.4 s) equals it within A1's
+  tolerance too.
 - **A17 · Skip.** Key press in the chat at 500 ms: in the next frame the overlay is gone and `#face` equals its
   final frame.
 - **A18 · Once.** Reload `/new` for that agent, restart, rebuild: the first frame shows the still icon, no overlay
@@ -350,8 +355,8 @@ Never the real screen. "Lit pixel" = a pixel inside the icon circle whose max(R,
 **Face order and modes**
 - **A21 · Photo first.** With a stub `agent.photo`: every spot shows the image and 0 icon pixels; no spot has
   both. Make the image 404: every spot shows the icon.
-- **A22 · Photo swap.** Set then remove the photo: within 350 ms every spot shows the new face; after removal
-  the icon is pixel-identical to before. Under Reduce Motion the change is complete in the next frame.
+- **A22 · Photo swap (P11, not P7).** Set then remove the photo: within 350 ms every spot shows the new face;
+  after removal the icon is pixel-identical to before. Under Reduce Motion the change is complete in the next frame.
 - **A23 · Light ground.** Render the 28 px icon on `#FFFFFF`: the night circle is present (corner-of-circle pixels
   = `#0B1410` ± 2), and lit-pixel count equals the dark-ground count ± 2 %.
 - **A24 · Screen reader.** The accessibility tree has no node for any icon; tab order is unchanged by the icon.
@@ -366,16 +371,20 @@ Never the real screen. "Lit pixel" = a pixel inside the icon circle whose max(R,
 | `createDna({ seed, still })`, `hueStart`, `blink()`, the 5 px floor, the calm dot at .60 | Uncle Bob | `fireflies-dna.js` + tests |
 | `agent-icon.js` `mountIcon` (photo/icon, night circle, still drawing) and its use in home list, left side, chat header, creation header | Uncle Bob | `agent-icon.js`, `agent-home.html`, `left-side.js`, `agent-page.html`, `new-agent.html` |
 | The birth: overlay, sparks, flight, landing, blink, skip, Reduce Motion | Rauno | new `icon-birth.js` (`playBirth({ face, logo, sparks, reduced }) → { skip() }`), hooked from `built()` |
-| Checks A1–A24 | Uncle Bob (A1–A11, A21–A24), Rauno (A12–A20) | `checks/agent-icon-check.cjs` |
+| Cut the Identity panel from the agent page (E1): face not a button, no `mountIdentity`, drop `identity-view.js`, `icon-mock.js`, `characters-mock.js` from the page and `PAGE_MODULES` (and their page-level tests) | Uncle Bob | `agent-page.html`, `PAGE_MODULES` |
+| Import preview passes `seed` (E2) | Uncle Bob | `export-import-mock.js` |
+| Checks A1–A21, A23–A24 (A22 is P11) | Uncle Bob (A1–A11, A21, A23–A24), Rauno (A12–A20) | `checks/agent-icon-check.cjs` |
 
 ## 11. Decisions I made without asking (for Columbo and Eraser)
 
 - **Seed for new agents is `p7:` + id**, set at draft creation; old agents keep their name as seed. Simplest way to
   be unique, rename-proof and migration-exact at once.
-- **Home list icon goes from 56 to 40 px and becomes still.** The list is for finding (I1). If Eraser prefers
-  fewer changes, keep 56 but it must still be still.
+- **Home list icon goes from 56 to 40 px and becomes still.** The list is for finding (I1). Confirmed by Eraser (E4).
 - **Left side and chat header are 28 px; creation header 32 px.** Columbo's 24–28 guess; 28 holds the 5 px dot floor.
 - **Persona does not drive the icon in P7.** Honest inputs only; persona joins with P11's source tags, in the large
   zoom first.
 - **The born flag is `look.bornAt`**, plus `born: true` on the one finish event that set it.
-- **The ⚑ M1 / M2 calls stay Merlin's** (giving fly's 120 ms rise; one shared blink). Eraser judges them.
+- **The ⚑ M1 / M2 calls stay Merlin's** (giving fly's 120 ms rise; one shared blink). Eraser kept both.
+
+**Round 1 fixes (E1–E8) applied** by Columbo at integration: §0 (E1, E5, E6/E7 note), §1.3 (E2), §1.4 (E3),
+§2 and §11 (E4), §5 (E6), §4, §7, A22, §10 (E7), A16 (E8), §10 (E1, E2 build rows).

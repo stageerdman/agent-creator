@@ -55,13 +55,15 @@ One commit on `Reports/agent-icon-spec.md` with E1–E8, and the hash. No code (
 
 | # | Done in spec | Checked by Eraser |
 |---|---|---|
-| E1 | | |
-| E2 | | |
-| E3 | | |
-| E4 | | |
-| E5 | | |
-| E6 | | |
-| E7 | | |
-| E8 | | |
+| E1 | §0 row "Identity panel" (cut, with the exact P7.4 changes); §2 large zooms no longer list it; §10 build row; roadmap P7.4 + Later §3 | Columbo (integration) |
+| E2 | §1.3 caller list adds `export-import-mock.js:97` with `seed: look.seed`; §10 build row | Columbo |
+| E3 | §1.4 now says: hidden before finish; after any finish (even nothing used) the calm dot shows, matching §7 | Columbo |
+| E4 | §2 "Decided: 40, still"; §11 alternative removed | Columbo |
+| E5 | §0 row "Hover on the creation header: dropped"; Merlin §4 aligned | Columbo |
+| E6 | §5 hairline moved to "when light mode ships"; night circle kept (A23) | Columbo |
+| E7 | §4 order rule + A21 stay in P7; crossfade and A22 marked P11 (§4, §7, A22, §10) | Columbo |
+| E8 | A16: both halves "within A1's tolerance" | Columbo |
 
-**Sign-off:** open. Blocking: E1–E8.
+**Sign-off:** fixes E1–E8 applied at integration by the team captain (Columbo), each to Eraser's exact wording in §3,
+because Jony's round-1 commit didn't arrive. No new decisions were added. **Signed off for build (P7.4 Uncle Bob,
+P7.5 Rauno).**

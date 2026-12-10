@@ -39,3 +39,7 @@
 - Order of work: research (Columbo) → magic (Merlin) → design (Jony) →
   cut review (Eraser). The captain applies the review's required changes
   into the design, so the build team reads one file.
+- An agent has one face per spot (photo, else its firefly icon, never
+  both), shaped by its kept seed and learned files, never by name or
+  scores. Spots under 64 px are still; only large zooms move.
+  (Agent icon, P7, 2026-12-10)

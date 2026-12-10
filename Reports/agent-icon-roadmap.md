@@ -38,7 +38,7 @@ in every spot.**
 | **P7.1 Magic** | One or two moments where the icon is born and settles | When and how it appears during the build, its name in the portrait-studio world, how it stays still afterwards, Reduce Motion, what a photo does to it (`Reports/agent-icon-magic.md`) | Moments on scores, sources, private material, errors, deletion; any moment in Daily Talk before the first words | **Merlin** |
 | **P7.2 Spec** | A hand-off a developer can build without asking | Which data drives which visual property; the stable seed; sizes for home list, left side, chat header, creation screen; still vs. alive; Reduce Motion; light and dark; photo-then-icon order; pixel-level acceptance checks (`Reports/agent-icon-spec.md`) | New visual language; editors, pickers, sliders | **Jony** |
 | **P7.3 Cut review** | One way to do each thing, no confusing magic | Remove double paths and extra options; sign off or list blockers (`Reports/agent-icon-signoff.md`) | New ideas | **Eraser** |
-| **P7.4 Build: a stable icon everywhere** | The same agent always shows the same icon, in every spot | Seed fixed once at creation and kept in `look.seed` (a rename never reshapes it); one shared drawing used by home list, left side, chat header and creation screen; still version at small sizes; tests that the same agent gives the same pixels in every spot | Constellation, photo upload | **Uncle Bob** (code) |
+| **P7.4 Build: a stable icon everywhere** | The same agent always shows the same icon, in every spot | Seed fixed once at creation and kept in `look.seed` (a rename never reshapes it); one shared drawing used by home list, left side, chat header and creation screen; still version at small sizes; Identity panel cut from the agent page; tests that the same agent gives the same pixels in every spot | Constellation, photo upload | **Uncle Bob** (code) |
 | **P7.5 Build: the birth moment** | The icon appears as the agent's soul taking shape | Merlin's moment as Jony specified it, in both motion modes; it plays once per agent, on the real finish of the build; never replays on a visit | Celebration on revisits | **Rauno** (motion/UI), Uncle Bob for the hook |
 
 **MVP = P7.0 to P7.5.** Done when a new agent leaves the build with its own icon, that icon is identical in the
@@ -51,11 +51,11 @@ Fits the order in `Reports/agent-soul-dna-research.md` §5:
 
 1. **Photo upload (P11 step 1).** When it lands, the order in every small spot is *photo, then icon*. P7.2 writes
    the rule now so P11 only plugs in the image. Owner: P11's roadmap.
-2. **Persona → source tags, then the constellation (P11 steps 2–3).** The large zoom on the DNA tab and Identity
-   panel. The icon must read as a small version of it, so P7.2 keeps the same dots, colours and beat.
+2. **Persona → source tags, then the constellation (P11 steps 2–3).** The large zoom on the DNA tab. The icon must read as a small version of it, so P7.2 keeps the same dots, colours and beat.
 3. **Keeping a sitting ("Draw three more").** Picking a different drawing of the same files, stored in
    `look.seed`. Small, but it is a second way to change the icon, so it waits until people show they want it
-   (behaviour I8). Eraser decides if it stays in the app at all.
+   (behaviour I8). Eraser's call (E1): the Identity panel is **cut from the agent page in P7.4**; it may come back
+   as a Feature if people ask.
 4. **Trait sliders (P11 step 4).** They don't drive the icon. Removed as a soul input.
 5. **AI-painted image via Image Playground (P11 step 5).** Only as a photo, Mac app only, illustration by
    default, hidden where it can't run.
